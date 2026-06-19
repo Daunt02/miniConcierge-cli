@@ -1,0 +1,8 @@
+{
+  "version": "v1.0.0",
+  "geometry_hash": "7c73539c2bd6071a40d68da77d311b818a14b4de7639cd5ee58165ba3b39a2ef",
+  "timestamp": "2026-06-19T20:01:08.386192+00:00",
+  "seal_algorithm": "HMAC-SHA256 (Scaffolded Ed25519)",
+  "status": "SEALED_WORM",
+  "signature": "23c6f5b9b4f4225a2fcc9083b09ad12a5badad9ac1c9c88d744a392ebad2de26"
+}
