@@ -1,0 +1,42 @@
+{
+  "dagId": "ba6c9f37-788c-4212-ab3e-47937c129c17",
+  "version": "1.0",
+  "nodes": [
+    {
+      "nodeId": "n1",
+      "type": "ToolExecution",
+      "action": "scrape:fetch",
+      "inputs": {
+        "url": "https://example.com"
+      }
+    },
+    {
+      "nodeId": "n2",
+      "type": "ToolExecution",
+      "action": "scrape:extract",
+      "inputs": {
+        "query": "h1"
+      }
+    },
+    {
+      "nodeId": "n3",
+      "type": "SystemAction",
+      "action": "scrape:seal",
+      "inputs": {}
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "n1",
+      "targetNodeId": "n2",
+      "condition": "success"
+    },
+    {
+      "sourceNodeId": "n2",
+      "targetNodeId": "n3",
+      "condition": "success"
+    }
+  ],
+  "intentHash": "99fb6b41b0efa7cfa985fab0ff4f36beee73ca72b20e5c84224af83089a6fc18",
+  "createdAt": "2026-06-24T00:04:12.118Z"
+}

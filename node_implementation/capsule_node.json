@@ -1,0 +1,45 @@
+{
+  "version": "1.0",
+  "dagId": "62e9860c-dc22-48fc-9740-eb576b398123",
+  "intentHash": "b05342e99e9854575d8f79c3cbbccef3599c78cbba756dd8ee4413f4a1ee2ac5",
+  "createdAt": "2026-06-23T23:53:26.093Z",
+  "nodes": [
+    {
+      "nodeId": "n1",
+      "type": "ToolExecution",
+      "action": "scrape:fetch",
+      "inputs": {
+        "url": "https://example.com"
+      }
+    },
+    {
+      "nodeId": "n2",
+      "type": "ToolExecution",
+      "action": "scrape:extract",
+      "inputs": {
+        "query": "h1"
+      }
+    },
+    {
+      "nodeId": "n3",
+      "type": "SystemAction",
+      "action": "scrape:seal",
+      "inputs": {}
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "n1",
+      "targetNodeId": "n2"
+    },
+    {
+      "sourceNodeId": "n2",
+      "targetNodeId": "n3"
+    }
+  ],
+  "signer": "default_signer",
+  "timestamp": "2026-06-23T23:53:27.970Z",
+  "manifestHash": "d838a5c4754c49fb177751539cd7d3e8f9350ad1eacffd1561fb86d43b164e6d",
+  "signature": "291cfb94cf2a621c68e29b2ffea1b9243cd50e9a942f236461570a35e0079e75",
+  "signed": "false"
+}
