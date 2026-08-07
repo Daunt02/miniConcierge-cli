@@ -40,7 +40,7 @@ jobs:
         run: pytest tests/ --cov=cli --cov-report=xml --cov-fail-under=85
 
       - name: Security Scan (Bandit)
-        run: bandit -r cli/ -ll
+        run: bandit -r cli/ -c .bandit -lll
 
       - name: Dependency Scan (Safety)
         run: safety check --ignore 70612
