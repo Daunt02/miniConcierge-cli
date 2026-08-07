@@ -1,0 +1,73 @@
+"""
+CLI namespace commands for miniSLM (Local Semantic Encoder & Adapter) operations.
+"""
+
+import typer
+import json
+from rich.console import Console
+from rich.panel import Panel
+from cli.core.slm_adapter import get_slm_adapter
+
+app = typer.Typer(
+    rich_markup_mode="rich",
+    epilog="[dim]Examples:[/dim]\n  [cyan]slm encode 'Explain HDC'[/cyan]\n  [cyan]slm insert doc1 'Autonomous agents'[/cyan]\n  [cyan]slm query 'agent orchestration'[/cyan]"
+)
+console = Console()
+
+@app.command("encode")
+def encode_cmd(
+    prompt: str = typer.Argument(..., help="Prompt string to encode"),
+    seed: int = typer.Option(42, "--seed", "-s", help="Deterministic seed")
+):
+    """
+    Encodes text into a normalized hypervector via miniSLM adapter.
+    """
+    adapter = get_slm_adapter()
+    res = adapter.encode(prompt, seed=seed)
+    console.print(Panel(
+        f"Prompt: [yellow]'{prompt}'[/yellow]\n"
+        f"Seed: {res['seed']}\n"
+        f"Dimension: {res['meta']['dimension']}\n"
+        f"Duration: {res['meta']['durationMs']} ms\n"
+        f"Sample Vector: {res['vector'][:5]}...",
+        title="miniSLM Encode Result",
+        border_style="cyan"
+    ))
+
+@app.command("insert")
+def insert_cmd(
+    record_id: str = typer.Argument(..., help="Unique record identifier"),
+    prompt: str = typer.Argument(..., help="Prompt content to encode and store"),
+    category: str = typer.Option("general", "--category", "-c", help="Category metadata tag")
+):
+    """
+    Encodes prompt and inserts record into miniSLM associative memory.
+    """
+    adapter = get_slm_adapter()
+    res = adapter.insert(record_id, prompt=prompt, metadata={"category": category})
+    console.print(f"[bold green]SUCCESS:[/bold green] Record '{res['id']}' status=[yellow]{res['status']}[/yellow] in {res['meta']['durationMs']}ms")
+
+@app.command("query")
+def query_cmd(
+    prompt: str = typer.Argument(..., help="Search query string"),
+    k: int = typer.Option(5, "--k", "-k", help="Top-K results limit"),
+    threshold: float = typer.Option(0.1, "--threshold", "-t", help="Cosine similarity threshold")
+):
+    """
+    Queries miniSLM associative memory for semantically matching records.
+    """
+    adapter = get_slm_adapter()
+    res = adapter.query(prompt=prompt, k=k, threshold=threshold)
+    items = res["items"]
+    console.print(f"[bold cyan]miniSLM Retrieval Results:[/bold cyan] Found {len(items)} items in {res['meta']['durationMs']}ms")
+    for i, item in enumerate(items, 1):
+        console.print(f"  {i}. ID=[bold yellow]{item['id']}[/bold yellow] Score=[bold green]{item['score']:.4f}[/bold green]")
+
+@app.command("health")
+def health_cmd():
+    """
+    Inspects miniSLM adapter system health and corpus statistics.
+    """
+    adapter = get_slm_adapter()
+    health = adapter.get_health()
+    console.print(Panel(json.dumps(health, indent=2), title="miniSLM Health Status", border_style="magenta"))

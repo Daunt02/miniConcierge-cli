@@ -1,0 +1,94 @@
+import typer
+from rich.console import Console
+from rich.panel import Panel
+from rich.tree import Tree
+import json
+from cli.core.build_engine import (
+    compile_tubz_artifact,
+    inspect_tubz_geometry,
+    start_daemon,
+    stop_daemon,
+    get_daemon_status
+)
+
+app = typer.Typer(
+    rich_markup_mode="rich",
+    epilog="[dim]Examples:[/dim]\n  [cyan]minibuild run ./my_pack 1.0.0[/cyan]\n  [cyan]minibuild daemon-start ./my_pack[/cyan]\n  [cyan]minibuild daemon-status[/cyan]"
+)
+console = Console()
+
+@app.command("run")
+def run(
+    source_dir: str = typer.Argument(..., help="Path to the directory to compile"),
+    version: str = typer.Argument(..., help="Semantic version tag (e.g. 1.0.0)")
+):
+    """
+    Initiates the continuous build compiler, wrapping intent logic into a sealed WORM TUBz.
+    """
+    console.print(f"[bold cyan]Initiating miniBuild Compiler for:[/bold cyan] {source_dir} @ v{version}")
+    try:
+        result = compile_tubz_artifact(source_dir, version)
+        console.print(f"[bold green]SUCCESS:[/bold green] Artifact compiled in {result['build_duration_sec']}s")
+        console.print(f"Output File: [bold yellow]{result['output_path']}[/bold yellow]")
+    except Exception as e:
+        console.print(f"[bold red]Compiler Fault:[/bold red] {str(e)}")
+        raise typer.Exit(code=1)
+
+@app.command("view-tubz")
+def view_tubz(
+    tubz_path: str = typer.Argument(..., help="Path to the compiled .tubz artifact")
+):
+    """
+    Introspects the geometric poetry of a TUBz artifact natively.
+    """
+    console.print(f"[bold cyan]Introspecting TUBz Geometry:[/bold cyan] {tubz_path}")
+    try:
+        inspection = inspect_tubz_geometry(tubz_path)
+        manifest = inspection["manifest"]
+        
+        # Display Manifest Panel
+        manifest_panel = Panel(
+            json.dumps(manifest, indent=2), 
+            title="TUB_MANIFEST.json", 
+            border_style="magenta"
+        )
+        console.print(manifest_panel)
+        
+        # Display Geometric Tree
+        tree = Tree(f"[bold yellow]{tubz_path}[/bold yellow]")
+        
+        for path in inspection["geometry"]:
+            tree.add(f"[dim]{path}[/dim]")
+            
+        console.print(tree)
+        
+    except Exception as e:
+        console.print(f"[bold red]Introspection Fault:[/bold red] {str(e)}")
+        raise typer.Exit(code=1)
+
+@app.command("daemon-start")
+def daemon_start_cmd(
+    source_dir: str = typer.Option("./", "--source", "-s", help="Source directory to monitor"),
+    interval: int = typer.Option(30, "--interval", "-i", help="Poll interval in seconds")
+):
+    """
+    Starts background continuous build monitoring daemon.
+    """
+    state = start_daemon(source_dir, interval)
+    console.print(f"[bold green]miniBuild Daemon Started:[/bold green] PID {state['pid']} monitoring '{source_dir}'")
+
+@app.command("daemon-stop")
+def daemon_stop_cmd():
+    """
+    Stops background continuous build monitoring daemon.
+    """
+    state = stop_daemon()
+    console.print(f"[bold yellow]miniBuild Daemon Stopped:[/bold yellow] PID {state.get('pid')}")
+
+@app.command("daemon-status")
+def daemon_status_cmd():
+    """
+    Displays current miniBuild background daemon status.
+    """
+    state = get_daemon_status()
+    console.print(Panel(json.dumps(state, indent=2), title="miniBuild Daemon Status", border_style="cyan"))

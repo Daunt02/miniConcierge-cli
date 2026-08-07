@@ -1,0 +1,276 @@
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import platform
+import re
+import os
+import stat
+from pathlib import Path
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric import ed25519
+from cryptography.hazmat.primitives import serialization
+from cli.core.exceptions import IntegrityError
+import json
+
+_log = logging.getLogger(__name__)
+
+# Key registry location under repo
+KEYSTORE_DIR = Path('.miniconcierge') / 'keys'
+KEYSTORE_FILE = Path('.miniconcierge') / 'keys.json'
+
+# TOML keys that must never appear in cleartext outputs
+_REDACT_PATTERNS = re.compile(
+    r'^(api_key|secret|password|token|private_key|api_secret|access_key|secret_key)$',
+    re.IGNORECASE,
+)
+
+# Pattern matches assignment lines like:  api_key = "abc123"
+_SENSITIVE_KEY_RE = re.compile(
+    r'^(\s*(?:api_key|key|token|secret|password|api_secret|access_key|secret_key|auth)\s*=\s*)(.+)$',
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def generate_geometry_hash(directory_path: str) -> str:
+    """
+    Computes a recursive 'geometry poetry' hash of a directory.
+    This acts as the deterministic fingerprint for a TUBz WORM capsule.
+    """
+    path = Path(directory_path)
+    if not path.is_dir():
+        raise IntegrityError(f"Path {directory_path} is not a directory.")
+
+    # We use SHA-256 for deterministic geometric hashing
+    hasher = hashlib.sha256()
+
+    # Sort files to ensure deterministic hashing order
+    for filepath in sorted(path.rglob('*')):
+        if filepath.is_file():
+            # Hash the relative file path to capture geometric structure
+            rel_path = filepath.relative_to(path).as_posix()
+            hasher.update(rel_path.encode('utf-8'))
+
+            # Hash the file content
+            with open(filepath, 'rb') as f:
+                for chunk in iter(lambda: f.read(4096), b""):
+                    hasher.update(chunk)
+
+    return hasher.hexdigest()
+
+
+def generate_keypair(passphrase: bytes | None = None) -> tuple[bytes, bytes]:
+    """Generates an Ed25519 private/public keypair in PEM format.
+
+    Args:
+        passphrase: If provided, the private key PEM is encrypted with
+            ``BestAvailableEncryption``. Pass ``None`` only for testing or
+            CI environments where the env-var delivery model is used instead.
+    """
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    encryption: serialization.KeySerializationEncryption = (
+        serialization.BestAvailableEncryption(passphrase)
+        if passphrase
+        else serialization.NoEncryption()
+    )
+    private_pem = private_key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=encryption,
+    )
+    public_pem = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return private_pem, public_pem
+
+
+def _ensure_keystore() -> None:
+    """Create the keystore directory and restrict its permissions to owner-only."""
+    KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
+    # Restrict directory and registry file to owner read/write/execute only
+    if platform.system() != "Windows":
+        KEYSTORE_DIR.chmod(0o700)
+    else:
+        import subprocess
+        username = os.environ.get("USERNAME", "")
+        if username:
+            subprocess.run(
+                ["icacls", str(KEYSTORE_DIR), "/inheritance:r",
+                 "/grant:r", f"{username}:(OI)(CI)F"],
+                check=False, capture_output=True,
+            )
+    if not KEYSTORE_FILE.exists():
+        KEYSTORE_FILE.write_text(json.dumps({"current": None, "keys": {}}), encoding='utf-8')
+    if platform.system() != "Windows":
+        KEYSTORE_FILE.chmod(0o600)
+
+
+def register_keypair(key_id: str, private_pem: bytes, public_pem: bytes, base_dir: Path | None = None) -> Path:
+    """Registers a keypair in the keystore under `key_id` and writes files to disk.
+
+    Returns the directory where keys were written.
+    """
+    _ensure_keystore()
+    key_dir = KEYSTORE_DIR / key_id
+    key_dir.mkdir(parents=True, exist_ok=True)
+
+    priv_path = key_dir / 'private.pem'
+    pub_path = key_dir / 'public.pem'
+    with open(priv_path, 'wb') as f:
+        f.write(private_pem)
+    # Restrict private key file to owner-read-only on POSIX
+    if platform.system() != "Windows":
+        priv_path.chmod(0o600)
+    with open(pub_path, 'wb') as f:
+        f.write(public_pem)
+
+    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    data['keys'][key_id] = {
+        'private': str(priv_path.as_posix()),
+        'public': str(pub_path.as_posix())
+    }
+    KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
+    return key_dir
+
+
+def set_current_key(key_id: str) -> None:
+    _ensure_keystore()
+    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    if key_id not in data['keys']:
+        raise FileNotFoundError(f"Key id {key_id} not found in keystore")
+    data['current'] = key_id
+    KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
+
+
+def get_current_key_id() -> str | None:
+    _ensure_keystore()
+    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    return data.get('current')
+
+
+def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
+    _ensure_keystore()
+    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    if key_id is None:
+        key_id = data.get('current')
+    if not key_id:
+        return None, None
+    entry = data['keys'].get(key_id)
+    if not entry:
+        return None, None
+    return Path(entry['private']), Path(entry['public'])
+
+
+def get_all_keys() -> dict:
+    """Return the keystore keys mapping (key_id -> {private, public})."""
+    _ensure_keystore()
+    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    return data.get('keys', {})
+
+
+def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str | None = None) -> str:
+    """
+    Signs a payload using Ed25519.
+
+    Behavior
+    -------
+    - Preferred path: use a registered Ed25519 key from the local keystore, or
+      an explicit `key_path` if one is provided.
+    - No insecure HMAC fallback is allowed. Callers must have a registered key
+      before signing. Use `cli.commands.keygen` to generate and register one.
+    - `secret` is accepted only for backward compatibility with the current
+      signature; it is NOT used for signing.
+    """
+    resolved_key_path = key_path
+    resolved_pub_path: str | None = None
+    if not resolved_key_path:
+        priv, pub = get_key_paths()
+        resolved_key_path = str(priv) if priv else None
+        resolved_pub_path = str(pub) if pub else None
+
+    if not resolved_key_path or not os.path.exists(resolved_key_path):
+        raise FileNotFoundError(
+            "No signing key is registered for miniConcierge. "
+            "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
+        )
+
+    passphrase_str = os.environ.get("MINICONCIERGE_KEY_PASSPHRASE")
+    passphrase_bytes = passphrase_str.encode("utf-8") if passphrase_str else None
+
+    with open(resolved_key_path, "rb") as f:
+        private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+    if isinstance(private_key, ed25519.Ed25519PrivateKey):
+        signature = private_key.sign(payload_bytes)
+        return signature.hex()
+
+    raise TypeError("Registered private key is not Ed25519. miniConcierge requires Ed25519.")
+
+
+def verify_payload(
+    payload_bytes: bytes,
+    signature_hex: str,
+    public_key_path: str | None = None,
+    secret: str | None = None,
+) -> bool:
+    """
+    Verifies a payload signature using Ed25519.
+
+    Behavior
+    -------
+    - Preferred path: use the public key paired to the registered private key, or
+      an explicit `public_key_path`.
+    - No insecure HMAC fallback is allowed.
+    """
+    resolved_pub_path = public_key_path
+    if not resolved_pub_path:
+        _priv, pub = get_key_paths()
+        resolved_pub_path = str(pub) if pub else None
+
+    if not resolved_pub_path or not os.path.exists(resolved_pub_path):
+        raise FileNotFoundError(
+            "No verification key is registered for miniConcierge. "
+            "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
+        )
+
+    try:
+        with open(resolved_pub_path, "rb") as f:
+            public_key = serialization.load_pem_public_key(f.read())
+        if isinstance(public_key, ed25519.Ed25519PublicKey):
+            public_key.verify(bytes.fromhex(signature_hex), payload_bytes)
+            return True
+        raise TypeError("Registered public key is not Ed25519.")
+    except InvalidSignature:
+        return False  # legitimate cryptographic mismatch — not an error
+    except (ValueError, TypeError) as exc:
+        _log.debug("verify_payload: bad input — %s", exc)
+        return False
+    except OSError as exc:
+        _log.warning("verify_payload: key file unreadable — %s", exc)
+        raise  # surface I/O failures to the caller
+
+
+def verify_signature(
+    payload_bytes: bytes,
+    signature_hex: str,
+    secret: str | None = None,
+    public_key_path: str | None = None,
+) -> bool:
+    """Verifies a signature via Ed25519-backed verify_payload."""
+    return verify_payload(payload_bytes, signature_hex, public_key_path=public_key_path, secret=secret)
+
+
+def redact_config(toml_str: str) -> str:
+    """Replace values of sensitive keys in a TOML-formatted string with
+    ``[REDACTED]``.
+
+    Keys matched (case-insensitive): ``api_key``, ``key``, ``token``,
+    ``secret``, ``password``, ``api_secret``, ``access_key``, ``secret_key``,
+    ``auth``.
+
+    Example::
+
+        api_key = "abc123"  →  api_key = [REDACTED]
+    """
+    return _SENSITIVE_KEY_RE.sub(r'\1[REDACTED]', toml_str)
