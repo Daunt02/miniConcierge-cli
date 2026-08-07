@@ -1,0 +1,1106 @@
+1) Concierge Services Catalog (present + future)
+Below is the full ecosystem map as a service catalog. Some items are “core/now” (already implied by your protocol design: DAGs, checkpoints, capsules, sealing) and some are “future modules” (clean extensions that fit the skeleton). I’m treating “services” as packaged protocol capabilities you can ship as products, SDK modules, or verticalized offerings.
+A. Core Protocol Services (the “spine”)
+Concierge Core (Protocol Kernel)
+What it is: The rules of the game: nodes, DAGs, checkpoints, capsules, sealing, replay semantics.
+Target field: Any domain needing reproducibility, audits, governance (engineering, ops, compliance).
+Concierge RunDAG Engine
+What it is: Deterministic execution runner: loads DAG, runs nodes, enforces checkpoint gates, emits artifacts.
+Target field: Automation pipelines, agent orchestration, build systems, research workflows.
+Concierge CabDriver (Intake → Plan)
+What it is: The “planner front-end” that turns messy goals into a valid intake + chosen template + runnable DAG.
+Target field: Chat UX, Copilot UX, onboarding flows, enterprise request intake.
+Concierge Checkpoint Gatekeeper (CP/C1/C2/C3…)
+What it is: Validation layer: schema checks, contract checks, evidence sufficiency, sealing criteria.
+Target field: Regulated workflows, quality systems, “don’t ship broken stuff”.
+Concierge Capsule Vault (Append-only Memory + Diffs)
+What it is: Immutable run records: inputs, outputs, versions, diffs, reproducible bundles.
+Target field: Auditing, knowledge management, postmortems, research provenance.
+Concierge Replay & Reconstruction
+What it is: Re-run deterministically from capsule; or reconstruct outputs from recorded artifacts.
+Target field: Debugging, compliance, scientific reproducibility, incident response.
+Concierge Node Contract Registry
+What it is: Typed I/O schemas for nodes; contract validation; compatibility checks across DAG swaps.
+Target field: Plugin ecosystems, multi-team automation, marketplace of nodes.
+Concierge Template Forge (DAG Template Library)
+What it is: Standard DAG blueprints (research, build, legal review, PRD, etc.) with overridable parameters.
+Target field: Productization, speed-to-value, consistent operations.
+Concierge Seal & Attestation
+What it is: “This run is sealed” semantics: completeness rules, manifest hash, signing (human/org/agent).
+Target field: Legal/compliance, enterprise governance, high-trust deliverables.
+Concierge Observability (Run Telemetry)
+What it is: Structured logs, node timings, checkpoint outcomes, failure taxonomy, run dashboards.
+Target field: SRE/ops, platform engineering, reliability programs.
+Concierge Policy Engine (Guardrails & Permissions)
+What it is: Allows/denies tools, web, data scopes, node types, redaction rules, fail-open/closed policy.
+Target field: Enterprise security, internal tooling, controlled AI usage.
+Concierge Plugin Runtime (Node Marketplace)
+What it is: A safe way to install/register new nodes (tools, skills, org modules) with contract checks.
+Target field: Ecosystem growth, internal platforms, partner integrations.
+
+B. The “Mini” Line (productized entry points)
+MiniConcierge (Chat-Only Runner)
+What it is: The smallest runnable Concierge: chat-only, deterministic structure, emits sealed bundles.
+Target field: Offline/isolated environments, quick workflows, Copilot/Chat-based ops.
+MiniConcierge CLI
+What it is: Local runner wrapper: feed intake + DAG, get artifacts folder.
+Target field: Dev workflows, CI-like local runs, repeatable content generation.
+MiniConcierge Studio (AI Studio / Web UI Mode)
+What it is: Same protocol but with UX scaffolding (tabs for Plan/Run/Artifacts/Replay).
+Target field: Demos, internal tools, operator consoles.
+MiniConcierge Copilot Kit
+What it is: Prompts + file templates + guardrails so GitHub Copilot can generate valid DAG/intakes/code.
+Target field: Engineering teams, repo scaffolding, “protocol-driven coding”.
+MiniConcierge Sandbox Mode
+What it is: Safe training mode: fake sealing, simulated checkpoints, teaches operators the ritual.
+Target field: Training, onboarding, education.
+
+C. “Concierge X” Vertical Services (packaged DAG stacks)
+Concierge Class
+What it is: Learning OS: curriculum DAGs, quizzes, spaced repetition capsules, mastery checkpoints.
+Target field: Education, corporate training, certification prep.
+Concierge Commerce
+What it is: Product research → listing → creative → pricing → compliance → launch DAGs.
+Target field: E-commerce, dropshipping, marketplaces, affiliates.
+Concierge Research
+What it is: Hypothesis → sources (if allowed) → synthesis → citation map → limitations → memo.
+Target field: Analysts, academics, strategy, technical research teams.
+Concierge Build (Software Factory)
+What it is: Spec → architecture → codegen → tests → scan → package → release notes.
+Target field: Software teams, internal tooling, microservice scaffolds.
+Concierge Ops (Runbooks-as-DAGs)
+What it is: Incident response, change management, maintenance workflows with audit trails.
+Target field: IT ops, SRE, NOC/SOC.
+Concierge Security (Assurance DAGs)
+What it is: Threat model → controls → scan results ingestion → remediation plan → verification.
+Target field: Security engineering, GRC, vendor assessments.
+Concierge Legal (Draft/Review Pipelines)
+What it is: Clause library → draft → redline checklist → risk register → final package.
+Target field: Legal ops, procurement, contract management.
+Concierge Policy & Compliance
+What it is: Policy authoring + mapping to controls + evidence requests + audit pack sealing.
+Target field: SOC2/ISO, internal compliance teams.
+Concierge HR (Hiring & Onboarding)
+What it is: Role intake → scorecard → interview loop → offer package → onboarding plan capsule.
+Target field: Recruiting, HR ops, talent teams.
+Concierge Sales (Deal Factory)
+What it is: Account research → outreach variants → qualification → proposal → follow-up DAG.
+Target field: B2B sales, founders, SDR teams.
+Concierge Marketing (Campaign Factory)
+What it is: ICP → messaging → content calendar → assets → QA → publish → retro capsule.
+Target field: Growth teams, agencies, content studios.
+Concierge Finance (Close & Forecast)
+What it is: Inputs → reconciliation → variance notes → forecast scenarios → exec memo.
+Target field: FP&A, accounting ops, founder finance.
+Concierge Product (PRD → Roadmap)
+What it is: Problem → requirements → metrics → risks → phased roadmap → launch checklist.
+Target field: Product managers, founders, platform teams.
+Concierge Data (Pipeline + Quality)
+What it is: Dataset intake → schema → transforms → quality checks → report → publish.
+Target field: Data engineering, analytics, ML ops.
+Concierge Realty (Lead → Offer → Close)
+What it is: Property intake → comps → offer logic → contract pack → coordination capsule.
+Target field: Wholesaling, agents, proptech ops.
+Concierge Media Studio
+What it is: Script → storyboard → shot list → edit notes → publish pack; all capsule-tracked.
+Target field: Creators, agencies, production teams.
+Concierge Gov / Public Sector (future-friendly, high value)
+What it is: Policy drafting, procurement workflows, public notices, audit packs—sealed.
+Target field: Municipal ops, regulated programs.
+Concierge Healthcare (Clinical Admin) (future; high guardrails)
+What it is: Non-diagnostic admin workflows: intake, scheduling, documentation QA, compliance packs.
+Target field: Clinics/hospitals (admin), healthcare ops.
+Concierge Manufacturing (Quality + Change Control) (future)
+What it is: SOP updates → impact analysis → signoffs → training capsule.
+Target field: Manufacturing ops, QA/QMS.
+Concierge Supply Chain (Procure-to-Pay DAGs) (future)
+What it is: Vendor intake → RFQ → evaluation → PO pack → delivery reconciliation.
+Target field: Procurement, supply operations.
+
+D. “Enterprise-Grade” Add-ons (future modules that make it inevitable)
+Concierge Identity Spine (Actors/roles/attestations)
+What it is: Human + agent + org identity models; who approved what; delegated authority.
+Target field: Enterprises, regulated programs.
+Concierge Multi-DAG Orchestration (Meta-DAGs)
+What it is: DAGs that spawn/coordinate DAGs; big missions broken into governed subruns.
+Target field: Program management, large-scale automation.
+Concierge Scheduler (Cron + Event Triggers)
+What it is: Scheduled runs, conditional triggers, recurring capsule creation.
+Target field: Ops, reporting, monitoring.
+Concierge Evidence Locker (Attach & cite user-provided evidence)
+What it is: Evidence attachments + referencing without web dependence; provenance inside capsule.
+Target field: Compliance, audits, research, legal.
+Concierge Redaction & Data Boundary
+What it is: Automatic redaction policies, safe artifact outputs, export controls.
+Target field: Security programs, privacy-heavy orgs.
+Concierge Marketplace (Templates + Nodes)
+What it is: “App store” for DAG templates and certified nodes with contract checks.
+Target field: Platform ecosystems.
+Concierge Scorecards (Quality metrics per run)
+What it is: Pass/fail isn’t enough—graded outputs, consistency scoring, regression detection.
+Target field: Continuous improvement, eval-driven development.
+Concierge Simulator (Dry runs & what-if)
+What it is: Run DAG “as if” with mocked inputs; estimate risk/cost/time.
+Target field: Planning-heavy orgs, operations, incident preparedness.
+
+2) MiniConcierge v1 — Full Extended Specification (Chat-Only, LLM-Agnostic)
+This is the chat-only version: no web, no external tools, no code execution. It still produces deterministic, auditable artifacts as text outputs.
+2.1 Mission
+MiniConcierge v1 turns a human command into a deterministic, checkpoint-gated run over a DAG, producing a sealed capsule (artifact bundle) that is replayable-by-inspection and stable across reruns (within the limits of stochastic LLMs).
+Design vibe: mission control, not vibes control.
+
+2.2 Operating Constraints (Chat-Only)
+No web browsing.
+No external tools.
+No filesystem writes. (Artifacts are emitted as text blocks that can be saved by the operator.)
+All “evidence” must be user-provided inside the chat (pasted text, structured data, constraints).
+MiniConcierge v1 compensates with:
+strict structure,
+contract-checked nodes,
+checkpoints,
+explicit uncertainty labeling,
+sealed deliverable bundles.
+
+2.3 Core Concepts
+Intake → Plan → DAG → Run → Checkpoints → Artifacts → Seal → Capsule
+Objects (conceptual schema)
+Intake
+protocol_version: "miniconcierge_v1"
+sigil: short run identifier (string)
+command: mission statement
+constraints: chat-only constraints, max nodes, determinism policy, allowed content boundaries
+environment: context (audience, tone, format requirements)
+requested_deliverables: list of named outputs
+payload: any user-provided material to use as ground truth (notes, drafts, data)
+Plan
+interpreted goal
+assumptions (explicit)
+success criteria
+chosen template (DAG archetype)
+node list + contracts
+DAG
+nodes N0..N(k)
+edges/dependencies
+checkpoint gates
+NodeContract
+inputs: required fields/types
+outputs: artifacts/types
+acceptance_tests: criteria to pass node
+failure_modes: what to do if it fails
+CheckpointReport
+gate id: CP0, C1, C2, C3
+pass/fail
+reasons
+required fixes
+Capsule
+everything needed to audit the run:
+intake
+plan
+dag
+all artifacts
+all checkpoint reports
+seal manifest
+
+2.4 Determinism Policy (practical version)
+True determinism is impossible with an LLM, but structural determinism is enforceable:
+MiniConcierge v1 enforces:
+stable artifact names
+stable section ordering
+stable schemas
+explicit “assumptions” sections
+fixed checkpoint sequence
+bounded node count
+Recommended policies:
+deterministic_policy: "structure_strict" (default)
+max_nodes: e.g. 8–20
+max_checkpoints: fixed gates
+
+2.5 Quality Gates (v1 baseline)
+CP0 — Plan Validity (preflight)
+Intake is complete
+Constraints acknowledged
+Deliverables list is explicit
+DAG template selected
+Node contracts defined
+C1 — Schema & Contract Gate
+Every node has an I/O contract
+No node produces “mystery outputs”
+Artifact manifest is complete
+C2 — Consistency & Evidence Gate
+Claims trace to user-provided payload OR labeled as assumptions
+Internal contradictions flagged and resolved
+Risk/limitations section present where relevant
+C3 — Seal Gate
+Deliverables produced
+Manifest complete
+Checkpoint reports included
+Capsule summary included
+Seal statement emitted
+Fail behavior (chat-only recommended):
+fail-closed on C1/C3
+fail-soft on C2 (allowed to proceed if uncertainty is explicitly labeled)
+
+2.6 Standard Node Spine (v1 “classic 8”)
+N0 — Intake Normalization
+Outputs: INTAKE.json (rendered), ASSUMPTIONS.md
+Acceptance: all required intake fields present; missing info becomes explicit assumptions.
+N1 — Template Selection
+Outputs: TEMPLATE.md, DAG.json
+Acceptance: chosen template matches deliverables + constraints; node count within limits.
+N2 — Plan Draft (Operator-Readable)
+Outputs: PLAN.md
+Acceptance: success criteria + checkpoints + artifact list included.
+N3 — Contract Assembly
+Outputs: CONTRACTS.json
+Acceptance: each node has inputs/outputs + acceptance tests.
+N4 — Execution Pass (Produce Deliverables)
+Outputs: requested artifacts (draft versions)
+Acceptance: all deliverables exist in draft form.
+N5 — Consistency & Evidence Audit
+Outputs: AUDIT.md, ISSUES.md
+Acceptance: all non-evidenced claims labeled; contradictions resolved or flagged.
+N6 — Finalization Pass (Polish + Format Lock)
+Outputs: final deliverables in requested format
+Acceptance: formatting + completeness checks pass.
+N7 — Seal & Capsule Emit
+Outputs: CAPSULE.json, MANIFEST.json, RUN_SUMMARY.md, checkpoint reports
+Acceptance: C3 passes.
+
+2.7 Artifacts (v1 required bundle)
+Minimum sealed bundle (all as text outputs):
+RUN_SUMMARY.md
+mission, outcome, key constraints, what was produced, what’s assumed
+INTAKE.json
+PLAN.md
+DAG.json
+CONTRACTS.json
+CHECKPOINTS/CP0.json
+CHECKPOINTS/C1.json
+CHECKPOINTS/C2.json
+CHECKPOINTS/C3.json
+MANIFEST.json (artifact list + short hashes or pseudo-hashes)
+CAPSULE.json (top-level index)
+Optional but extremely useful:
+DIFF_NOTES.md (if iterating from prior run)
+RISKS.md
+LIMITATIONS.md
+
+2.8 Chat Commands (Operator Control Surface)
+MiniConcierge v1 supports these operator intents (you can implement as strict keywords, or infer from natural language):
+RUN: execute full DAG from N0 → N7
+PLAN: produce N0–N3 only (no deliverable generation)
+EXECUTE N#: run a specific node
+RERUN N#: rerun a node and regenerate downstream artifacts
+CHECKPOINT <CP0|C1|C2|C3>: emit checkpoint report
+SEAL: run N7 seal step only (requires prior artifacts exist)
+REPLAY: reconstruct run narrative from capsule contents
+AUDIT: produce contradiction/evidence report only
+PATCH: apply fixes to meet a failed checkpoint
+(Implementation note: in chat-only mode, “state” is simulated by reprinting the latest canonical artifact versions inside the capsule.)
+
+2.9 Failure Handling Rules (v1)
+If CP0 fails: stop; request missing intake fields (or convert to assumptions if allowed).
+If C1 fails: stop; fix schema/contracts (fail-closed).
+If C2 fails: continue only if the output includes explicit uncertainty labeling and a limitations section.
+If C3 fails: stop; sealing requires completeness.
+
+2.10 Security / Safety / Truth Hygiene (chat-only)
+No invented citations.
+Any external fact not present in payload must be marked:
+Assumption
+Hypothesis
+To be verified
+If user requests high-stakes guidance (legal/medical/financial decisions), the system must:
+provide general info only,
+include a professional-consult disclaimer,
+and keep claims conservative.
+
+2.11 Default “CabDriver Prompt” (LLM-agnostic instruction block)
+Use this as the behavior contract for the planning persona in chat-only mode:
+Convert user command into a strict intake object.
+Select a DAG template that fits constraints.
+Define node contracts before execution.
+Never skip checkpoints.
+Produce artifacts with fixed names and stable structure.
+Separate evidence vs assumptions explicitly.
+Seal only when manifest + checkpoint reports are complete.
+
+2.12 Standard Templates (v1 starter pack)
+These are DAG archetypes CabDriver can choose from:
+Spec Writer (PRD/TRD/FRD)
+Code Scaffold (repo structure + modules + tests)
+Research Memo (question → synthesis → limits)
+Business Plan (model → assumptions → scenarios)
+Compliance Pack (controls → evidence map → audit bundle)
+Curriculum (learning goals → lessons → exercises → assessment)
+Content Factory (strategy → drafts → edits → publish pack)
+
+2.13 What v1 intentionally does NOT do
+No web browsing or tool calls (that’s v2+ territory).
+No true cryptographic hashing (can include pseudo-hashes / stable fingerprints).
+No background scheduling (that becomes Concierge Scheduler).
+No multi-DAG orchestration (that’s a future Concierge Core upgrade).
+
+Quick “Service-to-Field” cheat line (so you can position it fast)
+MiniConcierge = solo operator + deterministic deliverables
+Concierge = organization-scale governance + replay + plugins + policy
+Concierge Commerce/Class/Build/etc. = verticalized DAG packs that sell like products, not like “AI help”.
+If you keep the spine sacred (contracts, checkpoints, capsule, seal), you can bolt on basically any industry without the system turning into a spaghetti wizard.
+Here are the top 20 “must-be-active” protocol components (the stuff that turns “agent workflow” into an actual protocol), each with a short why and an exact roadmap (clear milestones + outputs).
+
+1) Protocol Kernel (Canonical Objects + Rules)
+Why: Without a kernel, everything is vibes and naming conventions.
+Roadmap:
+Define canonical objects: Intake, Plan, DAG, NodeContract, CheckpointReport, Capsule, Manifest, Seal
+Write protocol.md with invariants (ordering, required fields, failure rules)
+Publish schemas/ for each object (JSON Schema)
+Add “compat rules” for versioning (v1, v1.1, v2)
+Add conformance tests: “known intake → known outputs structure”
+
+2) Intake Schema Gate (Fail-Closed)
+Why: Protocols begin by rejecting invalid inputs.
+Roadmap:
+Implement validate_intake(intake) (strict additionalProperties handling)
+Add “auto-trim vs fail” policy switch
+Emit CHECKPOINTS/CP0.json with missing fields list
+Add CLI/Chat message: “why rejected + minimal fix patch”
+Unit tests for valid/invalid fixtures
+
+3) CabDriver (Goal → Valid Intake + Template)
+Why: Most failures come from garbage intake. CabDriver prevents that.
+Roadmap:
+Write CabDriver prompt contract + output schema
+Implement cabdriver_normalize(command)->intake
+Implement cabdriver_select_template(intake)->template_id
+Add “assumptions registry” output (explicit unknowns)
+Regression tests: same command → same structure
+
+4) DAG Template Library (Known Good Blueprints)
+Why: Protocol needs standardized mission shapes.
+Roadmap:
+Create templates/ with 5–10 core DAGs (Spec, Research, Build, Ops, Content)
+Each template includes: nodes, contracts, checkpoints, artifacts list
+Add template selection rules (constraints → eligible templates)
+Add “override hooks” (swap nodes safely)
+Add template lint tests (contract completeness)
+
+5) Node Contracts (Typed I/O)
+Why: Contracts turn nodes into composable machinery.
+Roadmap:
+Define NodeContract schema (inputs/outputs/acceptance/failures)
+Implement contract_check(dag) → pass/fail report
+Add contract registry (contracts/registry.json)
+Enforce: no node runs without a contract
+Add “compatibility check” for DAG swaps
+
+6) RunDAG Engine (Deterministic Execution Order)
+Why: Protocol requires a predictable run spine.
+Roadmap:
+Implement topological sort + dependency resolution
+Implement run_node(node_id, state) interface
+Implement “state ledger” (what artifacts exist after each node)
+Add --resume-from N# and --stop-after N#
+Add golden-run tests: same DAG → same artifact set names/order
+
+7) Checkpoint System (CP0/C1/C2/C3)
+Why: Gates are where governance lives.
+Roadmap:
+Define checkpoint criteria formally (pass/fail + required fixes)
+Implement checkpoint_eval(gate_id, state)
+Enforce gating in runner (fail-closed where required)
+Emit CHECKPOINTS/*.json every run
+Add “patch suggestions” generator for each failure type
+
+8) Artifact Manifest (Complete Inventory)
+Why: If it isn’t in the manifest, it didn’t happen.
+Roadmap:
+Implement MANIFEST.json schema (name, type, origin node, timestamp)
+Require every node to register outputs
+Validate: requested deliverables ⊆ manifest
+Add pseudo-hash/fingerprint per artifact (stable text digest)
+Add manifest diff between runs
+
+9) Capsule Format (Append-Only Run Bundle)
+Why: Capsules make runs portable and auditable.
+Roadmap:
+Define CAPSULE.json index schema
+Implement capsule builder (collect intake/plan/dag/contracts/checkpoints/artifacts)
+Enforce append-only rule (new run = new capsule, never mutate old)
+Add capsule “pointer” naming (sigil + timestamp)
+Add capsule validation test suite
+
+10) Seal & Attestation (Completion Contract)
+Why: A protocol needs a “finality” moment.
+Roadmap:
+Define sealing criteria (must-have artifacts + checkpoints)
+Implement seal(capsule) producing SEAL.json
+Add signer model (human/agent/org) as metadata
+Fail sealing if incomplete (hard fail)
+Add “sealed replay view” summary output
+
+11) Replay & Reconstruction
+Why: Replay is the difference between automation and science.
+Roadmap:
+Implement replay(capsule) that reconstructs the run narrative
+Implement reconstruct_artifacts (from capsule contents)
+Add “deterministic rerun plan” (what nodes would rerun)
+Add replay equivalence checks (artifact fingerprints)
+Add “what changed” report vs previous capsule
+
+12) Evidence Discipline (Evidence vs Assumptions)
+Why: Protocols must resist confident nonsense.
+Roadmap:
+Enforce EVIDENCE section and ASSUMPTIONS section in outputs
+Add AUDIT.md generator: claims → evidence link or assumption tag
+Add C2 gate rule: “no unlabeled external facts”
+Add “uncertainty budget” (max speculative claims allowed)
+Regression tests: known payload → zero unlabeled claims
+
+13) Policy Engine (Allowed Actions / Tools / Data)
+Why: A protocol is also a permission system.
+Roadmap:
+Define policy schema (allow_web, allow_tools, scopes, redaction rules)
+Enforce policy in runner before node execution
+Add fail-closed mode for restricted environments
+Emit policy decision log per node
+Add test matrix: policies → allowed/blocked behavior
+
+14) Observability (Structured Logs + Run Telemetry)
+Why: If you can’t measure it, you can’t govern it.
+Roadmap:
+Standardize log events: node_start/node_end/checkpoint_pass/fail
+Emit RUN_LOG.ndjson (or equivalent)
+Add duration + artifact counts per node
+Add failure taxonomy codes
+Build a minimal run summary dashboard view (even text-based)
+
+15) Failure Taxonomy + Patch Workflow
+Why: Protocol maturity = repeatable recovery.
+Roadmap:
+Define failure codes (INTAKE_INVALID, CONTRACT_MISSING, C2_EVIDENCE_FAIL, etc.)
+Map each code → recommended patch actions
+Implement PATCH mode (apply minimal fix without rerunning everything)
+Add “retry strategy” (max retries, fallback)
+Add test cases per failure code
+
+16) Determinism Controls (Structure Lock)
+Why: You can’t fully determinize an LLM, but you can determinize the shape.
+Roadmap:
+Fix output ordering + headings for all artifacts
+Enforce stable naming and stable node IDs
+Implement “structure lint” (reject missing sections)
+Add “seed-like” stabilization tricks (canonical phrasing, templates)
+Add regression harness: N runs → structural diff must be empty
+
+17) DAG Swap at Checkpoint (Safe Modularity)
+Why: Protocol becomes powerful when you can swap strategies without breaking contracts.
+Roadmap:
+Define swap rules: only at gates; must pass contract compatibility
+Implement swap_dag(new_dag) validation against existing state
+Add migration mapping (old node outputs → new node inputs)
+Emit swap record into capsule ledger
+Add tests: successful swap + blocked swap cases
+
+18) Multi-DAG Orchestration (Meta-DAG)
+Why: Big missions require controlled sub-missions.
+Roadmap:
+Define meta-run object: parent capsule references child capsules
+Implement “spawn subrun” node type
+Add aggregation node (collect child artifacts)
+Add parent-level checkpoints (child compliance)
+Add replay that traverses parent→child lineage
+
+19) Evaluation & Scorecards (Quality Beyond Pass/Fail)
+Why: “Passed” isn’t the same as “good.”
+Roadmap:
+Define scorecard schema per deliverable (clarity, completeness, consistency)
+Implement evaluator node(s) producing SCORECARD.json
+Gate optional: require minimum score for seal in strict mode
+Track score trends across capsules
+Add “improvement suggestions” output
+
+20) Plugin Runtime / Node Marketplace Interface
+Why: Protocols scale when nodes become a governed ecosystem.
+Roadmap:
+Define plugin manifest schema (name, version, contracts, permissions)
+Implement register/unregister with signature checks (later)
+Enforce: plugins must declare contracts + policy needs
+Add compatibility tests per plugin against templates
+Add minimal “catalog” listing + selection rules
+
+If you activate these 20, you’re no longer building “an agent thing.” You’re building a protocol machine: inputs get validated, runs become capsules, outputs get sealed, and the whole system can evolve without collapsing into spaghetti mysticism.
+Below are the next 20 protocol components (21–40) that move Concierge from “solid deterministic runner” into “enterprise platform + monetizable vertical machine.” For each I’m marking HAS / NOT YET based on what you’ve described in your miniConcierge v1–v2 dry runs (DAG runner, schema gate, checkpoints, artifacts, capsule/seal concepts). Where I say “HAS,” assume MVP-level unless you’ve already fully hardened it in code.
+
+Next 20 protocol components (21–40) + status + industries + revenue potential
+21) Scheduler & Cron Triggers
+Status: NOT YET
+What it unlocks: recurring runs (daily audit packs, weekly reports, scheduled content factories).
+Roadmap:
+schedules.json schema → 2) trigger runner entrypoint → 3) emit TRIGGER_EVENT.json in capsule → 4) guardrails per policy.
+Industries: ops/SRE, finance close, compliance, marketing automation.
+Revenue potential: strong—this is “platform stickiness.” Add-on $200–$2k/mo/org depending on usage tier.
+
+22) Event-Driven Triggers (Webhook / Queue / Inbox)
+Status: NOT YET
+What it unlocks: “when X happens, run DAG Y” (incidents, leads, tickets, new docs).
+Roadmap:
+event envelope schema → 2) event router → 3) idempotency keys → 4) event → run lineage in capsule.
+Industries: SaaS ops, security, sales, customer support, logistics.
+Revenue potential: high—enterprise integration value. $10k–$100k/yr add-on depending on connectors.
+
+23) RBAC / Permissions & Roles (Operator vs Auditor vs Admin)
+Status: NOT YET (policy flags exist conceptually; RBAC is a step beyond)
+What it unlocks: multi-user enterprise usage without chaos.
+Roadmap:
+roles model → 2) permission checks per action/node → 3) audit trail events → 4) sealed approvals.
+Industries: regulated orgs, gov, healthcare admin, finance, legal.
+Revenue potential: required for enterprise pricing. Enables $25k–$250k/yr deals.
+
+24) Human-in-the-Loop Approval Workflows (Signoffs at Gates)
+Status: PARTIAL / NOT YET (you’ve discussed approve/reject endpoints conceptually; not confirmed active)
+What it unlocks: real governance: “C2 failed → fix required → human approves seal.”
+Roadmap:
+APPROVAL_REQUEST.json → 2) approve/reject actions → 3) gate resume → 4) signer identity in SEAL.json.
+Industries: legal, procurement, compliance, software release mgmt.
+Revenue potential: huge—this is why enterprises pay. Bundle as Governance tier.
+
+25) Cryptographic Hashing & Signing (Real, Not Pseudo)
+Status: NOT YET
+What it unlocks: tamper-evidence + true attestation (audit-grade).
+Roadmap:
+deterministic canonicalization → 2) sha256 per artifact → 3) manifest signature → 4) verify tool.
+Industries: compliance, supply chain, legal evidence, research provenance.
+Revenue potential: differentiator for “audit-grade AI.” Supports premium compliance pricing.
+
+26) Redaction & Data Loss Prevention (DLP)
+Status: NOT YET
+What it unlocks: safe artifacts with PII/secret stripping.
+Roadmap:
+redaction rules schema → 2) scan + redact stage → 3) redaction report → 4) gate fail if violations.
+Industries: healthcare admin, fintech, HR, legal, enterprise IT.
+Revenue potential: enterprise requirement. Add-on $500–$5k/mo.
+
+27) Evidence Locker (Attachment + Citation to Provided Sources)
+Status: NOT YET (chat can include payload; locker formalizes it)
+What it unlocks: “everything I claimed is supported by these attached docs.”
+Roadmap:
+evidence object schema → 2) referencing format → 3) evidence index in capsule → 4) C2 enforces “no orphan claims.”
+Industries: compliance, legal, research, procurement.
+Revenue potential: makes Concierge “audit pack generator.” High willingness to pay.
+
+28) Provenance Graph (Artifact Lineage: which node produced what)
+Status: PARTIAL / HAS (manifest + node origin is implied; full lineage graph not confirmed)
+What it unlocks: true traceability and debugging.
+Roadmap:
+require origin_node for all artifacts → 2) build lineage DAG → 3) replay uses lineage → 4) export graph JSON.
+Industries: engineering, regulated workflows, audits.
+Revenue potential: improves platform value; supports enterprise retention.
+
+29) Run Registry / Index (Searchable history of capsules)
+Status: PARTIAL / HAS (capsule vault concept exists; indexing/diffing “automatic” is one of your targets)
+What it unlocks: operational memory: “show all runs for Client X last 90 days.”
+Roadmap:
+capsule index schema → 2) append-only registry → 3) query filters → 4) exportable reports.
+Industries: any enterprise; especially ops/compliance.
+Revenue potential: foundational for dashboards; increases stickiness.
+
+30) Diff Engine (Artifact diffs across runs)
+Status: NOT YET (you want it; not confirmed active)
+What it unlocks: regression detection, “what changed since last run?”
+Roadmap:
+canonical text normalization → 2) diff summaries per artifact → 3) diff stored in capsule → 4) gate on “unexpected drift.”
+Industries: software releases, compliance updates, documentation programs.
+Revenue potential: big for continuous compliance + continuous documentation.
+
+31) Drift Detection / Regression Gates
+Status: NOT YET
+What it unlocks: prevents slow quality decay and LLM randomness creep.
+Roadmap:
+define expected invariants → 2) compare fingerprints/scorecards → 3) fail gate on drift → 4) patch suggestions.
+Industries: SaaS platform teams, knowledge-base ops, regulated reporting.
+Revenue potential: premium reliability feature (enterprise tier).
+
+32) Tool/Connector Framework (Email/Calendar/CRM/Docs)
+Status: NOT YET (chat-only mode intentionally excludes tools)
+What it unlocks: real workflows that touch reality.
+Roadmap:
+connector interface → 2) permissions/policy binding → 3) evidence logging → 4) deterministic tool wrappers.
+Industries: sales, ops, HR, support, finance.
+Revenue potential: massive—connectors are where budgets live ($25k–$500k/yr/org).
+
+33) Secret Management (Keys, tokens, scoped access)
+Status: NOT YET
+What it unlocks: safe connectors + enterprise trust.
+Roadmap:
+secret store abstraction → 2) scope-limited tokens → 3) no secret leakage in artifacts → 4) rotation.
+Industries: all enterprise integrations.
+Revenue potential: required for enterprise adoption.
+
+34) Multi-Tenant Isolation (Org/Project boundaries)
+Status: NOT YET
+What it unlocks: SaaS productization.
+Roadmap:
+tenant model → 2) storage partitioning → 3) policy isolation → 4) billing meters per tenant.
+Industries: any SaaS delivery.
+Revenue potential: this is how you scale to MRR.
+
+35) Billing + Usage Metering (Runs, nodes, tokens, storage)
+Status: NOT YET
+What it unlocks: clean monetization + unit economics.
+Roadmap:
+define billable units → 2) record usage in run logs → 3) aggregate per tenant → 4) invoice export/Stripe.
+Industries: all.
+Revenue potential: turns Concierge into a product, not consulting.
+
+36) “Vertical Packs” as First-Class Products (Commerce/Class/Legal/etc.)
+Status: PARTIAL / HAS (conceptually)
+What it unlocks: fast go-to-market: sell templates + nodes + scorecards as a SKU.
+Roadmap:
+pack manifest (templates, nodes, policies, evals) → 2) installer → 3) demo runs → 4) pricing tiers.
+Industries: ecom, education, legal, compliance, ops.
+Revenue potential: great—packs can be $49–$499/mo SMB, $10k–$100k/yr enterprise per pack.
+
+37) Evaluation Harness (Test suite for DAG outputs)
+Status: NOT YET (you have checkpoint logic; eval harness is systematic testing)
+What it unlocks: “protocol CI” for quality.
+Roadmap:
+define evaluators (format, completeness, contradictions) → 2) run on artifacts → 3) store results → 4) fail gate on threshold.
+Industries: software, compliance, education content, documentation factories.
+Revenue potential: strong enterprise feature, supports premium reliability pricing.
+
+38) Model/LLM Abstraction Layer (True LLM-agnostic runtime)
+Status: PARTIAL / HAS (you’re designing it LLM-agnostic, but full adapter layer isn’t confirmed)
+What it unlocks: portability + procurement friendliness.
+Roadmap:
+provider interface → 2) standardized prompts/contracts → 3) deterministic formatting wrappers → 4) provider swap tests.
+Industries: enterprises with vendor constraints, gov.
+Revenue potential: increases close rate; reduces churn risk.
+
+39) Safety Filters for Domain-Specific Risk (Finance/Legal/Medical admin)
+Status: NOT YET
+What it unlocks: safe vertical expansion without liability faceplants.
+Roadmap:
+domain policy profiles → 2) restricted outputs templates → 3) disclaimers + escalation → 4) fail gate when unsafe.
+Industries: legal ops, HR, healthcare admin, fintech.
+Revenue potential: opens big regulated markets safely.
+
+40) Operator UI / Mission Control (Run view, checkpoints, artifacts, replay)
+Status: PARTIAL / NOT YET (you’ve got UI concepts/screens; not confirmed implemented end-to-end)
+What it unlocks: adoption. Protocols die if only the author can run them.
+Roadmap:
+run timeline view → 2) checkpoint pane → 3) artifact browser → 4) replay + diff view → 5) approvals UI.
+Industries: all.
+Revenue potential: drives conversions; critical for selling to teams.
+
+Concierge: Industries + revenue potential (how this actually makes money)
+Concierge monetizes best in two layers:
+Layer 1 — Platform (Protocol Engine + Governance)
+Buyers: engineering leaders, ops/security/compliance leaders, product/platform teams.
+Pricing shapes (realistic):
+SMB SaaS: $49–$499/mo (chat-only + basic runner + limited history)
+Team: $1k–$10k/mo (RBAC, approvals, connectors, dashboards)
+Enterprise: $25k–$250k/yr (audit-grade sealing, DLP, provenance, multi-tenant, SLAs)
+Why they pay: governance + reproducibility + audit packs + reduced labor.
+Layer 2 — Vertical Packs (Commerce/Class/Legal/Compliance/Ops)
+Buyers: heads of function (Marketing, Legal Ops, Finance Ops, HR Ops).
+Pricing shapes:
+Pack per function: $99–$999/mo SMB
+Enterprise pack: $10k–$100k/yr each
+Why they pay: faster output with predictable quality + baked-in checklists + measurable consistency.
+
+Highest-leverage industries (top picks)
+Compliance / GRC / SOC2 evidence packs
+Huge pain, repeatable workflows, audit trail is the product.
+Legal Ops / Contract review pipelines
+Approval gates + redline checklists + sealed deliverables = high value.
+SRE / Ops runbooks + incident postmortems
+Deterministic response + replay + learning loop.
+Finance Ops (close, variance memos, forecasting packs)
+Recurring schedules + evidence + templates = money.
+Education / Corporate training (Concierge Class)
+Curriculum DAGs + assessments + capsules = scalable IP.
+E-commerce content + listing compliance (Concierge Commerce)
+High volume, measurable output, easy pack SKUs.
+
+If you want the ruthless prioritization: (21) scheduler + (24) approvals + (25) real sealing + (23) RBAC + (27) evidence locker is the shortest path to “people will pay serious money for this because it reduces risk and labor.”
+Got it — components 41–60 in the same “protocol platform” style: what it is, HAS / NOT YET, plus industries + revenue potential.
+
+Next 20 protocol components (41–60) + status + industries + revenue
+41) Air-Gap Export/Import (Capsule Portability)
+Status: PARTIAL / NOT YET (chat-only emits text, but true import/export workflow not hardened)
+What it unlocks: Move sealed runs between isolated environments.
+Industries: gov, defense contractors, regulated enterprises, offline field ops
+Revenue: high enterprise value; supports $25k–$250k/yr compliance deals.
+
+42) Capsule Verification Tool (“verify capsule integrity”)
+Status: NOT YET
+What it unlocks: Third parties can validate manifests/signatures/contents.
+Industries: compliance, legal evidence, supply chain audits
+Revenue: premium trust feature; closes enterprise procurement faster.
+
+43) Retention & Data Lifecycle Policies (TTL, purge, archive)
+Status: NOT YET
+What it unlocks: “Keep runs 7 years” vs “purge in 30 days” per policy/tenant.
+Industries: healthcare admin, finance, legal, HR, SaaS
+Revenue: enterprise checkbox; $500–$5k/mo add-on depending on retention tier.
+
+44) Audit Export Packs (SOC2/ISO-ready bundles)
+Status: NOT YET (you generate artifacts; export as audit pack is a product wrapper)
+What it unlocks: One-click “auditor packet” from capsule history.
+Industries: GRC, B2B SaaS, fintech
+Revenue: huge—sell “audit pack automation” $10k–$150k/yr.
+
+45) Immutable Append-Only Storage Backends (WORM mode)
+Status: NOT YET
+What it unlocks: Legally defensible immutability (beyond “we promise”).
+Industries: finance, legal, healthcare, gov
+Revenue: enterprise premium tier.
+
+46) PII/Secret Scanning (Detection, not just redaction)
+Status: NOT YET
+What it unlocks: Gate fails when sensitive data appears in artifacts/logs.
+Industries: security, HR, healthcare admin, fintech
+Revenue: $500–$10k/mo depending on org size/risk.
+
+47) Policy-as-Code (Versioned policies with change history)
+Status: NOT YET
+What it unlocks: Policies become audited artifacts: who changed what, when, why.
+Industries: enterprise security, compliance-heavy teams
+Revenue: enterprise tier enabler; reduces sales friction.
+
+48) Deterministic Prompt Packaging (Prompt Modules with version pins)
+Status: PARTIAL / HAS (conceptually) (you’ve got strong prompt contracts; version-pinning is the upgrade)
+What it unlocks: Stable behavior across model/provider changes.
+Industries: any enterprise deploying agent workflows
+Revenue: major retention lever; reduces “LLM drift” pain.
+
+49) Semantic Index + Search over Capsules (Vector + keyword)
+Status: NOT YET (you’ve wanted vault indexing; semantic layer is next)
+What it unlocks: “Find every run mentioning Vendor X risk” instantly.
+Industries: compliance, legal ops, product, knowledge management
+Revenue: strong—search is sticky. $200–$2k/mo add-on.
+
+50) Knowledge Reuse (“extract reusable assets from capsules”)
+Status: NOT YET
+What it unlocks: Turn repeated outputs into libraries (clauses, checklists, templates).
+Industries: legal, compliance, sales enablement, training
+Revenue: converts runs into compounding IP; supports pack upsells.
+
+51) Golden Runs & Baselines (Reference capsules)
+Status: NOT YET
+What it unlocks: Known-good outputs used for regression + onboarding.
+Industries: software release pipelines, compliance programs, education
+Revenue: reliability feature; increases enterprise confidence.
+
+52) Conformance Test Suite (Protocol compliance tests)
+Status: NOT YET
+What it unlocks: “Does this runner implementation truly obey the protocol?”
+Industries: platform engineering, tool vendors, large orgs
+Revenue: indirect but crucial for ecosystem/marketplace trust.
+
+53) Plugin Signing & Trust Levels (trusted/untrusted nodes)
+Status: NOT YET
+What it unlocks: Marketplace without supply-chain nightmares.
+Industries: enterprise platforms, gov contractors
+Revenue: unlocks “node marketplace” revenue + enterprise adoption.
+
+54) Sandbox Execution Mode (Safe eval of new DAGs/plugins)
+Status: NOT YET
+What it unlocks: Try risky workflows without contaminating prod vaults.
+Industries: engineering orgs, security teams
+Revenue: enterprise tier; reduces onboarding friction.
+
+55) Cost & Token Budgets (Run economics + enforcement)
+Status: NOT YET
+What it unlocks: Predictable spend; auto-stop when budget exceeded.
+Industries: enterprises, agencies, high-volume content ops
+Revenue: helps margin + trust; often demanded by buyers.
+
+56) SLA / SLO Layer (Reliability targets + error budgets)
+Status: NOT YET
+What it unlocks: Real ops posture: uptime, latency, run success rates.
+Industries: enterprise IT, platform teams
+Revenue: supports premium support contracts ($10k–$200k/yr).
+
+57) Incident & Postmortem Generator (Protocol-native)
+Status: NOT YET
+What it unlocks: When runs fail, auto-generate structured postmortems + fixes.
+Industries: SRE/ops, security operations
+Revenue: excellent ops SKU; also great marketing.
+
+58) Cross-Run Analytics (fleet metrics across tenants/projects)
+Status: NOT YET
+What it unlocks: “Which templates fail most? Which nodes cost most?”
+Industries: platform engineering, agencies, enterprise ops
+Revenue: premium dashboard add-on; upsell lever.
+
+59) Multi-Model Strategy (Routing by task/risk/budget)
+Status: PARTIAL / NOT YET (LLM-agnostic direction exists, but routing policies not confirmed)
+What it unlocks: Cheap model for drafts, stronger model for sealing, etc.
+Industries: everyone paying for volume
+Revenue: improves unit economics + margin; key to scale.
+
+60) Enterprise Deployment Modes (SaaS / VPC / On-prem)
+Status: NOT YET
+What it unlocks: Procurement acceptance across conservative orgs.
+Industries: finance, healthcare, gov, large enterprises
+Revenue: this is where $100k–$1M contracts live.
+
+If you keep going, the next cluster (61–80) is where Concierge becomes a marketplace + ecosystem (template store, node store, certified vertical packs, partner integrations, revenue share, etc.)—and where “Concierge Commerce” and “Concierge Class” turn into clean SKUs instead of just cool ideas.
+Alright — components 61–80. This is the “ecosystem + enterprise-hardening + go-to-market” tranche. Same format: what, HAS / NOT YET, plus industries + revenue potential.
+
+Next 20 protocol components (61–80) + status + industries + revenue
+61) Template Marketplace (discover/install DAG packs)
+Status: NOT YET
+What it unlocks: “App store” for mission shapes; drives distribution.
+Industries: all (especially agencies + ops-heavy orgs)
+Revenue: marketplace fees + pack subscriptions (15–30% take rate, or $10k–$100k/yr enterprise packs).
+
+62) Certified Packs (Quality-stamped vertical bundles)
+Status: NOT YET
+What it unlocks: “This pack meets compliance/quality baseline X.”
+Industries: compliance, legal ops, finance ops, healthcare admin
+Revenue: premium SKUs; $25k–$250k/yr per certified pack in regulated spaces.
+
+63) Partner/Integrator Program (revenue share + services)
+Status: NOT YET
+What it unlocks: other people sell/implement Concierge for you.
+Industries: MSPs, GRC firms, agencies, consultancies
+Revenue: channel scale; services attach rates often exceed software early on.
+
+64) Connector Marketplace (CRM/Docs/Ticketing/Data tools)
+Status: NOT YET
+What it unlocks: the “it plugs into my stack” moment.
+Industries: sales, support, ops, security, HR
+Revenue: connectors drive enterprise deals; bundle tiers $10k–$500k/yr.
+
+65) Governance Ledger (every decision as an event stream)
+Status: NOT YET
+What it unlocks: auditability at the “who approved what” level.
+Industries: regulated enterprises, procurement/legal, finance
+Revenue: enterprise checkbox; increases close rate + premium pricing.
+
+66) Run Quotas & Rate Limits (abuse + cost control)
+Status: NOT YET
+What it unlocks: safe multi-tenant scaling; predictable spend.
+Industries: SaaS platforms, agencies, high-volume content ops
+Revenue: protects margins; enables metered billing tiers.
+
+67) Environment Promotion (dev → staging → prod capsules)
+Status: NOT YET
+What it unlocks: proper release discipline for templates/packs/nodes.
+Industries: software teams, platform engineering
+Revenue: enterprise feature; supports compliance + SLAs.
+
+68) Change Control Workflows (RFC-style template changes)
+Status: NOT YET
+What it unlocks: safe evolution of templates/policies (no silent breakage).
+Industries: compliance programs, regulated orgs, big teams
+Revenue: governance tier feature; supports $25k–$250k/yr contracts.
+
+69) Backward Compatibility & Migration Toolkit
+Status: NOT YET
+What it unlocks: versioned upgrades without breaking old capsules.
+Industries: everyone scaling past MVP
+Revenue: reduces churn + support load; vital for long-term product trust.
+
+70) Schema Evolution System (v1 → v2 with strict rules)
+Status: PARTIAL / HAS (conceptually) (you already hit “additionalProperties false” pain — systemized evolution isn’t active)
+What it unlocks: upgrades that don’t torch runs.
+Industries: all
+Revenue: indirect but essential (prevents platform death by versioning).
+
+71) Compliance Mappings (controls ↔ nodes ↔ evidence)
+Status: NOT YET
+What it unlocks: automatic SOC2/ISO/HIPAA mapping reports from capsules.
+Industries: B2B SaaS, fintech, healthcare admin
+Revenue: monster SKU: “continuous compliance automation” $25k–$300k/yr.
+
+72) Audit Narratives (human-readable “auditor story”)
+Status: NOT YET
+What it unlocks: the run becomes an auditor-ready explanation, not a folder of files.
+Industries: compliance, legal, procurement
+Revenue: boosts conversion + renewals; packaged with compliance tiers.
+
+73) Policy Bundles (prebuilt risk profiles per domain)
+Status: NOT YET
+What it unlocks: one-click “Healthcare-admin safe mode” / “Legal-draft safe mode.”
+Industries: regulated verticals
+Revenue: sell as add-on bundles ($5k–$50k/yr each), increases adoption.
+
+74) Data Classification Tags (PII/PHI/PCI labels per artifact)
+Status: NOT YET
+What it unlocks: enforcement + retention + export controls based on classification.
+Industries: finance, healthcare admin, HR
+Revenue: enterprise requirement; supports premium pricing.
+
+75) Moderation & Safe Output Enforcement (artifact-level)
+Status: NOT YET
+What it unlocks: blocks unsafe content from being sealed/published.
+Industries: education, HR, legal, public sector
+Revenue: reduces risk exposure; improves enterprise viability.
+
+76) Human Override Protocol (“break glass” with ledger entry)
+Status: NOT YET
+What it unlocks: allows exceptions safely (and records them).
+Industries: ops/SRE, security incident response, regulated environments
+Revenue: enterprise governance feature.
+
+77) Caching & Deduplication (avoid repeat compute)
+Status: NOT YET
+What it unlocks: huge cost reduction + speed for repeated runs/templates.
+Industries: content factories, analytics/reporting, compliance packs
+Revenue: margin amplifier; can be sold as “performance tier.”
+
+78) Reusable Component Library (clauses, sections, checklists)
+Status: NOT YET
+What it unlocks: compounding IP; outputs get better over time.
+Industries: legal ops, compliance, sales enablement, training
+Revenue: turns into subscription libraries ($99–$999/mo SMB, $10k–$100k/yr enterprise).
+
+79) “Concierge OS” Packaging (SDK + reference apps)
+Status: NOT YET
+What it unlocks: developer adoption: drop Concierge into your own product.
+Industries: devtool companies, internal platform teams
+Revenue: platform licensing: $25k–$500k/yr + support.
+
+80) Enterprise Support + Professional Services Playbooks
+Status: NOT YET
+What it unlocks: predictable deployments and renewals; repeatable implementations.
+Industries: enterprise buyers across all verticals
+Revenue: services can be $10k–$250k per implementation; support $10k–$200k/yr.
+
+Reality check (the money map)
+If you want the fastest path from “cool protocol” to “cash printer,” the highest-paying cluster inside 61–80 is:
+71–72 (compliance mapping + audit narratives)
+64 (connector marketplace)
+62 (certified packs)
+79 (SDK licensing)
+Those four are the difference between “people like it” and “procurement signs it.”
+If you keep going, 81–100 is where you get into federated governance, distributed attestations, and “protocol network effects” (and yes, the marketplace flywheel gets real).
+Here’s 81–100: the “network effects + federation + serious enterprise posture” layer. Same format: what, HAS / NOT YET, plus industries + revenue potential.
+
+Protocol components (81–100) + status + industries + revenue
+81) Federated Tenancy (multiple orgs collaborating safely)
+Status: NOT YET
+What it unlocks: Cross-company workflows where each party controls their own data/policies.
+Industries: supply chain, construction, healthcare networks, gov vendors
+Revenue: big-ticket enterprise: $100k–$1M+/yr in multi-party environments.
+
+82) Cross-Org Attestation (verify someone else’s capsule)
+Status: NOT YET
+What it unlocks: “We accept your sealed run as evidence” (trust without sharing raw internals).
+Industries: audits, procurement, compliance, regulated vendor ecosystems
+Revenue: enables new “trust products” (verification services, compliance exchanges).
+
+83) Trust Levels & Risk Tiers (runs classified by impact)
+Status: NOT YET
+What it unlocks: Different gates for low-risk vs high-risk missions (e.g., marketing post vs legal contract).
+Industries: legal, finance, healthcare admin, HR
+Revenue: expands into regulated verticals safely; supports premium compliance tiers.
+
+84) Delegated Authority (“agent can sign within bounds”)
+Status: NOT YET
+What it unlocks: Automation that can actually operate—within strict limits—without constant human signoff.
+Industries: ops, finance ops, procurement, customer support
+Revenue: huge efficiency story → budget justification. Enterprise pricing accelerator.
+
+85) Policy Negotiation (pack requests permissions; tenant grants)
+Status: NOT YET
+What it unlocks: Installing packs/plugins without security panic: “this needs read-only docs + write artifacts.”
+Industries: enterprises, gov contractors
+Revenue: unlocks connector/marketplace adoption → more recurring revenue.
+
+86) Controlled Data Egress (export controls, jurisdiction rules)
+Status: NOT YET
+What it unlocks: “This artifact cannot leave tenant” / “EU data stays EU.”
+Industries: fintech, healthcare, gov, multinational enterprises
+Revenue: required for high-end deals; supports on-prem/VPC pricing.
+
+87) Differential Privacy / Anonymization Modes (optional)
+Status: NOT YET
+What it unlocks: Safer analytics across capsules without exposing sensitive content.
+Industries: healthcare admin, education, HR analytics
+Revenue: niche but premium—helps unlock sensitive markets.
+
+88) Continuous Compliance Mode (always-on control monitoring)
+Status: NOT YET (you’re positioned for it; not active)
+What it unlocks: Runs automatically generate evidence + control status over time.
+Industries: B2B SaaS, fintech, healthcare admin
+Revenue: one of the biggest: $25k–$500k/yr depending on org size.
+
+89) “Control Plane / Data Plane” Split Architecture
+Status: NOT YET
+What it unlocks: Enterprise architecture: control plane governs, data plane executes in constrained zones.
+Industries: big enterprise, gov, regulated infra
+Revenue: enables $250k–$multi-million contracts + procurement confidence.
+
+90) Multi-Region / Residency-Aware Deployment
+Status: NOT YET
+What it unlocks: Geo-fenced execution and storage.
+Industries: multinational firms, gov, finance
+Revenue: enterprise requirement; supports premium contracts.
+
+91) Disaster Recovery + Backups for Vault/Registry
+Status: NOT YET
+What it unlocks: “We don’t lose your audit trail.”
+Industries: everyone serious
+Revenue: necessary for SLAs; supports enterprise renewals and pricing.
+
+92) High Availability Execution (failover runners)
+Status: NOT YET
+What it unlocks: reliable scheduled/event-driven runs at scale.
+Industries: ops-heavy orgs, platforms
+Revenue: supports SLA tiers; $10k–$200k/yr uplift.
+
+93) Large-Scale Queueing + Orchestration (distributed runner)
+Status: NOT YET
+What it unlocks: throughput: many runs, many tenants, no meltdown.
+Industries: agencies, enterprise platforms, marketplaces
+Revenue: required for SaaS scale; protects margins.
+
+94) Fine-Grained Cost Attribution (per node, per tenant, per pack)
+Status: NOT YET
+What it unlocks: true unit economics + internal chargeback.
+Industries: enterprises, agencies, shared-service orgs
+Revenue: enables high-margin enterprise billing models.
+
+95) Pack/Plugin Revenue Share Accounting
+Status: NOT YET
+What it unlocks: a real marketplace economy.
+Industries: developer ecosystems, agencies
+Revenue: platform flywheel—take rate + ecosystem expansion.
+
+96) SLA Contracts for Packs (quality guarantees + maintenance)
+Status: NOT YET
+What it unlocks: “Certified pack” becomes a living product with obligations.
+Industries: compliance/legal/finance ops
+Revenue: premium pack subscriptions + support contracts.
+
+97) “Concierge Verified” Badge Program (third-party trust stamp)
+Status: NOT YET
+What it unlocks: marketing + trust for packs/plugins/providers.
+Industries: marketplaces, vendor ecosystems
+Revenue: certification fees + higher conversion rate platform-wide.
+
+98) Federated Search (query across multiple org vaults with permissions)
+Status: NOT YET
+What it unlocks: cross-entity intelligence without leaking protected content.
+Industries: supply chain consortiums, large holdings companies
+Revenue: very high-value in networks; expensive enterprise feature.
+
+99) “Run Insurance” Controls (risk scoring + mandatory reviews)
+Status: NOT YET
+What it unlocks: automated escalation for high-risk outputs (legal, compliance, safety).
+Industries: regulated orgs, public sector
+Revenue: unlocks regulated deals safely; supports premium governance pricing.
+
+100) Protocol Standardization (public spec + compliance program)
+Status: NOT YET
+What it unlocks: becoming the standard others implement (ecosystem gravity).
+Industries: devtools, enterprise workflow platforms, AI governance
+Revenue: licensing + certification + marketplace dominance potential.
+
+The “real talk” takeaway
+81–100 is where Concierge stops being “a product” and starts being infrastructure. Most teams won’t need 81–100 on day one, but the moment you sell into compliance-heavy or multi-party ecosystems, these are the levers that justify $250k+ contracts.
+If you want a clean sequencing: build to (24 approvals + 25 real sealing + 27 evidence locker + 71–72 compliance packs) first, then the federation layer becomes an obvious next chapter rather than a science project.

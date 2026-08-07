@@ -1,0 +1,78 @@
+Concierge: Comprehensive Entity Inventory
+The Concierge/miniConcierge system contains 12 actor roles, dozens of data structures, 21+ verifiers, 6 major system components, and multiple protocols.Concierge-Whitepaper.pdf​
+Consortium Actors (12 total)
+Core Actors (7):
+Sigma (Σ) — Budget Controller with hard veto on budget violationsConcierge-Whitepaper.pdf​
+Mnemos (Μ) — Ledger Keeper managing hash chains, Merkle trees, and replay tracesConcierge-Whitepaper.pdf​
+Aster — DAG Planner creating valid execution graphsConcierge-Whitepaper.pdf​
+Lumen (Λ) — Evidence Marshal enforcing epistemic labels (EVIDENCE/INFERENCE/HYPOTHESIS)Concierge-Whitepaper.pdf​
+Null (Ø) — Skeptic performing adversarial verification and assumption surfacingConcierge-Whitepaper.pdf​
+Quorum — Consensus Clerk enforcing k-of-n approvals for high-stakes actionsConcierge-Whitepaper.pdf​
+Forge — Herald packaging validated outputs into shippable artifactsConcierge-Whitepaper.pdf​
+Specialized Actors (1):
+Cab Driver — Post-execution review across 9 validation domains, seal certification
+Educational Actors (4) — Concierge: Class:
+Pedagogue (Didact) — Learning path designer
+Scaffolder (Rung) — Intermediate step generator
+Assessor (Probe) — Difficulty predictor
+Explicator (Clear) — Assumption surfacer
+Data Structures (14 major types)
+Execution Primitives:
+TUB (Token Unit Box) — Atomic execution unit with contracts, budgets, guardsConcierge-Whitepaper.pdf​
+DAG — Directed Acyclic Graph defining workflow dependenciesConcierge-Whitepaper.pdf​
+RUNDAG — Instantiated DAG with runtime state trackingConcierge-Whitepaper.pdf​
+Memory Structures:
+Capsule — Context-efficient state container (seeds + pointers + deltas)Concierge-Whitepaper.pdf​
+Seeds — Immutable, compact facts (constraints, IDs, budgets)Concierge-Whitepaper.pdf​
+Pointers — Lazy references to heavy artifactsConcierge-Whitepaper.pdf​
+Deltas — Incremental state update operationsConcierge-Whitepaper.pdf​
+Checkpoint Structures:
+Checkpoint (CP1, CP2, CPn) — Resumable boundaries with snapshotsConcierge-Whitepaper.pdf​
+Ledger — Append-only event log with hash chainingConcierge-Whitepaper.pdf​
+Merkle Tree — Binary tree for efficient integrity proofsConcierge-Whitepaper.pdf​
+Contract Structures:
+InContract — Input schema validationConcierge-Whitepaper.pdf​
+OutContract — Output schema enforcementConcierge-Whitepaper.pdf​
+Budget Envelope — Resource caps (maxtokens, maxsteps, maxretries)Concierge-Whitepaper.pdf​
+Guards — Executable policy constraints (noweb, evidencerequired, quorumtrigger)Concierge-Whitepaper.pdf​
+Verifiers (21 total)
+Core (7): ACYCLICVERIFY, SCHEMAVERIFY, CONTRACTVERIFY, MANIFESTVERIFY, HASHVERIFY, BUDGETVERIFY, DETERMINISMVERIFYMiniConcierge-v2-mitigations.pdf​
+Quality Gates (4): BUILDVERIFY, TESTVERIFY, SYMBOLVALIDATE, INTEGRATEVERIFYConcierge-Quality-Gates-2.md​
+Educational (4): PrerequisiteVerify, CognLoadVerify, AssumptionVerify, DifficultyVerify
+Governance (3): QUORUMVERIFY, APPROVALVERIFY, RISKVERIFY
+Evidence (3): EVIDENCEVERIFY, PROVENANCEVERIFY, LABELVERIFY
+System Components (6 major subsystems)
+DAG Execution Engine — Ready set computation, node scheduling, failure propagationConcierge-Whitepaper.pdf​
+Command Surface — BUILDDAG, RUNJOB, RUNTUB, STOPATCHECKPOINT, SHIP, etc.Concierge-Whitepaper.pdf​
+RAG Constraint System — Bounded retrieval (chat + files), provenance trackingConcierge-Whitepaper.pdf​
+Cron Job Scheduler — Recurring job mapping to TUB sequencesConcierge-Whitepaper.pdf​
+Governance System — Multi-role approval workflows for high-stakes actionsConcierge-Whitepaper.pdf​
+Capsule Memory Architecture — Seed/pointer storage, delta compression, lazy loadingConcierge-Whitepaper.pdf​
+Execution Concepts
+Lanes (3): Revenue (60%), Maintain (25%), Governance (15%) — Budget partitioning and priority schedulingConcierge-Whitepaper.pdf​
+Node States (7): PENDING, READY, RUNNING, SUCCESS, FAILED, SKIPPED, BLOCKEDConcierge-Whitepaper.pdf​
+Edge Types (3): HARD (must succeed), SOFT (best-effort), GATED (requires approval)Concierge-Whitepaper.pdf​
+Epistemic Labels (3): EVIDENCE, INFERENCE, HYPOTHESIS — Hallucination mitigationConcierge-Whitepaper.pdf​
+Output Artifacts (5 key files)
+RUNMANIFEST.json — Complete artifact inventory with hashesMiniConcierge-v2-mitigations.pdf​
+SEAL.json — Tamper-evident integrity seal with Merkle rootMiniConcierge-v2-mitigations.pdf​
+execution.log.jsonl — Append-only event stream for replayMiniConcierge-v2-mitigations.pdf​
+RUNREVIEW.json — Cab Driver's quality certification
+DAGSWAP.json — Audit trail for topology changes at checkpointsMiniConcierge-v2-mitigations.pdf​
+Templates & Registries
+DAG Templates: TEMPLATE.WHITEPAPER.WRITE, TEMPLATE.OUTREACH.KIT, TEMPLATE.LEGAL.REVIEW, TEMPLATE.SPEC→IMPLEMENT→TEST→SHIPConcierge-Whitepaper.pdf​
+TUB Registry: Versioned node catalog with spechash, changelog, compatibilityConcierge-Whitepaper.pdf​
+Job Catalog: JOB.DAILY.REVIEW, JOB.WEEKLY.AUDIT, JOB.WEEKLY.SHIPConcierge-Whitepaper.pdf​
+Protocols & Specifications
+MCPROTOCOL.md — miniConcierge v2 execution protocolMiniConcierge-v2-mitigations.pdf​
+DETERMINISMPOLICY.md — Operational determinism guaranteesMiniConcierge-v2-mitigations.pdf​
+JSON Schemas: dag.schema.json, inputs.schema.json, policy.schema.json, artifacts.schema.json, manifest.schema.json, seal.schema.jsonMiniConcierge-v2-mitigations.pdf​
+The complete entity inventory has been documented in Concierge_Entity_Inventory.json .
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/bf8029ff-8a56-439d-a928-28f7a9e2ebba/Concierge-Whitepaper.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/94e55cbe-0afc-4301-bf1a-ccbc366a2a68/MiniConcierge-v2-mitigations.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/9b4ba5c0-f98a-4422-9bcb-0de83a1972f0/Concierge-Quality-Gates-2.md
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/b64cc79a-4cce-4753-9200-321d05fddc28/Concierge.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/35f68337-845b-4c8f-b15a-ea2a13a4fbd4/Concierge-DAG-Digest.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/b7b5d05d-cd95-4611-9ff9-79a397106388/Concierge-Full-Ownership.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/53561923-8cfb-4a66-8748-601c45698fb8/complete-John-Wick-Concierge-Comparison-Reference-Bible.pdf
+https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/a547d3d9-9920-42cc-a04d-95852ffd9dac/Concierge-Daunt02-Revenue.pdf

@@ -1,0 +1,153 @@
+Below is the Visual QA Checklist for miniConcierge.
+This is written as a hard-gate review instrument, not a style guide. It is meant to be used before release, before demo, and before AI-generated UI assets are accepted.
+If a screen fails any blocking item, it does not ship.
+
+miniConcierge
+Visual QA Checklist
+Applies to: ChatOnly · WebAllowed · ToolsAllowed
+Severity Model: PASS / WARN / BLOCK
+
+0. Meta Check — Identity Integrity (BLOCKING)
+⬜ Does this screen clearly look like miniConcierge, not a chatbot?
+⬜ Would a neutral observer mistake this for a consumer AI assistant?
+⬜ Does the screen communicate governance, not convenience?
+If any answer is “yes” → BLOCK
+
+1. Authority Hierarchy (BLOCKING)
+⬜ Is the human visually dominant over the system?
+⬜ Is the system presented as subordinate, not agentic?
+⬜ Are actions shown as pending approval rather than auto-executing?
+Red Flags
+Chat bubble dominance
+Friendly assistant tone
+“AI did X” phrasing
+
+2. Intent-Before-Action Visibility (BLOCKING)
+⬜ Is intent visible before execution?
+⬜ Can the user see what will happen before it happens?
+⬜ Is planning visually distinct from execution?
+FAIL if
+Execution begins without preview
+Plan is hidden behind clicks
+“Run” appears before review
+
+3. Effect Level Clarity (BLOCKING)
+⬜ Is the effect level (READ / WRITE / TRANSACT) visible?
+⬜ Does the visual weight escalate with effect severity?
+⬜ Is TRANSACT visually heavier than WRITE?
+FAIL if
+Effect levels are implied but not shown
+WRITE and TRANSACT look similar
+READ feels “actiony”
+
+4. Authorization Gates (BLOCKING)
+⬜ Are authorization moments visually distinct from normal UI?
+⬜ Does the UI pause for approval?
+⬜ Is irreversible binding clearly communicated?
+FAIL if
+Authorization feels like a normal button
+No visual ceremony for consent
+User can click past warnings quickly
+
+5. Irreversibility Signaling (BLOCKING)
+⬜ Do irreversible actions feel final?
+⬜ Are warnings calm but unmistakable?
+⬜ Is permanence stated explicitly?
+FAIL if
+Undo language exists where it shouldn’t
+Warnings are playful or alarmist
+Consequences are vague
+
+6. Color Discipline (BLOCKING)
+⬜ Are accent colors used sparingly?
+⬜ Is red reserved only for TRANSACT / irreversible?
+⬜ Does cyan signal focus, not excitement?
+FAIL if
+Gradients are decorative
+Colors imply friendliness or fun
+Red appears outside TRANSACT context
+
+7. Motion Governance (WARN → BLOCK if repeated)
+⬜ Is motion slow and deliberate?
+⬜ Does motion indicate state change (not flair)?
+⬜ Are there zero “celebratory” animations?
+WARN if
+Motion is smooth but unnecessary
+
+ BLOCK if
+Motion adds excitement or urgency
+
+8. Chat Containment (BLOCKING)
+⬜ Is chat visually subordinate to system state?
+⬜ Does chat never initiate execution directly?
+⬜ Is chat framed as input, not authority?
+FAIL if
+Chat feels primary
+Chat triggers tools without gates
+Chat resembles a normal LLM UI
+
+9. Language & Tone Alignment (BLOCKING)
+⬜ Is all language neutral, precise, and calm?
+⬜ Are there zero emojis, jokes, or hype terms?
+⬜ Is the system speaking as a ledger, not a helper?
+FAIL if
+Friendly encouragement appears
+Marketing language exists
+Emotional language is used
+
+10. Evidence & Proof Visibility (BLOCKING)
+⬜ Are receipts, IDs, or references visible post-execution?
+⬜ Is evidence presented as primary output?
+⬜ Is proof favored over summaries?
+FAIL if
+Results appear without traceability
+Evidence is hidden behind optional clicks
+Outputs are shown without context
+
+11. Vault & Permanence Representation (BLOCKING)
+⬜ Does the Vault feel immutable?
+⬜ Are artifacts visually “sealed”?
+⬜ Is deletion absent or heavily constrained?
+FAIL if
+Vault feels like a file browser
+Items look editable
+Deletion feels casual
+
+12. Diagram & Infographic Compliance (WARN)
+⬜ Do diagrams separate planning vs execution?
+⬜ Are approval points clearly marked?
+⬜ Is flow deterministic and legible?
+WARN if
+Abstract “AI magic” arrows appear
+Human approval is implicit
+
+13. Accessibility Without Softening (WARN)
+⬜ Is contrast sufficient without brightening?
+⬜ Is legibility maintained at small sizes?
+⬜ Does accessibility not reduce seriousness?
+WARN if
+Accessibility tweaks introduce friendliness
+Colors drift toward consumer palettes
+
+14. Drift Detection (BLOCKING)
+Ask explicitly:
+“Could this screen exist in a normal AI product?”
+If yes → BLOCK
+
+15. Final Canonical Test (BLOCKING)
+Read this sentence and look at the screen:
+“Nothing happens without permission. Everything is recorded.”
+⬜ Does the screen visually prove this without explanation?
+If not → BLOCK
+
+Enforcement Rule
+A screen that:
+Looks impressive but weakens governance → FAIL
+Is boring but precise → PASS
+Is friendly but unsafe → FAIL
+Visual polish is secondary to visual restraint.
+
+If you want next, I can:
+Convert this into a release sign-off form
+Turn it into a design linting rubric for AI-generated UI
+Or map each checklist item to specific UI components for engineering enforcement

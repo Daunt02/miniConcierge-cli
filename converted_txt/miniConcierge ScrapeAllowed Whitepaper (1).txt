@@ -1,0 +1,2107 @@
+miniConcierge ScrapeAllowed — Complete Whitepaper Table of Contents (ToC)
+Front Matter
+0. Title Page
+Abstract
+What ScrapeAllowed Is (and is not)
+Audience (Operators, Pack Authors, Adapter Authors, Safety Review, Infra/SRE)
+Reading Map (implementers vs governance reviewers)
+Definitions & Glossary
+Design Axioms (determinism, evidence-first, receipts-always, deny-by-default)
+
+Part I — Why ScrapeAllowed Exists
+The “WebAllowed ceiling” problem: pages aren’t APIs
+The “scrape drift” problem: DOM changes become silent behavior changes
+The “attribution collapse” problem: scraped facts without provenance
+The “automation temptation” problem: scraping becomes transacting
+ScrapeAllowed thesis: scraping is a governed acquisition primitive, not a free-for-all
+
+Part II — ScrapeAllowed in the miniConcierge Contract Model
+Portal naming implications: + ScrapeAllowed as a capability flag (not a permission)
+Effect algebra and ceilings (READ / WRITE / TRANSACT) applied to scraping
+Run modes: sim / live / hybrid for scrape workflows
+ScrapeAllowed boundary: what “counts” as scrape vs fetch vs tool-run
+Required guarantees: no silent drift, deterministic defaults, reproducible plans
+
+Part III — The Scrape Stack (the “Acquisition Column”)
+Layer 0: URL ingestion & canonicalization (normal forms, de-dupe keys)
+Layer 1: Robots/ToS awareness (policy inputs, not legal advice)
+Layer 2: Fetch strategies
+2.1 Static HTTP fetch
+2.2 Headless browser fetch (JS-rendered)
+2.3 Archived sources (Wayback / cached snapshots)
+2.4 Feed & sitemap ingestion
+Layer 3: Extraction strategies
+3.1 DOM selector extraction (CSS/XPath)
+3.2 Readability extraction (article body)
+3.3 Structured data extraction (JSON-LD / microdata)
+3.4 Table extraction & schema inference
+3.5 Media extraction (images/video metadata)
+Layer 4: Normalization
+Canonical text transforms
+Locale/time normalization
+Entity normalization (names, addresses, SKUs, ids)
+Layer 5: Provenance packaging (evidence items + hashes + receipts)
+Layer 6: Storage options (local bundle, capsule embed, optional vector/DB adapters)
+Layer 7: Change detection (diffs, DOM drift signals, content drift signals)
+
+Part IV — ScrapeAllowed Adapter Taxonomy
+Adapter tiers (Acquire / Create / Commit) and why ScrapeAllowed lives in Acquire by default
+Core Scrape adapters
+Scrape.HTTP
+Scrape.Browser
+Scrape.ReaderMode
+Scrape.StructuredData
+Scrape.TableExtract
+Scrape.MediaMeta
+Support adapters
+RateLimit / Backoff
+ProxyPolicy (optional, governed)
+Cache.Snapshot
+Diff.DOM / Diff.Content
+Forbidden-by-default adapters (and why)
+auto-login, credential stuffing, stealth fingerprinting, paywall bypass
+Adapter manifests: I/O schemas, idempotency, retry rules, receipt obligations
+
+Part V — Sentinel Enforcement for ScrapeAllowed
+Sentinel as the non-bypassable gateway for all scraping actions
+READ-only observation vs execution boundaries (Sentinel’s role clarity)
+Sentinel policies specific to scraping
+domain allowlists/denylists
+max pages / max bytes / max time
+forbidden patterns (auth pages, PII traps, risky endpoints)
+“no background crawling” constraints
+Proof of non-bypass: tool imports prohibited outside Sentinel path
+Receipts for every fetch/extract/diff step (no exceptions)
+
+Part VI — Evidence, Receipts, and “Scrape Capsules”
+Evidence item types for scraping (url_ref, html_snapshot, dom_map, extracted_fields, media_meta)
+Deterministic hashing rules for scraped artifacts (stable stringify + stable ordering)
+Receipt fields unique to scraping
+request fingerprint (canonical URL, headers profile id)
+fetch method (static/browser/archive)
+extraction method & rule ids
+content hash + snapshot hash
+Capsule inclusion strategies
+minimal (fields only)
+audit (fields + snapshot)
+forensics (fields + snapshot + dom map + diffs)
+Replay semantics: how to replay scraping without relying on live web availability
+Diff semantics: DOM drift vs content drift vs schema drift
+
+Part VII — FSIS-esque Orchestration Realms (ScrapeAllowed Realms)
+Realms = bounded orchestration “worlds” with their own policies, actors, budgets, and evidence rules.
+Realm model overview: Realms as policy overlays + execution theaters
+Realm R0: Scribe Realm (single-page acquisition)
+best for quick citations, PRDs, proposals
+Realm R1: Crawler Realm (bounded multi-page acquisition)
+strict depth, strict domain constraints, strict budgets
+Realm R2: Cartographer Realm (site mapping)
+sitemap/IA extraction, link graph, endpoint catalog
+Realm R3: Archivist Realm (snapshot-first)
+capture now, analyze later; minimizes live dependency
+Realm R4: Verifier Realm (fact cross-checking)
+multi-source corroboration, contradiction surfacing, Null-driven falsification
+Realm R5: Librarian Realm (RAG-ready packaging)
+chunking, metadata, embedding hooks, retrieval receipts
+Realm R6: Watchtower Realm (change monitoring)
+contract-governed cadence; proposal-only output (Sentinel synergy)
+Realm R7: Quarantine Realm (high-risk pages)
+aggressive redaction, PII detection, deny-on-ambiguity
+Realm R8: Marketplace Realm (future)
+shareable scrape packs + sealed evidence bundles (governed distribution)
+
+Part VIII — Scrape DAGs, Checkpoints, and Governance Gates
+ScrapeDAG primitives (nodes: fetch/extract/normalize/diff/package)
+Checkpoints (CPs) for scrape workflows
+CP0 plan preview
+CP1 domain + budget approval
+CP2 extraction rule approval
+CP3 evidence package approval
+Quorum gates (k-of-n) for expanded scopes or risky domains
+Sigma budget control applied to scraping (token/compute/page/time envelopes)
+
+Part IX — Safety: PII, Compliance, and Abuse Resistance
+PII risk taxonomy for scraping
+direct identifiers, quasi-identifiers, sensitive attributes
+Redaction & minimization as default
+Consent and access boundaries (what ScrapeAllowed refuses to do)
+Anti-abuse controls
+rate limits, domain caps, “stop signals,” operator confirmations
+“Autonomy drift” prevention for scraping (separation of acquire vs act)
+
+Part X — Packs: “Scrape Missions” That Actually Ship
+ScrapePack schema (inputs, allowed domains, extraction rules, output contracts)
+Example packs
+PRD Evidence Pack (multi-source citations)
+Market Scan Pack (bounded competitor scan)
+Listing Monitor Pack (watchtower cadence + diffs)
+Dataset Seeder Pack (table extraction + schema inference)
+Pack versioning, deprecation, and migration rules
+
+Part XI — Observability & Ops (MELT for ScrapeAllowed)
+Metrics: pages fetched, bytes, failures, drift rate, denials, retry counts
+Logs: structured, receipt-linked
+Traces: end-to-end span from portal → plan → adapters → receipts
+Health checks and readiness signals for scraping subsystems
+Failure modes: CAPTCHAs, DOM churn, 403s, timeouts, partial renders
+DLQ strategy: “failed evidence items” as first-class objects (not lost errors)
+
+Part XII — Reference Implementations
+ScrapeAllowed minimal reference (CLI-driven, local evidence bundles)
+Browser-based ScrapeAllowed (PWA constraints, local storage, deterministic caching)
+Headless service ScrapeAllowed (containerized runner)
+Replay harness (golden snapshots, deterministic diffs)
+Policy test suite (Sentinel bypass tests, domain policy tests)
+
+Part XIII — Examples Library (Real “possibilities” catalog)
+Product research & pricing intelligence (bounded, citation-heavy)
+Real estate: public listing aggregation + drift monitoring
+Jobs: role scraping + skill taxonomy extraction
+E-commerce: SKU tables, inventory indicators, reviews meta (no paywall bypass)
+Social/media: public post metadata capture (where allowed)
+Academic: paper metadata + abstract extraction
+Government/public records: notices, agendas, filings
+“Scrape-to-Doc” pipelines: auto-building PRDs/FRDs/trust reports from evidence
+“Scrape-to-RAG” pipelines: long-term memory seeding with provenance controls
+
+Appendices
+A. ScrapeAllowed canonical policies (deny-by-default profiles)
+B. Adapter manifest schema templates
+C. Evidence & receipt schema extensions for scraping
+D. Drift taxonomy & scoring rubric (PASS/DRIFT points)
+E. Replay methodology: snapshot pinning, archive strategies
+F. Threat model (abuse cases + mitigations)
+G. Glossary expansion (Realms, ScrapeDAG, Snapshot, Extraction Rule IDs)
+H. Quick reference cheat sheets (operator + engineer)
+
+If you keep this ToC as the canonical spine, the next “ship-it” move is to write Part III (Scrape Stack) + Part V (Sentinel enforcement) first—because that’s where ScrapeAllowed stops being vibes and becomes a bounded machine.
+miniConcierge ScrapeAllowed
+Whitepaper — Front Matter
+
+1. Title
+miniConcierge v2.35 — ScrapeAllowed
+A Governed Web Acquisition Layer for Deterministic AI Orchestration
+
+2. Abstract
+ScrapeAllowed is the governed acquisition capability within miniConcierge that enables structured, reproducible, and policy-bound retrieval of information from publicly accessible web surfaces.
+It is not a crawler.
+It is not a stealth automation engine.
+It is not an uncontrolled data vacuum.
+ScrapeAllowed is a deterministic acquisition primitive that operates inside the miniConcierge execution model, producing cryptographically anchored evidence bundles, traceable receipts, and replay-verifiable outcomes.
+Where traditional scraping systems prioritize reach and speed, ScrapeAllowed prioritizes:
+Determinism
+Auditability
+Governance
+Bounded autonomy
+Replayability
+Sentinel-enforced policy integrity
+ScrapeAllowed integrates into the broader miniConcierge architecture as an Acquire-tier capability, feeding structured evidence into Capsules, Packs, and Orchestration Realms without violating effect ceilings or policy boundaries.
+It transforms the web from an unstable, drifting surface into a controlled evidence substrate.
+
+3. Vision Statement
+The web is unstable.
+DOM structures drift.
+Content mutates silently.
+APIs disappear.
+Pages re-render dynamically.
+Most scraping systems accept this instability and compensate with retries, heuristics, and adaptive guesswork.
+ScrapeAllowed rejects silent adaptation.
+Instead, it treats every acquisition as a governed event:
+Planned before execution
+Bounded by declared domain scopes
+Enforced by Sentinel
+Recorded as evidence
+Hash-sealed
+Replay-testable
+The goal is not maximum extraction.
+The goal is maximum epistemic integrity.
+ScrapeAllowed exists so that:
+Every extracted fact has a provenance trail.
+Every acquisition step produces a receipt.
+Every workflow can be replayed or diffed.
+Every deviation becomes visible.
+This is scraping as a first-class governance surface.
+
+4. Audience
+ScrapeAllowed is designed for multiple layers of operators and builders:
+4.1 Operators
+Individuals or teams who need structured web acquisition inside a controlled AI workflow.
+Examples:
+Market analysts
+Product builders
+Researchers
+Real estate operators
+Competitive intelligence teams
+Autonomous agent supervisors
+4.2 Pack Authors
+Builders who design reusable ScrapePacks with defined:
+Domain scopes
+Extraction schemas
+Normalization rules
+Output contracts
+They are responsible for stable rule definitions, not runtime improvisation.
+4.3 Adapter Authors
+Engineers who implement:
+HTTP acquisition adapters
+Headless browser adapters
+Extraction adapters
+Diff engines
+Snapshot packaging layers
+Their work must satisfy Sentinel’s non-bypassability constraints.
+4.4 Governance & Sentinel Review
+Policy designers and auditors responsible for:
+Domain allow/deny policies
+Budget ceilings
+Risk classification
+Drift tolerances
+PII redaction enforcement
+ScrapeAllowed assumes governance is not optional.
+
+5. Scope
+ScrapeAllowed covers:
+Public web acquisition
+Structured data extraction
+HTML snapshot capture
+Deterministic extraction rules
+Drift detection
+Provenance packaging
+Evidence bundling
+Replay verification
+Change monitoring
+RAG-seeding with attribution
+FSIS realm orchestration overlays
+Budget and effect ceiling enforcement
+ScrapeAllowed does not cover:
+Paywall bypass
+Credential stuffing
+CAPTCHA evasion
+Identity spoofing
+Covert fingerprint evasion
+Unauthorized access
+Write/commit automation unless explicitly governed in extended modes
+ScrapeAllowed is Acquire-tier by default.
+Commit-tier behavior requires additional governance layers.
+
+6. Design Axioms
+ScrapeAllowed inherits the axioms of miniConcierge v2.35 and extends them into web acquisition.
+6.1 No Silent Drift
+If DOM structure changes, extraction must fail visibly or produce drift signals.
+Adaptive guessing without operator awareness is prohibited.
+6.2 Evidence First
+Every acquisition produces:
+Canonical URL
+Snapshot hash
+Extraction rule ID
+Extracted output
+Receipt hash
+Timestamp
+Execution trace ID
+There is no extraction without evidence packaging.
+6.3 Deterministic Defaults
+Given identical:
+Input URL
+Extraction rule
+Snapshot
+Policy context
+The output must be reproducible.
+6.4 Sentinel is Non-Bypassable
+All scraping flows must pass through Sentinel enforcement:
+Domain policies
+Budget ceilings
+Risk classifications
+Adapter permission boundaries
+Direct adapter invocation outside Sentinel is disallowed.
+6.5 Acquire ≠ Act
+Scraping gathers.
+Scraping does not transact.
+Transition from Acquire to Commit requires explicit realm elevation and governance quorum.
+
+7. The ScrapeAllowed Capability Expression
+ScrapeAllowed is activated through portal naming conventions:
+miniConcierge v2.35 ChatOnly + WebAllowed + ScrapeAllowed
+This does not imply unrestricted crawling.
+It declares:
+The system may perform governed acquisition actions
+All actions must pass Sentinel
+All actions must produce receipts
+All results must enter Evidence Bundles
+ScrapeAllowed modifies the execution graph but does not override effect ceilings.
+
+8. Capability Spectrum
+ScrapeAllowed spans multiple levels of sophistication:
+Level 0 — Single Page Scribe
+Acquire one page, extract structured fields, produce citation-ready bundle.
+Level 1 — Bounded Crawler
+Acquire limited page sets under depth and domain constraints.
+Level 2 — Cartographer
+Map link structures and endpoints deterministically.
+Level 3 — Archivist
+Snapshot-first acquisition for future replay.
+Level 4 — Verifier
+Multi-source corroboration and contradiction surfacing.
+Level 5 — Watchtower
+Periodic monitoring with diff scoring and drift alerts.
+Level 6 — Librarian
+Evidence packaging optimized for RAG with provenance anchoring.
+Level 7 — Realm-Orchestrated Swarm
+Multiple agents performing bounded acquisition under FSIS governance.
+Each level is a policy overlay, not an unbounded escalation.
+
+9. FSIS-Orchestrated Realms
+ScrapeAllowed can operate inside orchestration realms inspired by FSIS architecture.
+Realms define:
+Allowed domains
+Budget envelopes
+Quorum thresholds
+Drift tolerances
+Adapter sets
+Evidence retention policies
+Examples:
+Scribe Realm
+Verifier Realm
+Cartographer Realm
+Watchtower Realm
+Quarantine Realm
+Marketplace Realm (future capsule distribution)
+Realms are execution theaters with bounded authority.
+
+10. Epistemic Position
+ScrapeAllowed is not about data harvesting.
+It is about trustworthy acquisition under constraint.
+The web is noisy, dynamic, and adversarial in places.
+ScrapeAllowed treats it as:
+A source of probabilistic signals
+A mutable evidence surface
+A domain requiring active governance
+Every acquisition becomes:
+A traceable event
+A replayable operation
+A diffable artifact
+A governable capability
+In doing so, ScrapeAllowed converts uncontrolled scraping into a first-class, auditable system primitive within miniConcierge.
+
+This concludes the Front Matter.
+Next: Part I — Why ScrapeAllowed Exists
+(Where we formalize the instability problem and the governance necessity mathematically.)
+Part II — ScrapeAllowed in the miniConcierge Contract Model
+
+11. ScrapeAllowed as a Capability Flag
+In miniConcierge, capabilities are not behaviors.
+They are declared permissions under constraint.
+When a portal is activated as:
+miniConcierge v2.35 ChatOnly + WebAllowed + ScrapeAllowed
+The system does not become a crawler.
+It becomes eligible to invoke governed acquisition adapters.
+ScrapeAllowed:
+Does not expand effect ceilings automatically
+Does not bypass Sentinel
+Does not override Pack contracts
+Does not imply multi-domain crawling
+Does not grant Commit-tier powers
+It simply enables the Acquire column within the execution graph.
+Capability flags describe the possible shape of execution, not its inevitability.
+
+12. Effect Algebra Applied to Scraping
+miniConcierge uses effect ceilings to bound actions:
+READ
+WRITE
+TRANSACT
+ScrapeAllowed lives in READ by default.
+It is observational.
+Formally:
+Let A = action set
+Let C = ceiling
+If C = READ, then:
+A ⊆ {fetch, snapshot, extract, normalize, diff, package}
+If C ≥ WRITE, then:
+A may include internal state mutation (e.g., storing bundles)
+If C ≥ TRANSACT, then:
+A may include external API interactions
+ScrapeAllowed does not implicitly elevate C.
+Elevation requires explicit realm configuration and Sentinel authorization.
+This prevents scraping from becoming covert automation.
+
+13. Run Modes and ScrapeAllowed
+miniConcierge defines run modes:
+sim (simulation only)
+live (external adapters enabled)
+hybrid (bounded adapter execution with dry-run segments)
+ScrapeAllowed interacts with run modes as follows:
+sim
+No live fetches
+Snapshot replay only
+Drift simulation
+Rule validation
+live
+Real HTTP/browser acquisition
+Full receipt generation
+Snapshot capture
+hybrid
+Planned fetches validated
+Selective execution
+Partial snapshot pinning
+The run mode must be declared before execution.
+There is no silent transition from sim to live.
+
+14. ScrapeAllowed and Packs
+ScrapeAllowed becomes operational through Packs.
+A ScrapePack defines:
+Allowed domains
+Depth limits
+Page limits
+Extraction schemas
+Normalization transforms
+Output contract
+Drift tolerance profile
+A Pack is not an intent.
+It is a deterministic plan template.
+If a Pack declares:
+allowed_domains: ["example.com"]
+max_pages: 5
+extraction_rules: ["rule_v3"]
+Then the execution graph cannot expand beyond those parameters without a checkpoint approval.
+ScrapeAllowed without a Pack is inert.
+
+15. Checkpoints and Operator Control
+Scraping must surface its plan before execution.
+The standard checkpoint sequence:
+CP0 — Plan preview
+CP1 — Domain + budget confirmation
+CP2 — Extraction rule confirmation
+CP3 — Evidence packaging confirmation
+If any checkpoint fails:
+Execution halts.
+This prevents invisible scope expansion.
+Operators must see:
+Target URLs
+Depth graph
+Budget vector
+Adapter set
+Expected output schema
+Before the first live fetch.
+
+16. Sentinel as Contract Enforcer
+Sentinel governs adapter invocation.
+ScrapeAllowed adapters must register:
+Domain classification rules
+Risk category
+Required budget envelope
+PII risk rating
+Execution trace format
+When a scrape action is requested:
+Sentinel evaluates:
+Is domain allowed?
+Is budget within envelope?
+Is extraction rule declared?
+Is run mode compatible?
+Is effect ceiling sufficient?
+Is realm policy satisfied?
+If any constraint fails:
+Adapter invocation is denied.
+Sentinel is not advisory.
+It is a hard gate.
+
+17. ScrapeAllowed in the Execution Graph
+Within the miniConcierge DAG:
+Nodes may include:
+FetchNode
+ExtractNode
+NormalizeNode
+DiffNode
+PackageNode
+Edges represent deterministic transitions.
+Let G = (N, E)
+Where:
+N = nodes
+E = edges
+ScrapeAllowed constrains:
+Node types allowed
+Edge ordering
+Maximum node count
+Branching limits
+Dynamic node insertion without checkpoint approval is prohibited.
+This preserves replay integrity.
+
+18. Capsule Integration
+ScrapeAllowed outputs enter Evidence Bundles.
+Evidence Bundle fields include:
+bundle_id
+canonical_urls
+snapshot_hashes
+extraction_rule_ids
+extracted_data
+normalization_version
+drift_score
+receipt_hash
+Bundles can be:
+Embedded in Capsules
+Stored externally
+Used for RAG ingestion
+Shared across Realms
+A Capsule that contains scraped evidence becomes reproducible.
+Replay must produce identical hashes given identical snapshots.
+
+19. Drift Scoring Model
+ScrapeAllowed classifies drift numerically.
+Let:
+H₁ = hash at t₁
+H₂ = hash at t₂
+If H₁ = H₂ → PASS
+If H₁ ≠ H₂ → DRIFT
+Drift score categories:
+0 — identical
+1 — minor content change
+2 — structural DOM change
+3 — extraction failure
+4 — schema mismatch
+5 — rule invalid
+Drift classification is deterministic and versioned.
+Silent drift is forbidden.
+
+20. Domain Scope Formalization
+Let D = allowed domain set
+Let U = requested URLs
+Execution valid only if:
+∀ u ∈ U, domain(u) ∈ D
+Cross-domain redirects must be evaluated before follow.
+Implicit expansion to subdomains must be declared in Pack.
+Example:
+example.com ≠ api.example.com unless specified.
+This prevents hidden surface escalation.
+
+21. Budget Enforcement as Invariant
+Budget vector:
+B = (pages, depth, bytes, time, operations)
+At runtime:
+For each dimension bᵢ:
+if bᵢ_used > bᵢ_allowed → halt
+Budget is not advisory.
+It is a runtime invariant.
+
+22. ScrapeAllowed and Replay
+Replay works under two modes:
+Snapshot Replay
+Uses stored snapshots.
+Guaranteed determinism.
+Live Replay
+Re-fetches.
+Expected drift detection.
+Replay process:
+Load bundle
+Re-run extraction rules
+Compare hashes
+Produce drift classification
+Replay must be verifiable without network dependency in Snapshot mode.
+
+23. FSIS Realm Integration
+ScrapeAllowed becomes more powerful under Realm orchestration.
+Realms define:
+Allowed adapter sets
+Quorum thresholds
+Budget multipliers
+Escalation procedures
+Drift tolerances
+Example:
+Verifier Realm:
+Requires ≥2 independent sources
+Rejects single-source extraction
+Requires contradiction analysis
+Watchtower Realm:
+Enforces periodic schedule
+Compares drift scores over time
+Emits alerts on threshold breach
+Realms are policy overlays.
+They do not override Sentinel.
+They extend governance structure.
+
+24. The Mathematical Contract
+Let:
+I = input set
+P = Pack
+S = Sentinel policy
+R = extraction rule set
+B = budget vector
+W(t) = web state at time t
+Execution valid if:
+I ∈ P.allowed_domains
+Budget(I) ≤ B
+S approves adapter invocation
+R declared before execution
+Output:
+O = E(W(t), R)
+Bundle:
+Bundle = H(O || snapshot || rule_id || normalization_version)
+Replay valid if:
+Bundle_replay_hash = Bundle_original_hash
+Otherwise:
+Drift detected.
+This is the deterministic contract.
+
+25. Summary of Contract Model Position
+ScrapeAllowed is:
+A declared capability
+Constrained by effect algebra
+Governed by Sentinel
+Activated via Packs
+Executed in run modes
+Budgeted
+Drift-aware
+Capsule-integrated
+Replay-verifiable
+Realm-orchestratable
+It is not a side-channel.
+It is a formally bounded acquisition column in the miniConcierge execution system.
+
+End of Part II.
+Next: Part III — The Scrape Stack
+(Where we descend into the acquisition layers: fetch, extract, normalize, package, diff.)
+Part III — The Scrape Stack
+The Acquisition Column in Full
+ScrapeAllowed is not a single adapter.
+It is a layered acquisition stack.
+Each layer exists to isolate instability and preserve determinism.
+The stack transforms:
+Raw Web Surface → Structured Evidence → Replayable Artifact
+
+26. Layer 0 — URL Ingestion & Canonicalization
+Before anything touches the network, URLs are normalized.
+This prevents hash divergence caused by superficial differences.
+Canonicalization includes:
+Scheme normalization (http → https if enforced)
+Trailing slash normalization
+Query parameter ordering
+Removal of tracking parameters
+Lowercasing host
+Default port stripping
+Let:
+U_raw = input URL
+U_canon = canonical(U_raw)
+All subsequent operations reference U_canon.
+Receipts store:
+raw_url
+canonical_url
+canonicalization_version
+If canonicalization rules change, version changes.
+No silent normalization drift.
+
+27. Layer 1 — Policy & Domain Preflight
+Before fetch:
+Sentinel evaluates:
+Domain allowlist membership
+Subdomain rules
+Max domain expansion count
+Risk classification
+PII likelihood flags
+Budget envelope sufficiency
+Let:
+D_allowed = Pack.allowed_domains
+If domain(U_canon) ∉ D_allowed → deny
+No network call occurs before policy clearance.
+
+28. Layer 2 — Fetch Strategies
+ScrapeAllowed supports multiple fetch modes.
+They are mutually exclusive per node.
+28.1 Static HTTP Fetch
+Raw HTML
+No JavaScript execution
+Deterministic headers profile
+Controlled timeout
+Best for stable content.
+Receipt fields:
+status_code
+response_headers_hash
+content_length
+fetch_profile_id
+
+28.2 Headless Browser Fetch
+JS-rendered DOM
+Deterministic viewport size
+Deterministic user agent
+JS timeout ceiling
+Resource blocking controls
+Used when static fetch insufficient.
+Browser environment must be version-pinned.
+Snapshot must include:
+Rendered HTML
+DOM serialization hash
+Browser version ID
+
+28.3 Archive Fetch
+Wayback snapshot
+Cached mirror
+Timestamp-pinned state
+Used for replay stabilization.
+Archive fetch produces:
+archive_timestamp
+archive_source_id
+Archive fetch is deterministic across time.
+
+28.4 Feed & Sitemap Ingestion
+Used for:
+RSS feeds
+XML sitemaps
+Structured link discovery
+This is mapping, not crawling.
+
+29. Layer 3 — Extraction Strategies
+Fetch yields raw content.
+Extraction transforms it into structured fields.
+Extraction rules are versioned artifacts.
+Rule structure:
+rule_id
+selector_set
+transformation_steps
+fallback_policy (explicit, not heuristic)
+schema_definition
+No implicit inference allowed.
+
+29.1 DOM Selector Extraction
+CSS selectors
+XPath expressions
+Attribute mapping
+Each selector must map to a named field.
+If selector returns multiple nodes when expecting one:
+Rule fails.
+
+29.2 Structured Data Extraction
+JSON-LD
+Microdata
+Embedded script JSON
+Structured data extraction must include:
+JSON path
+Schema version
+Field mapping contract
+
+29.3 Table Extraction & Schema Inference
+For tabular content:
+Column header detection
+Stable column ordering
+Data type inference (string, number, date)
+Schema inference must produce:
+schema_hash
+column_map
+type_map
+If table shape changes:
+Schema drift detected.
+
+29.4 Media Metadata Extraction
+Extracts:
+image URLs
+alt text
+video metadata
+file sizes
+No media binary storage unless explicitly enabled.
+
+30. Layer 4 — Normalization
+Extracted data must be normalized.
+Normalization includes:
+Whitespace trimming
+Unicode normalization
+Date formatting (ISO 8601)
+Currency normalization
+Locale mapping
+Numeric parsing
+Normalization version is tracked.
+If normalization logic changes:
+All downstream hashes change.
+This is intentional.
+
+31. Layer 5 — Snapshot Packaging
+Snapshots are optional but strongly recommended.
+Snapshot types:
+Raw HTML snapshot
+Rendered DOM snapshot
+Extracted JSON snapshot
+Snapshots are stored as:
+snapshot_hash = H(snapshot_bytes)
+Snapshots may be:
+Embedded
+External reference
+Chunked
+Snapshots restore determinism.
+
+32. Layer 6 — Evidence Bundle Assembly
+An Evidence Bundle contains:
+canonical_url
+fetch_method
+fetch_receipt
+extraction_rule_id
+extracted_data
+normalization_version
+snapshot_hash
+drift_profile
+execution_trace_id
+bundle_hash
+bundle_hash = H(all ordered fields)
+Field ordering must be stable.
+Bundle hash is the epistemic anchor.
+
+33. Layer 7 — Drift Detection Engine
+Drift classification occurs when:
+Rule re-run
+Snapshot replay
+Live replay
+Drift types:
+Content drift
+DOM drift
+Schema drift
+Extraction failure
+Normalization mismatch
+Drift score:
+0 = identical
+1 = minor content change
+2 = structural change
+3 = extraction mismatch
+4 = schema invalid
+5 = rule obsolete
+Drift must produce structured diff output.
+
+34. The ScrapeDAG Model
+ScrapeAllowed operations form a DAG.
+Example:
+FetchNode → ExtractNode → NormalizeNode → PackageNode
+Optional:
+FetchNode → ExtractNode → DiffNode → PackageNode
+Properties:
+No cycles
+Deterministic edge ordering
+Node type constraints
+Node count bounded by Pack
+Let G = (N, E)
+Replay requires:
+|N_replay| = |N_original|
+Edge order identical
+Node version identical
+Otherwise:
+Structural drift.
+
+35. Resource Envelope Enforcement
+Runtime tracks:
+pages_used
+depth_used
+bytes_downloaded
+operations_count
+runtime_elapsed
+At any time:
+If dimension > allowed → halt.
+Envelope breach must emit:
+breach_type
+threshold
+actual_value
+termination_point
+No partial silent continuation.
+
+36. Parallelism Constraints
+ScrapeAllowed may allow parallel fetches.
+Constraints:
+Max concurrent nodes
+Deterministic ordering of packaging
+Stable aggregation ordering
+Parallelism must not affect output ordering.
+Stable sorting is required before bundle hashing.
+
+37. RAG Integration Layer
+ScrapeAllowed can feed Librarian Realm.
+Chunking must include:
+source_url
+snapshot_hash
+chunk_index
+chunk_hash
+extraction_rule_id
+Embeddings are secondary artifacts.
+Embeddings must reference chunk_hash.
+No chunk without provenance.
+
+38. Watchtower Mode
+Watchtower Realm executes periodic ScrapePacks.
+For each run:
+Compare new bundle_hash
+Compute drift_score
+Log delta
+Emit alert if threshold exceeded
+Historical drift trajectory can be graphed.
+Scraping becomes temporal observation.
+
+39. Security Surfaces
+Threats include:
+Malicious HTML injection
+Resource exhaustion
+Large DOM structures
+Script traps
+Redirection loops
+Mitigations:
+DOM size caps
+Timeout ceilings
+Redirect limit
+Resource blocking
+Script execution time cap
+Security policy must be declared per fetch profile.
+
+40. Deterministic Replay Theorem
+Given:
+Snapshot S
+Rule R
+Normalization N
+Let:
+O = N(E(S, R))
+If:
+S constant
+R constant
+N constant
+Then:
+O constant
+Therefore:
+H(O) constant
+Replay determinism holds.
+This is the core stability guarantee.
+
+41. Summary of the Stack
+ScrapeAllowed stack layers:
+Canonicalize
+Preflight
+Fetch
+Extract
+Normalize
+Snapshot
+Package
+Diff
+Replay
+Each layer isolates instability.
+Each layer produces versioned artifacts.
+Each layer is receipted.
+Together, they transform web chaos into bounded evidence.
+
+End of Part III.
+Next: Part IV — Adapter Taxonomy and Sentinel Enforcement
+(Where we formalize adapter classes, non-bypassability, and hard gating mechanics.)
+Part IV — Adapter Taxonomy & Sentinel Enforcement
+How ScrapeAllowed Touches the World Without Breaking It
+ScrapeAllowed does not execute “scraping code.”
+It invokes adapters—explicitly declared, policy-bound execution units.
+Adapters are the only entities allowed to interact with external systems.
+Everything else is orchestration, planning, or verification.
+
+42. Adapter Philosophy
+Adapters are not helpers.
+They are controlled membranes between miniConcierge and the outside world.
+Each adapter:
+Declares its capability class
+Declares its risk surface
+Declares its inputs and outputs
+Declares its budget consumption profile
+Declares its receipt obligations
+No adapter is implicitly trusted.
+Trust is earned through constraint.
+
+43. Adapter Classes
+ScrapeAllowed adapters fall into three formal classes.
+43.1 Acquire Adapters (Default)
+These adapters observe.
+They may:
+Fetch content
+Render pages
+Extract data
+Produce snapshots
+Emit evidence
+They may not:
+Submit forms
+Mutate external state
+Authenticate
+Transact
+Examples:
+HTTP fetch
+Headless browser render
+Archive snapshot retrieval
+Sitemap ingestion
+Acquire adapters operate under READ ceiling.
+
+43.2 Create Adapters (Restricted)
+Create adapters transform data internally.
+They may:
+Normalize fields
+Chunk content
+Compute diffs
+Generate embeddings
+Package evidence
+They may not touch the external world.
+Create adapters never require Sentinel domain approval, but they still require:
+Declared resource envelopes
+Deterministic ordering
+Receipt emission
+
+43.3 Commit Adapters (Disallowed by Default)
+Commit adapters act.
+They may:
+Submit data
+Trigger external APIs
+Perform write actions
+ScrapeAllowed does not activate Commit adapters.
+Commit adapters require:
+Explicit effect ceiling elevation
+Realm-based quorum approval
+Separate Pack classification
+This separation prevents acquisition from mutating reality.
+
+44. Adapter Manifests
+Every adapter must ship with a manifest.
+A manifest includes:
+adapter_id
+adapter_class (Acquire / Create / Commit)
+allowed_run_modes
+required_effect_ceiling
+declared_inputs
+declared_outputs
+resource_cost_model
+risk_tags
+receipt_schema
+version
+Adapters without manifests cannot be loaded.
+Manifest hashes are included in execution receipts.
+
+45. Sentinel as Adapter Arbiter
+Sentinel is the only authority allowed to invoke adapters.
+Invocation flow:
+Orchestrator proposes adapter call
+Sentinel evaluates manifest
+Sentinel evaluates policy context
+Sentinel evaluates budget envelope
+Sentinel authorizes or denies
+There is no “soft fail.”
+Denied adapters do not run.
+Sentinel cannot be bypassed by:
+Direct imports
+Inline code
+Embedded scripts
+Tool chaining
+This is enforced at runtime and build time.
+
+46. Domain Binding & Adapter Scope
+Adapters declare domain scope explicitly.
+Example:
+allowed_domains:
+  - example.com
+  - *.example.org
+Wildcard use requires explicit Pack approval.
+Cross-domain redirects trigger re-evaluation.
+Adapters may not dynamically expand scope.
+Domain binding is static, not heuristic.
+
+47. Fetch Profiles
+Acquire adapters use fetch profiles.
+A fetch profile defines:
+Headers
+User agent
+Timeout
+Redirect limit
+Resource blocking rules
+Script execution allowance
+Cookie policy
+Fetch profiles are versioned.
+Changing a fetch profile changes the execution hash.
+This prevents invisible environment drift.
+
+48. Non-Bypassability Proof
+To guarantee Sentinel control, ScrapeAllowed enforces:
+Adapter registry sealing
+Static linking of allowed adapters
+Runtime checksums
+No dynamic adapter loading
+No eval-based execution paths
+If code attempts to invoke network primitives outside adapters:
+Execution fails.
+This is enforced by design, not convention.
+
+49. Adapter Failure Semantics
+Adapters fail loudly.
+Failure modes include:
+Policy denial
+Timeout
+Resource exhaustion
+Extraction mismatch
+Snapshot serialization failure
+Failures produce:
+failure_type
+adapter_id
+stage
+partial_receipt
+termination_reason
+Failures do not produce partial evidence.
+No half-truths are admitted into bundles.
+
+50. Retry Policy
+Retries are not implicit.
+Retry behavior must be declared in the adapter manifest.
+Retry policies include:
+max_attempts
+backoff strategy
+retryable failure classes
+Retries consume budget.
+Retries are receipted.
+No infinite loops.
+
+51. Adapter Determinism Requirements
+Given identical:
+Adapter version
+Fetch profile
+Input parameters
+Snapshot source
+Adapter output must be identical.
+If an adapter is nondeterministic by nature, it must declare:
+nondeterminism_source
+stabilization_strategy
+Undeclared nondeterminism is disallowed.
+
+52. Adapter Chaining Rules
+Adapters may be chained only through the execution graph.
+Rules:
+Output schema must match downstream input schema
+Ordering must be explicit
+No dynamic branching without checkpoint approval
+Chaining is planned, not emergent.
+
+53. Security Boundaries
+Adapters run in sandboxed environments.
+Controls include:
+Memory caps
+CPU limits
+Network allowlists
+File system isolation
+Execution timeouts
+An adapter that violates its sandbox is terminated.
+Security is enforced at runtime.
+
+54. Observability Hooks
+Every adapter invocation emits:
+start_event
+end_event
+duration
+resource_usage
+receipt_hash
+These feed:
+Metrics
+Logs
+Traces
+Adapter behavior becomes measurable.
+
+55. Adapter Versioning & Deprecation
+Adapters are versioned.
+Deprecated adapters:
+Cannot be used in new Packs
+May be replayed for legacy Capsules
+Must emit deprecation warnings
+Adapter removal requires governance approval.
+Backward replay integrity is preserved.
+
+56. Why This Matters
+Scraping systems often fail not because they can’t fetch pages, but because they cannot explain how they fetched them.
+ScrapeAllowed can always answer:
+Which adapter ran
+Under what policy
+With what inputs
+Consuming which budget
+Producing which receipt
+At which time
+With which version
+This is not overhead.
+This is epistemic hygiene.
+
+57. Summary
+Adapters are:
+Explicit
+Bounded
+Declared
+Governed
+Non-bypassable
+Receipted
+Replayable
+Sentinel is:
+The sole execution gate
+The policy interpreter
+The budget enforcer
+The safety boundary
+Together, they allow ScrapeAllowed to interact with an unstable web without becoming unstable itself.
+
+End of Part IV.
+Next: Part V — Sentinel Policy Layers, Drift Governance, and Risk Control
+(Where we formalize how safety, ethics, and governance are enforced without neutering capability.)
+Part VI — Evidence Bundles, Receipts, Capsules & Replay Integrity
+Turning Acquisition Into Verifiable Memory
+ScrapeAllowed is not complete when a page is fetched.
+It is complete when the acquisition is sealed.
+Evidence is not useful if it cannot be:
+Proven
+Replayed
+Diffed
+Transported
+Audited
+Embedded in Capsules
+This section defines how scraped data becomes durable epistemic structure.
+
+71. The Evidence Primitive
+An Evidence Item is the smallest sealed unit of acquisition.
+Evidence Item fields:
+evidence_id
+canonical_url
+fetch_method
+adapter_id
+adapter_version
+fetch_profile_id
+snapshot_hash
+extraction_rule_id
+normalization_version
+extracted_payload
+execution_trace_id
+timestamp
+policy_version
+budget_vector
+drift_score
+The Evidence Item is atomic.
+It must be self-describing.
+It must be replayable.
+It must be hashable.
+
+72. Stable Ordering & Hashing
+To prevent nondeterministic hashing:
+Field ordering is canonicalized.
+Bundle serialization uses:
+Deterministic key ordering
+Stable array sorting
+UTF-8 normalization
+No floating precision ambiguity
+Hash computation:
+bundle_hash = H(canonical_serialization(Evidence Item))
+If any component changes, the hash changes.
+This is not fragility.
+This is integrity.
+
+73. Snapshot Anchoring
+Snapshots stabilize web volatility.
+Snapshot types:
+Raw HTML snapshot
+Rendered DOM snapshot
+Extracted JSON snapshot
+Each snapshot produces:
+snapshot_hash = H(snapshot_bytes)
+Snapshots may be:
+Embedded inline
+Referenced by content-addressed storage
+Chunked and merklized
+Snapshots are optional in low-risk realms but mandatory in high-integrity realms.
+Snapshots convert nondeterministic web state into stable replay surface.
+
+74. The Bundle Model
+Multiple Evidence Items form an Evidence Bundle.
+Bundle structure:
+bundle_id
+bundle_version
+evidence_items[]
+aggregation_rules
+realm_id
+bundle_hash
+created_at
+run_mode
+Bundle hash:
+bundle_hash = H(concatenate(evidence_item_hashes || metadata))
+Bundles allow:
+Multi-page acquisition
+Multi-domain verification
+Comparative drift tracking
+RAG ingestion with provenance
+Bundles are transportable artifacts.
+
+75. Merkleized Bundles (Optional Extension)
+For large bundles, Evidence Items may be organized into a Merkle tree.
+Properties:
+Efficient partial verification
+Drift isolation per node
+Efficient diffing
+Chunk-level RAG traceability
+Merkle root becomes:
+bundle_root_hash
+Any mutation changes root.
+Merkleization future-proofs scaling.
+
+76. Capsules & Scraped Evidence
+A Capsule is a structured execution artifact inside miniConcierge.
+When ScrapeAllowed feeds a Capsule:
+The Capsule includes:
+Pack metadata
+Policy context
+Evidence Bundle reference
+Adapter versions
+Execution DAG
+Drift classification
+Capsules can:
+Be replayed
+Be shared
+Be audited
+Be diffed
+Scraped evidence becomes embedded memory.
+
+77. Replay Integrity Modes
+Replay supports two formal modes.
+77.1 Snapshot Replay
+Uses stored snapshot.
+Guarantees identical extraction if:
+Rule unchanged
+Normalization unchanged
+Proof:
+Let S = snapshot
+Let R = rule
+Let N = normalization
+O = N(E(S, R))
+If S, R, N constant → O constant → H(O) constant
+Replay integrity holds.
+
+77.2 Live Replay
+Re-fetches live web.
+Used for:
+Drift detection
+Watchtower monitoring
+Verification workflows
+Live replay expected to detect:
+H_new ≠ H_original → drift event
+Live replay is not expected to preserve identical hash.
+It is expected to reveal change.
+
+78. Drift Bundles
+When drift detected:
+A Drift Bundle is generated.
+Contains:
+original_bundle_hash
+new_bundle_hash
+diff_report
+drift_type
+drift_score
+field-level deltas
+structural diffs
+Drift Bundles allow:
+Change audits
+Trend modeling
+Alert triggers
+Realm escalation
+Drift is logged as evidence, not ignored.
+
+79. Receipt Structure
+Every adapter invocation produces a receipt.
+Receipt fields:
+receipt_id
+adapter_id
+adapter_version
+invocation_parameters
+resource_usage
+duration
+policy_context
+status (success / failure)
+output_hash
+timestamp
+Receipts form a chronological execution chain.
+Receipts are ordered.
+Receipts are immutable.
+Receipts enable forensic reconstruction.
+
+80. Trace Integrity
+Execution_trace_id links:
+Portal activation
+Pack selection
+Sentinel approvals
+Adapter invocations
+Evidence Items
+Bundles
+Drift events
+Trace forms a directed execution chain.
+Trace replay must reproduce:
+Node ordering
+Adapter sequence
+Hashes
+Trace is the spine of auditability.
+
+81. Deterministic Replay Theorem (Formal Statement)
+Given:
+Bundle B₁
+Snapshot set S
+Rule set R
+Normalization version N
+If:
+S identical
+R identical
+N identical
+Adapter versions identical
+Then:
+Replay(B₁) = B₁
+If any component differs:
+Replay(B₁) ≠ B₁ → drift classification
+This formalizes replay integrity.
+
+82. Cross-Realm Evidence Portability
+Bundles are realm-agnostic artifacts.
+A bundle generated in:
+Scribe Realm
+Can be consumed in:
+Verifier Realm
+Librarian Realm
+Watchtower Realm
+Portability requires:
+Bundle schema compliance
+Policy compatibility
+Drift tolerance alignment
+Bundles carry their provenance with them.
+
+83. Evidence Lifecycles
+Evidence passes through stages:
+Acquired
+Packaged
+Sealed
+Embedded
+Replayed
+Drift-evaluated
+Archived
+Evidence is never silently mutated.
+Mutation requires new bundle generation.
+Old bundles remain intact.
+History is preserved.
+
+84. Compression & Storage Strategy
+Bundles may be:
+Fully embedded
+Snapshot externalized
+Chunked and stored content-addressably
+Deduplicated across Capsules
+Content-addressed storage enables:
+Efficient snapshot reuse
+Efficient replay
+Reduced redundancy
+Storage policy must be declared per Realm.
+
+85. RAG & Provenance Coupling
+When bundles feed retrieval systems:
+Each chunk must include:
+bundle_hash
+evidence_item_hash
+canonical_url
+snapshot_hash
+Embedding vectors reference:
+chunk_hash
+No embedding exists without traceability.
+RAG without provenance is hallucination risk.
+ScrapeAllowed enforces attribution.
+
+86. Economic & Marketplace Implications (Forward-Looking)
+Sealed bundles can become:
+Shareable intelligence artifacts
+Capsule-tradeable units
+Verifiable research products
+Audit-grade reports
+Because each bundle is:
+Deterministically hashed
+Policy-traceable
+Replayable
+Evidence becomes asset-like.
+Trust becomes portable.
+
+87. Failure Bundles
+If execution fails:
+Failure Bundle includes:
+partial evidence
+failure reason
+termination stage
+resource usage
+trace ID
+Failures are first-class objects.
+Silence is not allowed.
+
+88. Integrity Over Time
+As:
+Web evolves
+Rules evolve
+Policies evolve
+Old bundles remain valid artifacts of historical state.
+Integrity over time means:
+History is preserved even when present changes.
+ScrapeAllowed treats time as a versioned dimension.
+
+89. The Memory Model
+ScrapeAllowed converts:
+Ephemeral HTML → Structured Evidence → Hash-Sealed Artifact → Capsule Memory
+This transforms scraping from:
+Transient action
+Into:
+Durable epistemic memory.
+
+90. Summary of Evidence Layer
+ScrapeAllowed guarantees:
+Every acquisition is packaged
+Every package is hashed
+Every hash is reproducible
+Every drift is detectable
+Every replay is auditable
+Every bundle is portable
+Every trace is reconstructable
+Acquisition becomes memory.
+Memory becomes verifiable.
+Verifiability becomes system strength.
+
+End of Part VI.
+Next: Part VII — FSIS-Orchestrated Realms & Multi-Agent Scrape Governance
+(Where ScrapeAllowed becomes swarm-coordinated but remains bounded.)
+Part VII — FSIS-Orchestrated Realms & Multi-Agent Scrape Governance
+Swarm Power, Bounded Authority
+ScrapeAllowed becomes significantly more powerful when integrated into FSIS-style orchestration.
+But power multiplied by agents multiplies risk.
+Realms exist to structure that power.
+A Realm is not a feature.
+It is a bounded execution theater with:
+Defined authority
+Defined adapter set
+Defined budget envelope
+Defined drift tolerance
+Defined governance overlay
+Realms prevent swarm chaos.
+
+91. Realm Formal Definition
+Let:
+R = (P, A, B, T, G)
+Where:
+P = policy overlay
+A = allowed adapter set
+B = budget envelope
+T = drift tolerance profile
+G = governance rules
+A ScrapeAllowed execution must occur within exactly one Realm.
+Default Realm:
+Scribe Realm.
+Advanced Realms require explicit selection.
+
+92. Realm Isolation
+Realms isolate execution contexts.
+Isolation includes:
+Adapter whitelisting
+Budget scoping
+Evidence namespace separation
+Drift policy separation
+Trace partitioning
+Cross-realm data transfer must occur through sealed Bundles.
+No shared mutable state between Realms.
+
+93. Scribe Realm (R0)
+Purpose:
+Single-page acquisition.
+Properties:
+Max pages: 1
+Depth: 0
+Snapshot optional
+Drift tolerance: minimal
+No domain expansion
+Use cases:
+Citation retrieval
+Quick field extraction
+Structured metadata capture
+Scribe Realm is the safest default.
+
+94. Crawler Realm (R1)
+Purpose:
+Bounded multi-page acquisition.
+Properties:
+Declared depth
+Declared max pages
+Strict domain binding
+Snapshot recommended
+Drift classification enabled
+Crawler Realm must declare:
+Link traversal strategy
+Stop conditions
+Cycle detection method
+Crawler Realm is controlled exploration, not free crawl.
+
+95. Cartographer Realm (R2)
+Purpose:
+Structural mapping.
+Focus:
+Sitemap ingestion
+Link graph generation
+Endpoint cataloging
+Properties:
+No deep content extraction
+Focus on structural metadata
+Graph output schema
+Cartographer Realm builds site topology.
+It does not collect content payload.
+
+96. Verifier Realm (R3)
+Purpose:
+Cross-source corroboration.
+Properties:
+≥2 independent domains required
+Contradiction detection mandatory
+Schema alignment required
+Drift tolerance strict
+Verifier Realm formal constraint:
+Let S₁, S₂, … Sₙ = independent sources
+Claim accepted only if:
+Consistency(S₁…Sₙ) ≥ threshold
+Contradiction triggers:
+Drift classification
+Escalation
+Report generation
+Verifier Realm prevents single-source reliance.
+
+97. Librarian Realm (R4)
+Purpose:
+Long-term structured memory ingestion.
+Properties:
+Chunking enabled
+Snapshot mandatory
+Provenance embedding required
+Drift tolerance moderate
+Librarian Realm prepares:
+Evidence → Chunk → Embedding → Retrieval index
+Every chunk references:
+bundle_hash
+evidence_item_hash
+Memory remains anchored.
+
+98. Watchtower Realm (R5)
+Purpose:
+Periodic monitoring.
+Properties:
+Scheduled execution
+Drift scoring trend
+Alert threshold
+Historical comparison
+Watchtower Realm maintains:
+Drift timeline:
+D(t₁), D(t₂), … D(tₙ)
+Alert condition:
+If D(tₙ) − D(tₙ−1) ≥ Δ_threshold
+Watchtower Realm turns scraping into longitudinal analysis.
+
+99. Quarantine Realm (R6)
+Purpose:
+High-risk surfaces.
+Properties:
+Aggressive redaction
+Snapshot mandatory
+No RAG ingestion by default
+Drift threshold zero for schema
+Used when:
+PII risk elevated
+Domain classification ambiguous
+Legal sensitivity possible
+Quarantine Realm limits blast radius.
+
+100. Marketplace Realm (R7) — Forward-Looking
+Purpose:
+Shareable sealed intelligence artifacts.
+Properties:
+Bundle verification mandatory
+Snapshot mandatory
+Merkleized structure recommended
+Policy signature attached
+Bundles may be:
+Exchanged
+Licensed
+Audited
+Integrated across systems
+Marketplace Realm introduces economic layer.
+Evidence becomes asset-like.
+
+101. Multi-Agent Orchestration Model
+In FSIS architecture:
+Agents may include:
+Planner Agent
+Sentinel Agent
+Fetch Agent
+Extraction Agent
+Drift Agent
+Verifier Agent
+Packaging Agent
+Constraint:
+Agents may propose actions.
+Only Sentinel may authorize.
+Multi-agent flows must remain DAG-structured.
+No autonomous branch spawning without checkpoint.
+
+102. Agent Authority Separation
+Agents are categorized:
+Tier 1 — Observers
+Tier 2 — Processors
+Tier 3 — Evaluators
+Tier 4 — Escalators
+No single agent may:
+Fetch
+Extract
+Approve
+Escalate
+All within one cycle.
+Authority separation prevents self-approval loops.
+
+103. Quorum-Governed Escalation
+Certain realm operations require quorum.
+Triggers:
+Budget multiplier request
+Domain expansion
+Effect ceiling change
+Risk category override
+Quorum definition:
+k-of-n approval among designated governance agents.
+Quorum receipts are appended to execution trace.
+
+104. Swarm Budget Coordination
+Let:
+Total budget B_total
+Agent_i budget B_i
+Constraint:
+Σ B_i ≤ B_total
+If agent exceeds B_i:
+Sentinel halts that agent.
+Swarm cannot exceed declared envelope.
+
+105. Conflict Resolution Protocol
+If agents disagree:
+Example:
+Verifier detects contradiction
+Extraction Agent asserts consistency
+Resolution:
+Escalate to Realm Arbiter
+Produce contradiction bundle
+Require operator checkpoint
+Swarm disagreement is evidence, not noise.
+
+106. Temporal Governance
+Realms may define temporal constraints:
+Minimum interval between runs
+Maximum execution window
+Drift cooldown periods
+Temporal rules prevent:
+Rapid-fire crawling
+Infrastructure stress
+Policy evasion through repetition
+Time is a governance dimension.
+
+107. Swarm Safety Invariants
+In multi-agent ScrapeAllowed:
+Invariant 1 — No agent bypasses Sentinel
+Invariant 2 — No agent expands domain without checkpoint
+Invariant 3 — No agent modifies extraction rule mid-run
+Invariant 4 — All agents produce receipts
+Invariant 5 — Final bundle hash must reflect full trace
+Violation terminates execution.
+
+108. Swarm Drift Amplification Risk
+More agents → more surface area → more drift vectors.
+Drift detection must aggregate across agents.
+Let:
+D_total = aggregate(D_agent₁ … D_agentₙ)
+If D_total exceeds threshold:
+Realm halts and escalates.
+Swarm must remain bounded.
+
+109. Formal Realm Stability Condition
+A Realm R is stable if:
+∀ executions e ∈ R:
+Policy(e) satisfied
+Budget(e) ≤ envelope
+Drift(e) ≤ tolerance
+Sentinel(e) approvals valid
+Bundle(e) sealed
+If any condition fails:
+Realm state flagged unstable.
+
+110. Why Realms Matter
+Without Realms:
+ScrapeAllowed is a tool.
+With Realms:
+ScrapeAllowed becomes structured intelligence orchestration.
+But only if authority is layered.
+Swarm power without layered authority is collapse.
+Swarm power with layered authority is scalable governance.
+
+111. Realm Summary
+Realms provide:
+Execution isolation
+Policy overlay
+Budget scoping
+Drift governance
+Agent authority separation
+Escalation mechanics
+Temporal controls
+Economic portability
+ScrapeAllowed under Realms becomes:
+Bounded, multi-agent, deterministic web intelligence.
+
+End of Part VII.
+Next: Part VIII — Operationalization, Infrastructure Stack & Production Deployment Architecture
+(Where ScrapeAllowed moves from theory into deployable system design.)
+Part VIII — Operationalization, Infrastructure Stack & Production Deployment
+From Whitepaper to Running System
+ScrapeAllowed is not speculative architecture.
+It is meant to run.
+This section defines how ScrapeAllowed is deployed, scaled, observed, and operated without losing its deterministic guarantees.
+
+112. Deployment Philosophy
+ScrapeAllowed must satisfy three competing constraints:
+Determinism
+Isolation
+Practical operability
+This requires strict separation between:
+Orchestration logic
+Adapter execution
+Policy enforcement
+Storage layers
+Observability
+The system is modular by necessity.
+
+113. Reference Infrastructure Stack
+A canonical ScrapeAllowed deployment includes:
+Control Plane
+miniConcierge Core
+Sentinel Engine
+Realm Coordinator
+Pack Registry
+Policy Registry
+Execution Plane
+Adapter Runners (sandboxed)
+Browser Workers (version-pinned)
+Snapshot Processors
+Data Plane
+Evidence Store
+Snapshot Store (content-addressed)
+Bundle Registry
+Drift Archive
+Observability Plane
+Metrics pipeline
+Trace pipeline
+Log pipeline
+Health endpoints
+Each plane may scale independently.
+
+114. Orchestrator Runtime
+The Orchestrator:
+Builds ScrapeDAGs
+Schedules adapter invocations
+Collects receipts
+Assembles bundles
+Hands off to Realms
+Orchestrator guarantees:
+Deterministic node ordering
+Stable scheduling decisions
+Checkpoint enforcement
+The Orchestrator never executes network calls.
+
+115. Adapter Runner Design
+Adapters run in isolated runners.
+Properties:
+Containerized or sandboxed
+No shared filesystem
+Network restricted
+Resource limits enforced
+Runner responsibilities:
+Execute adapter logic
+Emit receipts
+Produce snapshots
+Respect fetch profiles
+Runners are replaceable.
+Determinism comes from inputs, not host environment.
+
+116. Browser Worker Pool
+Headless browsers are the least deterministic component.
+Mitigations:
+Version-pinned browser binaries
+Version-pinned OS images
+Deterministic viewport size
+Deterministic user agent
+Resource blocking rules
+Browser workers must emit:
+browser_version
+render_time
+DOM serialization hash
+Any change in browser version alters execution hash.
+
+117. Snapshot Storage Strategy
+Snapshots are stored using content-addressed storage.
+Key:
+snapshot_hash → snapshot_bytes
+Benefits:
+Deduplication
+Replay without re-fetch
+Integrity verification
+Snapshots may be:
+Stored locally
+Stored in object storage
+Chunked and merklized
+Storage backend is abstracted.
+Hash is the authority.
+
+118. Evidence & Bundle Stores
+Evidence Store holds:
+Evidence Items
+Receipts
+Traces
+Drift Bundles
+Bundle Registry holds:
+Bundle metadata
+Bundle hashes
+Realm association
+Capsule references
+Stores must support:
+Immutable writes
+Append-only semantics
+Indexing by hash
+Mutation is disallowed.
+
+119. Drift Archive & Analytics
+Drift is time-series data.
+Drift Archive tracks:
+Drift score per run
+Drift type distribution
+Drift trend lines
+Domain volatility profiles
+Drift analytics enable:
+Site stability scoring
+Monitoring prioritization
+Policy refinement
+ScrapeAllowed learns from drift without adapting silently.
+
+120. Scheduling & Cadence
+Watchtower Realm requires scheduling.
+Scheduler constraints:
+Minimum interval enforcement
+Maximum concurrency
+Budget windowing
+Backoff on repeated failures
+Scheduling is policy-driven, not cron-driven.
+
+121. Observability (MELT)
+ScrapeAllowed emits:
+Metrics
+Pages fetched
+Bytes downloaded
+Adapter failures
+Drift events
+Budget utilization
+Events
+Checkpoint approvals
+Policy denials
+Realm escalations
+Logs
+Adapter logs (structured)
+Sentinel decisions
+Traces
+End-to-end execution traces
+Observability is mandatory.
+If it cannot be observed, it cannot be trusted.
+
+122. Health & Readiness
+System health endpoints include:
+Adapter availability
+Browser pool readiness
+Storage connectivity
+Policy registry integrity
+Sentinel responsiveness
+Health checks are deterministic.
+Failing health disables execution.
+
+123. Failure Containment
+Failure types:
+Adapter crash
+Browser hang
+Policy denial
+Budget breach
+Storage write failure
+Containment strategy:
+Fail fast
+Emit Failure Bundle
+Preserve partial trace
+Prevent cascading retries
+Failure is evidence.
+
+124. Horizontal Scaling Model
+Scaling occurs at the adapter runner layer.
+Constraints:
+Each runner operates independently
+Scheduling preserves deterministic ordering
+Output aggregation stable
+Parallelism does not imply nondeterminism.
+
+125. Cold Start & Warm State
+Cold start requirements:
+Load policies
+Load Packs
+Load adapter manifests
+Validate versions
+Warm state may cache:
+Snapshots
+Selector maps
+Schema metadata
+Caches must be version-scoped.
+Cache poisoning is prevented via hash verification.
+
+126. Upgrade Strategy
+Upgrades must not invalidate historical bundles.
+Upgrade rules:
+New adapters may be added
+Old adapters remain replayable
+Policy changes versioned
+Browser upgrades gated
+Replay integrity is preserved across versions.
+
+127. Security Posture
+Security assumptions:
+Adapters untrusted
+Input HTML untrusted
+Network hostile
+Controls:
+Strict sandboxing
+Network allowlists
+No credential storage
+No persistent cookies by default
+Secret-free adapters
+ScrapeAllowed does not act as a user.
+It acts as a governed observer.
+
+128. Cost Control
+Cost drivers:
+Browser runtime
+Snapshot storage
+Drift monitoring cadence
+Cost control mechanisms:
+Budget envelopes
+Realm-level caps
+Snapshot deduplication
+Archive usage
+Cost is visible.
+Budget overruns are governance failures.
+
+129. Deterministic CI/CD Integration
+ScrapeAllowed supports CI pipelines:
+Run Packs in sim mode
+Validate extraction rules
+Replay historical snapshots
+Detect drift before production
+CI ensures scraping does not regress silently.
+
+130. Production Readiness Checklist
+Before live deployment:
+Sentinel policies validated
+Packs reviewed
+Adapters audited
+Browser versions pinned
+Storage integrity verified
+Replay tests passing
+Observability dashboards live
+No shortcuts.
+
+131. Operational Summary
+ScrapeAllowed in production is:
+Modular
+Observable
+Deterministic
+Bounded
+Governed
+Scalable
+Auditable
+Infrastructure serves governance, not the reverse.
+
+End of Part VIII.
+Next: Part IX — Applications, Use Cases & Pattern Catalog
+(Where ScrapeAllowed’s capabilities are expressed as concrete missions.)

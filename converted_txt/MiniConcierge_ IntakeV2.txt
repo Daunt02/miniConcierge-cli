@@ -1,0 +1,447 @@
+Below is a clean, Copilot-consumable API spec for IntakeV2 as a first-class part of the Cab Driver suite. It assumes IntakeV2 is the only thing that crosses the boundary from “human chaos” → “protocol-grade execution input”.
+This is written so you can drop it into a repo as docs/api/intake-v2.openapi.yaml and implement it in .NET/Python without ambiguity.
+
+IntakeV2: Contract Goals
+IntakeV2 is:
+deterministic-friendly (stable hashes, explicit policies)
+schema-validatable (strict, additionalProperties: false)
+portable across arenas (same skeleton, different payload)
+safe by default (explicit allowlists)
+IntakeV2 is not:
+a free-form chat transcript
+a dumping ground for extra fields
+a “maybe” contract (validation must be decisive)
+
+OpenAPI 3.1 Spec (Cab Driver Suite — IntakeV2)
+openapi: 3.1.0
+info:
+  title: Cab Driver Suite API
+  version: 2.0.0
+  description: >
+    Cab Driver Suite endpoints for IntakeV2 creation, validation, and hashing.
+    IntakeV2 is the strict contract passed into downstream planners/runners.
+
+servers:
+  - url: https://api.concierge.local
+    description: Local/dev
+  - url: https://api.concierge.example.com
+    description: Production
+
+tags:
+  - name: IntakeV2
+    description: Strict intake contract endpoints for Cab Driver.
+
+paths:
+  /cabdriver/intake-v2/validate:
+    post:
+      tags: [IntakeV2]
+      summary: Validate an IntakeV2 document against the strict schema.
+      operationId: ValidateIntakeV2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeV2'
+      responses:
+        "200":
+          description: Validation completed (valid or invalid).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationReport'
+        "400":
+          description: Malformed JSON (not parseable).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cabdriver/intake-v2/hash:
+    post:
+      tags: [IntakeV2]
+      summary: Compute canonical hash for IntakeV2 (for sealing/dedup/diff).
+      operationId: HashIntakeV2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntakeV2'
+      responses:
+        "200":
+          description: Canonical hash computed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HashResponse'
+        "400":
+          description: Malformed JSON (not parseable).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /cabdriver/intake-v2/example:
+    get:
+      tags: [IntakeV2]
+      summary: Get a valid example IntakeV2 template.
+      operationId: GetIntakeV2Example
+      parameters:
+        - name: arena
+          in: query
+          required: false
+          description: Optional arena preset (e.g., "aistudio", "github_copilot", "wearables").
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Example IntakeV2.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntakeV2'
+
+components:
+  schemas:
+
+    # ----------------------------
+    # Core IntakeV2 schema
+    # ----------------------------
+    IntakeV2:
+      type: object
+      additionalProperties: false
+      required:
+        - protocol_version
+        - sigil
+        - command
+        - intake_type
+        - constraints
+        - environment
+        - requested_deliverables
+        - payload
+      properties:
+        protocol_version:
+          type: string
+          description: Protocol version for IntakeV2 contract.
+          pattern: '^v2(\.\d+){0,2}$'
+          examples: ["v2", "v2.0", "v2.1.0"]
+
+        sigil:
+          type: string
+          description: Deterministic mission identifier / label.
+          minLength: 3
+          maxLength: 80
+          pattern: '^[A-Z0-9][A-Z0-9._-]*$'
+          examples: ["MINICONCIERGE.RUN", "COPILOT.BUILD", "AISTUDIO.UIV2"]
+
+        command:
+          type: string
+          description: Human-readable directive that Cab Driver interprets.
+          minLength: 1
+          maxLength: 2000
+          examples: ["Create an AI Studio prompt pack split into 5 steps with checkpoints."]
+
+        intake_type:
+          type: string
+          description: Type of intake for routing and arena policy.
+          enum: ["mission", "task", "prompt_pack", "analysis", "spec", "run_request"]
+
+        interpreted_goal:
+          type: string
+          description: Optional Cab Driver normalized goal statement.
+          minLength: 0
+          maxLength: 1200
+
+        constraints:
+          $ref: '#/components/schemas/IntakeConstraintsV2'
+
+        environment:
+          $ref: '#/components/schemas/ExecutionEnvironmentV2'
+
+        requested_deliverables:
+          type: array
+          description: What artifacts the system should emit (names must be stable).
+          minItems: 1
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/RequestedDeliverableV2'
+
+        payload:
+          $ref: '#/components/schemas/PayloadV2'
+
+        meta:
+          $ref: '#/components/schemas/IntakeMetaV2'
+
+    # ----------------------------
+    # Constraints (strict allowlist)
+    # ----------------------------
+    IntakeConstraintsV2:
+      type: object
+      additionalProperties: false
+      required:
+        - allow_web
+        - allow_tools
+        - max_nodes
+        - max_checkpoints
+        - deterministic_policy
+      properties:
+        allow_web:
+          type: boolean
+          description: Whether network access is permitted.
+          default: false
+        allow_tools:
+          type: boolean
+          description: Whether tool/function calling is permitted.
+          default: false
+        max_nodes:
+          type: integer
+          minimum: 1
+          maximum: 256
+          default: 24
+        max_checkpoints:
+          type: integer
+          minimum: 0
+          maximum: 16
+          default: 4
+        deterministic_policy:
+          type: string
+          description: Determinism intent for planning/execution.
+          enum: ["strict", "best_effort", "none"]
+          default: "best_effort"
+
+    # ----------------------------
+    # Execution Environment (portable)
+    # ----------------------------
+    ExecutionEnvironmentV2:
+      type: object
+      additionalProperties: false
+      required:
+        - runtime
+        - os
+        - timezone
+      properties:
+        runtime:
+          type: string
+          description: Execution host class.
+          enum: ["local", "ci", "cloud", "browser", "mobile"]
+        os:
+          type: string
+          description: OS family.
+          enum: ["windows", "linux", "macos", "ios", "android", "unknown"]
+        timezone:
+          type: string
+          description: IANA timezone name.
+          examples: ["America/Chicago"]
+        locale:
+          type: string
+          description: Optional locale tag.
+          examples: ["en-US"]
+        app:
+          type: object
+          additionalProperties: false
+          description: Optional app context (safe metadata only).
+          properties:
+            name:
+              type: string
+              maxLength: 80
+              examples: ["miniConcierge", "CabDriverUI"]
+            version:
+              type: string
+              maxLength: 32
+              examples: ["2.2.0"]
+
+    # ----------------------------
+    # Deliverables
+    # ----------------------------
+    RequestedDeliverableV2:
+      type: object
+      additionalProperties: false
+      required: [id, type]
+      properties:
+        id:
+          type: string
+          description: Stable deliverable id used for artifact manifest keys.
+          pattern: '^[a-z0-9][a-z0-9._-]{2,63}$'
+          examples: ["openapi_spec", "aistudio_prompts", "ui_brand_bible"]
+        type:
+          type: string
+          description: Deliverable kind.
+          enum: ["json", "yaml", "md", "pdf", "zip", "code", "diagram", "text"]
+        description:
+          type: string
+          maxLength: 400
+        required:
+          type: boolean
+          default: true
+
+    # ----------------------------
+    # Payload: arena + data
+    # ----------------------------
+    PayloadV2:
+      type: object
+      additionalProperties: false
+      required:
+        - arena
+        - data
+      properties:
+        arena:
+          type: string
+          description: Execution arena / context (drives routing + policy packs).
+          enum: ["aistudio", "github_copilot", "chat_only", "wearables", "api_only", "custom"]
+        data:
+          type: object
+          description: Arena-specific data bag (still constrained by caps).
+          additionalProperties: true
+        attachments:
+          type: array
+          description: Optional references to external artifacts (IDs/URIs only).
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/AttachmentRefV2'
+
+    AttachmentRefV2:
+      type: object
+      additionalProperties: false
+      required: [ref_type, ref]
+      properties:
+        ref_type:
+          type: string
+          enum: ["url", "file_id", "doc_id", "sha256"]
+        ref:
+          type: string
+          maxLength: 512
+        note:
+          type: string
+          maxLength: 200
+
+    # ----------------------------
+    # Meta: provenance + idempotency
+    # ----------------------------
+    IntakeMetaV2:
+      type: object
+      additionalProperties: false
+      properties:
+        request_id:
+          type: string
+          description: Client-supplied idempotency key.
+          maxLength: 80
+        created_utc:
+          type: string
+          format: date-time
+        source:
+          type: string
+          description: Where the intake came from.
+          enum: ["user", "cabdriver", "import", "system"]
+        notes:
+          type: string
+          maxLength: 600
+
+    # ----------------------------
+    # Validation reporting
+    # ----------------------------
+    ValidationReport:
+      type: object
+      additionalProperties: false
+      required: [valid, schema, errors]
+      properties:
+        valid:
+          type: boolean
+        schema:
+          type: string
+          description: Schema identifier used for validation.
+          examples: ["intake_v2.schema.json"]
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+        warnings:
+          type: array
+          items:
+            type: string
+          default: []
+
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required: [path, message]
+      properties:
+        path:
+          type: string
+          description: JSON pointer / dotted path to the failing field.
+          examples: ["$.constraints.max_nodes", "$.payload.data"]
+        message:
+          type: string
+          examples: ["Expected integer <= 256", "Additional properties are not allowed: run_spine"]
+
+    HashResponse:
+      type: object
+      additionalProperties: false
+      required: [algorithm, canonical_json, hash]
+      properties:
+        algorithm:
+          type: string
+          enum: ["sha256"]
+        canonical_json:
+          type: string
+          description: Canonicalized JSON string used for hashing.
+        hash:
+          type: string
+          description: Hex-encoded digest.
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error, message]
+      properties:
+        error:
+          type: string
+          examples: ["BadRequest"]
+        message:
+          type: string
+          examples: ["Malformed JSON body."]
+
+Opinionated (but practical) Implementation Notes
+Validation must be “fail-closed.” If IntakeV2 doesn’t validate, nothing downstream runs.
+Canonical hashing should use a stable JSON canonicalization (sort keys, no insignificant whitespace). That’s your seal key for capsule vault indexing + diffs.
+Arena data stays in payload.data so you don’t keep breaking the schema every time you invent a new feature. This is the escape valve that still preserves a strict outer shell.
+
+Example IntakeV2 (valid)
+{
+  "protocol_version": "v2.1.0",
+  "sigil": "COPILOT.BUILD",
+  "command": "Generate a Cab Driver prompt pack to scaffold miniConcierge UI + brand identity in 5 steps.",
+  "intake_type": "prompt_pack",
+  "constraints": {
+    "allow_web": false,
+    "allow_tools": true,
+    "max_nodes": 24,
+    "max_checkpoints": 4,
+    "deterministic_policy": "best_effort"
+  },
+  "environment": {
+    "runtime": "local",
+    "os": "macos",
+    "timezone": "America/Chicago",
+    "app": { "name": "miniConcierge", "version": "2.2.0" }
+  },
+  "requested_deliverables": [
+    { "id": "aistudio_prompts", "type": "md", "description": "5-step prompt pack with checkpoints", "required": true },
+    { "id": "intake_examples", "type": "json", "description": "Example intakes for each step", "required": true }
+  ],
+  "payload": {
+    "arena": "github_copilot",
+    "data": {
+      "repo": "miniConcierge",
+      "focus": ["ui", "brand", "checkpoints"],
+      "style": "strict-json-outputs"
+    }
+  },
+  "meta": {
+    "request_id": "req_20260104_0001",
+    "source": "user",
+    "notes": "Keep additionalProperties false at the top level."
+  }
+}
+
+If you want the matching JSON Schema file (intake_v2.schema.json) and a .NET 8 Minimal API + FluentValidation/Ajv-compatible validator skeleton, I’ll generate both next—cleanly aligned with this contract, including canonicalization + SHA-256 hashing utilities.

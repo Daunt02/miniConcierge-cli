@@ -1,0 +1,3415 @@
+mikiHack — miniConcierge Bug Bounty Hackathon Portal (MetaDAG + MultiDAG)
+Portal name: mikiHack
+Mission: end-to-end, autonomous bug bounty execution (scoped + lawful), expressed as a MetaDAG that composes multiple WorkDAGs (recon → triage → exploitability proof → report → retest).
+Hard constraint: no illegal access, no out-of-scope activity, no destructive actions, no persistence, and no “weaponized” output beyond what’s needed for a responsible report.
+
+1) Core Idea: MetaDAG orchestrates MultiDAG
+MetaDAG = the “governance + routing brain” that decides which DAGs to spawn, in what order, and with what boundaries.
+WorkDAGs = specialized DAGs that do concrete work:
+ReconDAG (passive-first, active only if allowed)
+SurfaceMapDAG (endpoints, params, auth flows)
+VulnHuntDAG (pattern families)
+ExploitProofDAG (safe PoC, minimal impact)
+ReportDAG (write-up + evidence bundle)
+RetestDAG (verify fix if asked)
+MetaDAG responsibilities
+Scope parsing + rules
+Adapter/tool gating
+Budgeting (time/cost/token limits)
+Safety checks and “impact ceilings”
+Deterministic receipts + replay
+
+2) Portal Contract (minimal, deterministic fields)
+Portal Contract: mikiHack.portal.v1
+Inputs
+program_scope: domains, assets, exclusions, safe harbor text
+rules_of_engagement: rate limits, auth rules, testing limits, disclosure policy
+target_mode: webapp|api|mobile|cloud|source|mixed
+credentials: optional, sealed, least-privileged
+time_budget_minutes
+compute_budget: {max_requests_per_min, max_concurrency, max_depth}
+allowed_tools: explicit allow-list (never assume)
+severity_goal: {p1,p2,p3,…} and payout focus
+report_format: h1/h2 structure + required sections
+proof_mode: non-destructive|read-only|limited-write (default non-destructive)
+Outputs
+finding_bundle[]: each with
+finding_id
+title
+severity_estimate (+ rationale)
+affected_assets
+steps_to_reproduce
+impact
+minimal_poc
+evidence_refs[] (screenshots, raw HTTP, logs, hashes)
+recommended_fix
+retest_steps
+run_receipt: MetaDAG + all WorkDAG receipts, hashes, drift points
+
+3) System Entities (mikiHack-specific)
+MetaOrchestratorAgent: spawns/halts DAGs, enforces ceilings, maintains global state.
+ScopeLawyerAgent: turns program scope into machine rules (deny by default).
+ReconAgent: passive intel + asset inventory (within scope).
+MapperAgent: maps attack surface (routes, params, schemas, auth boundaries).
+HypothesisAgent: proposes vuln hypotheses (ranked by likelihood × impact × effort).
+ValidatorAgent: reproduces with strict safety and rate limits.
+PoCAgent: crafts minimal PoC that proves impact without harm.
+EvidenceAgent: collects artifacts + hashes + provenance.
+WriterAgent: produces clean report, includes exact repro + fix guidance.
+ReplayVerifier: compares run receipts (PASS/DRIFT) and enumerates drift points.
+
+4) MetaDAG Structure (the “metagraph”)
+Nodes (high-level)
+INGEST_SCOPE → normalize scope + constraints
+COMPILE_POLICY → generate executable policy rules
+SELECT_DAGS → decide which WorkDAGs to instantiate
+EXECUTE_WAVES → run DAG waves (recon → map → hunt → prove)
+SCORE_FINDINGS → severity + confidence scoring
+REPORT_AND_PACKAGE → evidence bundle + final report
+REPLAY_SEAL → transcript hash + receipt seal + drift scan
+Edges
+Conditional edges based on:
+confidence threshold
+scope compliance
+rate-limit health
+“impact ceiling” adherence
+budget remaining
+
+5) MultiDAG Workflows (concrete DAGs)
+A) ReconDAG (passive-first)
+Passive enumeration (DNS, cert transparency, known URLs) only if allowed
+Build asset_graph with tags: in_scope|out_of_scope|unknown
+B) SurfaceMapDAG
+Identify auth types, session handling, CSRF presence, API schemas
+Produce surface_manifest.json (endpoints, methods, params, content-types)
+C) VulnHuntDAG (families)
+Each family is its own micro-DAG; MetaDAG selects them:
+Injection: SQLi, NoSQLi, SSRF, template injection
+AuthZ: IDOR, privilege escalation, tenant isolation breaks
+AuthN: session fixation, weak reset flows
+Web: XSS (reflected/stored/DOM), CSRF, CORS misconfig
+File/Deser: upload handling, path traversal, unsafe deserialization
+Cloud: exposed buckets/secrets (only if in-scope and permitted)
+D) ExploitProofDAG (safe PoC)
+Repro steps with minimal requests
+Proof artifact generation (redacted)
+Confirm no destructive writes (unless explicitly allowed)
+E) ReportDAG
+Write-up generation
+Attach evidence + hashes + timestamps
+Add remediation + references
+
+6) Determinism & Receipts (miniConcierge-style)
+Every node emits:
+node_input_hash
+node_output_hash
+adapter_calls[] (tool name, args hash, response hash)
+policy_checks[] (PASS/FAIL + reason)
+drift_points[] (if nondeterminism detected: changing HTML, timing variance, flaky endpoints)
+Global transcript hashing
+Canonicalized messages + tool events → transcript_hash
+Replay compares transcript_hash fast, then enumerates drift points slow
+
+7) Adapters (strict allow-list)
+Core adapters (common)
+HttpClientAdapter (rate-limited, deterministic logging, header redaction)
+BrowserAdapter (optional; bounded; screenshot capture)
+DnsAdapter / CertAdapter (passive recon)
+WordlistAdapter (only for allowed discovery; bounded)
+VulnPatternAdapter (pattern library + matchers)
+EvidenceStoreAdapter (hash-addressed artifacts)
+ReportFormatterAdapter (program-specific templates)
+Hard rules
+No “spray and pray” scanning.
+No credential stuffing.
+No persistence/backdoors.
+No payloads that cause data loss or service degradation.
+
+8) Scoring & Prioritization (what it optimizes for)
+Each hypothesis gets a score:
+priority = (impact_est * confidence_est) / cost_est
+impact: program severity rubric mapping
+confidence: reproducibility + evidence strength
+cost: requests/time/tool budget
+MetaDAG uses this to choose “next best test” actions.
+
+9) Hackathon Mode (fast, impressive, safe)
+mikiHack.hackathon.v1 preset:
+tight budgets, strong caching
+aggressive passive recon, conservative active testing
+auto-generates:
+1-page “Executive Summary”
+3–5 top findings (even if low severity, if confidence is high)
+a clean evidence bundle that judges can replay
+
+10) Deliverables (what mikiHack produces)
+surface_manifest.json
+asset_graph.json
+finding_bundle/ (one folder per finding, with redacted raw captures)
+report.md (program-format)
+run_receipt.json (MetaDAG + MultiDAG receipts)
+replay_verdict.json (PASS/DRIFT + drift points)
+
+If you wire this into miniConcierge v2.35 terms: mikiHack is a Portal that selects a MetaDAG, which spawns WorkDAGs, each emitting hash-addressed receipts into an Evidence Bundle, with a replay verifier producing PASS/DRIFT. That’s the whole creature.
+Alright. We’re going to treat this like an actual enterprise-grade artifact. No vibes. No hype. Just a clean, production-ready Functional Requirements Document.
+This is miniHack (mikiHack) — a miniConcierge-powered autonomous bug bounty execution portal operating under strict lawful-scope constraints using MetaDAG + MultiDAG orchestration.
+
+Functional Requirements Document (FRD)
+Product: miniHack
+Version: v1.0
+Parent System: miniConcierge v2.35
+
+1. Purpose
+miniHack is an autonomous bug bounty execution portal that:
+• Ingests a bug bounty program scope
+• Converts legal text into executable policy constraints
+• Orchestrates a MetaDAG that spawns multiple WorkDAGs
+• Identifies, validates, and reports vulnerabilities
+• Produces deterministic receipts and replay-verifiable runs
+The system must operate strictly within defined scope and safe harbor rules.
+
+2. Scope
+miniHack SHALL:
+Perform scoped reconnaissance
+Map application attack surface
+Generate vulnerability hypotheses
+Validate findings using non-destructive PoC methods
+Produce program-compliant reports
+Emit deterministic execution receipts
+Support replay validation (PASS/DRIFT)
+miniHack SHALL NOT:
+Execute destructive payloads
+Operate outside declared scope
+Persist access mechanisms
+Circumvent authentication beyond allowed test credentials
+Perform high-rate scanning without explicit allowance
+
+3. Actors
+3.1 Primary Actor
+Operator (human submitting program scope)
+3.2 System Actors
+MetaOrchestratorAgent
+ScopeLawyerAgent
+ReconAgent
+MapperAgent
+HypothesisAgent
+ValidatorAgent
+PoCAgent
+EvidenceAgent
+WriterAgent
+ReplayVerifier
+3.3 External Systems
+Bug bounty platform APIs (optional)
+HTTP endpoints (in-scope targets)
+Certificate transparency services (passive)
+DNS services (passive)
+
+4. High-Level Functional Architecture
+miniHack operates as:
+MetaDAG
+→ selects WorkDAGs
+→ executes in bounded waves
+→ scores findings
+→ packages evidence
+→ seals receipts
+
+5. Functional Requirements
+5.1 Scope Ingestion
+FR-1: System SHALL accept structured scope input including:
+In-scope domains
+Out-of-scope assets
+Safe harbor terms
+Allowed testing types
+Rate limits
+Disclosure requirements
+FR-2: System SHALL normalize scope into a machine-readable policy model.
+FR-3: System SHALL deny execution if scope is undefined or ambiguous.
+
+5.2 Policy Compilation
+FR-4: System SHALL convert scope text into executable policy constraints:
+Domain allow-list
+Method restrictions
+Rate limit ceilings
+Proof mode ceilings
+FR-5: All tool invocations SHALL be checked against policy before execution.
+FR-6: Any policy violation SHALL halt the active DAG and emit a violation receipt.
+
+5.3 ReconDAG
+FR-7: System SHALL perform passive reconnaissance first.
+FR-8: Active enumeration SHALL only execute if explicitly allowed.
+FR-9: ReconDAG SHALL produce an asset_graph.json artifact.
+FR-10: Assets SHALL be tagged:
+in_scope
+out_of_scope
+unknown
+
+5.4 SurfaceMapDAG
+FR-11: System SHALL identify:
+Endpoints
+HTTP methods
+Parameters
+Authentication flows
+Session handling
+CSRF protections
+FR-12: System SHALL produce surface_manifest.json.
+
+5.5 Vulnerability Hypothesis Generation
+FR-13: System SHALL generate ranked vulnerability hypotheses.
+FR-14: Hypotheses SHALL include:
+Vulnerability class
+Affected endpoint
+Expected impact
+Required test steps
+FR-15: Hypotheses SHALL be scored by:
+(priority = impact × confidence ÷ cost)
+
+5.6 Validation
+FR-16: Validation SHALL be:
+Non-destructive by default
+Minimal request count
+Within rate limits
+FR-17: Validator SHALL log:
+Raw HTTP requests
+Response hashes
+Timing metadata
+FR-18: If destructive behavior is detected, execution SHALL halt.
+
+5.7 Proof-of-Concept Generation
+FR-19: PoCAgent SHALL generate minimal reproduction steps.
+FR-20: PoC SHALL demonstrate impact without causing harm.
+FR-21: PoC artifacts SHALL be hash-addressed and stored.
+
+5.8 Evidence Bundling
+FR-22: Each finding SHALL generate:
+finding_id
+severity_estimate
+affected_assets
+steps_to_reproduce
+impact_statement
+minimal_poc
+remediation_recommendation
+FR-23: All evidence SHALL be stored in hash-addressed structure.
+FR-24: Evidence SHALL include timestamp and tool provenance.
+
+5.9 Report Generation
+FR-25: WriterAgent SHALL generate:
+Executive summary
+Technical details
+Reproduction steps
+Impact analysis
+Remediation guidance
+FR-26: Report format SHALL be configurable per program.
+
+5.10 MetaDAG Orchestration
+FR-27: MetaOrchestrator SHALL:
+Spawn WorkDAGs
+Allocate budget
+Enforce concurrency limits
+Score findings
+Decide next execution wave
+FR-28: MetaDAG SHALL terminate when:
+Budget exhausted
+No viable hypotheses remain
+Operator halts run
+
+5.11 Deterministic Receipts
+FR-29: Each node SHALL emit:
+node_input_hash
+node_output_hash
+adapter_call_hashes
+policy_check_results
+FR-30: System SHALL compute canonical transcript_hash per run.
+FR-31: ReplayVerifier SHALL compare:
+transcript_hash
+node hashes
+drift points
+FR-32: Replay result SHALL be:
+PASS
+DRIFT (with enumerated differences)
+
+5.12 Budget Enforcement
+FR-33: System SHALL enforce:
+Time budget
+Request budget
+Concurrency budget
+Token/compute budget
+FR-34: Budget exhaustion SHALL halt execution cleanly.
+
+5.13 Hackathon Mode
+FR-35: Hackathon mode SHALL:
+Use strict passive-first policy
+Cap active tests
+Auto-generate summary artifacts
+Prioritize reproducible high-confidence findings
+
+5.14 Safety & Guardrails
+FR-36: System SHALL prevent:
+Data deletion
+Privilege persistence
+Credential harvesting
+Denial-of-service patterns
+FR-37: System SHALL default to deny-all outside scope.
+FR-38: System SHALL log all denied attempts.
+
+6. Data Artifacts
+miniHack SHALL produce:
+asset_graph.json
+surface_manifest.json
+finding_bundle/
+report.md
+run_receipt.json
+replay_verdict.json
+All artifacts SHALL be hash-addressed.
+
+7. Non-Functional Requirements
+Performance:
+Must operate within declared budgets
+Must degrade gracefully under partial failures
+Security:
+All credentials encrypted at rest
+No sensitive data stored beyond necessity
+All logs redact secrets
+Reliability:
+Idempotent replay
+Deterministic transcript hashing
+Observability:
+Structured logs
+Span tracing per DAG
+Policy enforcement logs
+
+8. Failure Handling
+If:
+Policy violation → immediate halt
+Tool adapter failure → retry within bounded strategy
+External service timeout → record drift point
+Hash mismatch on replay → emit DRIFT
+
+9. Replay Guarantees
+miniHack SHALL support:
+Fast check:
+transcript_hash compare
+Deep check:
+Node-level hash diff
+Adapter call diff
+Policy diff
+Replay MUST identify exact drift source.
+
+10. Acceptance Criteria
+miniHack is considered functional when:
+It can ingest a real bug bounty program scope
+Execute ReconDAG safely
+Identify at least one testable hypothesis
+Produce a compliant vulnerability report
+Emit a deterministic receipt
+Replay returns PASS under stable conditions
+
+11. Future Extensions
+Auto-submission integration to HackerOne/Bugcrowd APIs
+Multi-tenant parallel MetaDAG execution
+Cross-program pattern learning
+Payout probability modeling
+ML-based severity prediction tuning
+Cooperative multi-agent swarm mode
+
+miniHack is essentially a lawful autonomous security researcher expressed as a deterministic MetaDAG that can be replayed, audited, and proven safe.
+It’s not chaos hacking.
+It’s machine-governed, scoped, reproducible security research.
+If you want next:
+TRD (technical design doc with class/interface contracts)
+JSON Portal Contract Schema
+Or TLA+-style execution model
+We can take it deeper.
+miniHack TRD (Technical Requirements Document) — v1.0
+Product: miniHack (mikiHack)
+Parent: miniConcierge v2.35
+Goal: deterministic, scope-safe, MetaDAG→MultiDAG bug bounty execution with replay (PASS/DRIFT) and hash-addressed evidence.
+
+1) System Overview
+miniHack is a portal runtime that:
+ingests a Portal Contract (program scope + constraints + budgets),
+compiles it into an executable Policy,
+executes a MetaDAG that spawns WorkDAGs,
+produces Findings + Evidence Bundle + Report,
+seals a Run Receipt and supports deterministic Replay Verification.
+Prime directive: deny-by-default outside scope. Safe PoCs only.
+
+2) Core Runtime Concepts
+2.1 MetaDAG + WorkDAGs
+MetaDAG: orchestration & governance graph (selects DAGs, budgets, policy, scoring).
+WorkDAGs: concrete task graphs (ReconDAG, SurfaceMapDAG, VulnHuntDAG, ExploitProofDAG, ReportDAG, RetestDAG).
+2.2 Deterministic Receipts
+Every node emits a receipt envelope:
+node_id, node_type, ts_start, ts_end
+node_input_hash, node_output_hash
+adapter_calls[] (tool name, args hash, response hash, redaction map hash)
+policy_checks[] (rule_id, PASS/FAIL, reason_code)
+drift_points[] (typed diffs, e.g. timeout, content changed, flaky endpoint)
+2.3 Hashing / Canonicalization
+Canonical JSON serialization (stable ordering, normalized floats/ints, UTF-8).
+Hash algorithm: SHA-256 (hex).
+transcript_hash computed over ordered event stream:
+portal contract hash
+policy hash
+DAG plan hash
+node receipts (canonical)
+evidence index hash
+Replay: compare transcript hash fast; if mismatch, enumerate drift points + node diffs.
+
+3) Execution Pipeline (Deterministic Phases)
+Phase A: Ingest
+Parse portal contract JSON.
+Validate against schema.
+Compute portal_contract_hash.
+Phase B: Policy Compile
+Compile allow-list/deny-list rules:
+host/path rules
+method rules
+rate/concurrency rules
+proof ceiling rules
+tool allow-list rules
+Output policy.json + policy_hash.
+Phase C: Plan
+Build MetaDAGPlan using contract + policy.
+Produce dag_plan.json + dag_plan_hash.
+Phase D: Run
+Execute DAG waves with:
+request budget accounting
+concurrency gates
+policy guard on every adapter call
+caching layer (content-addressed) to stabilize replays
+Phase E: Package
+Findings bundle + evidence index + report
+Seal run receipt
+Emit replay verdict (PASS/DRIFT)
+
+4) Components & Responsibilities
+4.1 Services (runtime)
+PortalRuntimeService
+loads contract, validates, initializes run context
+PolicyEngine
+compile + evaluate rules
+deny-by-default outside allow-list
+MetaOrchestrator
+spawns WorkDAGs, schedules nodes, budgets
+DAGRunner
+executes nodes (topological order), retries, timeouts
+AdapterHost
+runs tool/adapters behind policy gates
+EvidenceStore
+hash-addressed artifact storage + index
+ReceiptLedger
+append-only receipts; computes transcript hash
+ReplayVerifier
+replays plan; compares hashes; emits PASS/DRIFT
+4.2 Agents (logical roles, may be implemented as modules)
+ScopeLawyerAgent (contract → policy hints, scope normalization)
+ReconAgent, MapperAgent, HypothesisAgent, ValidatorAgent, PoCAgent
+EvidenceAgent, WriterAgent
+ReplayVerifier (as above)
+
+5) Data Model (Key Types)
+5.1 Portal Contract (input)
+See JSON Schema below.
+5.2 Policy Model (compiled)
+allowed_hosts[]
+allowed_paths[] (optional glob/regex—prefer glob)
+allowed_methods[]
+request_limits: rpm, concurrency, max_total_requests
+proof_mode: non_destructive|read_only|limited_write
+tool_allow_list[]
+redaction_rules[] (headers/body fields)
+5.3 DAG Plan
+metadag_id, version
+workdags[]: {id, type, nodes[], edges[]}
+Node metadata:
+node_id, node_type, inputs_ref, outputs_ref
+policy_requirements[]
+budget_estimate
+5.4 Finding Bundle
+finding_id
+title
+severity_estimate + rationale
+affected_assets[]
+steps_to_reproduce[]
+impact
+minimal_poc (safe + redacted)
+evidence_refs[] (content hashes)
+recommended_fix
+retest_steps[]
+5.5 Evidence Index
+content-addressed map:
+hash → {mime, size, created_at, redactions_applied_hash, provenance}
+
+6) Adapter Contracts (Tooling Layer)
+All adapters MUST implement:
+Name, Version
+Capabilities[]
+Invoke(args) -> result
+MUST produce:
+args_hash, result_hash, provenance
+MUST support redaction hooks (headers, tokens, secrets)
+Minimum adapters:
+HttpClientAdapter
+deterministic request logging
+rate-limit enforcement integration
+response normalization (strip dynamic headers where configured)
+BrowserAdapter (optional)
+bounded navigation, screenshot capture
+DnsAdapter / CertAdapter (passive recon)
+EvidenceStoreAdapter
+ReportFormatterAdapter
+
+7) APIs (Minimal Runtime Surface)
+POST /api/minihack/runs
+body: portal contract
+returns: run_id, portal_contract_hash
+GET /api/minihack/runs/{run_id}
+returns: status, budgets, current node
+GET /api/minihack/runs/{run_id}/artifacts
+returns: links/hashes for report, findings, receipts
+POST /api/minihack/runs/{run_id}/halt
+safe stop
+POST /api/minihack/runs/{run_id}/replay
+returns: PASS/DRIFT + drift points
+(If you keep everything local-only for hackathon, these can be in-process calls; still define the shapes.)
+
+8) Safety & Compliance Gates (Hard Requirements)
+Deny-by-default outside scope
+No destructive payload families unless explicitly allowed
+No persistence mechanisms, no credential stuffing, no DoS
+Strict budgets:
+max_requests_per_min
+max_concurrency
+max_total_requests
+time_budget_minutes
+Mandatory redaction:
+auth headers, cookies, tokens, PII fields (configurable)
+
+9) Observability
+Structured logs for:
+policy PASS/FAIL
+adapter calls (hashed)
+node receipts
+Tracing: trace_id per run, span_id per node
+Metrics:
+requests made, failures, retry counts
+findings count by severity
+drift frequency + types
+
+10) Storage
+Evidence store: content-addressed (hash → blob)
+Receipts ledger: append-only JSONL or SQLite table
+Optional cache: stable GET responses keyed by (method,url,headers_hash,body_hash) (careful with auth)
+
+11) Replay Semantics
+Replay runs:
+must re-use same portal contract and policy
+optionally re-use cached responses for deterministic results
+emits:
+replay_verdict: PASS|DRIFT
+drift_points[] with exact node + field-level diffs
+
+JSON Portal Contract Schema
+Schema ID: minihack.portal.v1.schema.json
+JSON Schema: 2020-12
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.portal.v1.schema.json",
+  "title": "miniHack Portal Contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "portal",
+    "version",
+    "program_scope",
+    "rules_of_engagement",
+    "budgets",
+    "allowed_tools",
+    "proof_mode",
+    "report_format"
+  ],
+  "properties": {
+    "portal": { "const": "miniHack" },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+
+    "run_mode": {
+      "type": "string",
+      "enum": ["hackathon", "standard", "retest_only"],
+      "default": "standard"
+    },
+
+    "target_mode": {
+      "type": "string",
+      "enum": ["webapp", "api", "mobile", "cloud", "source", "mixed"],
+      "default": "webapp"
+    },
+
+    "program_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_scope", "out_of_scope"],
+      "properties": {
+        "program_name": { "type": "string", "minLength": 1 },
+        "platform": {
+          "type": "string",
+          "enum": ["hackerone", "bugcrowd", "intigriti", "yeswehack", "custom", "unknown"],
+          "default": "custom"
+        },
+        "safe_harbor_text": { "type": "string", "default": "" },
+
+        "in_scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/scopeAsset" }
+            }
+          }
+        },
+
+        "out_of_scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/scopeAsset" },
+              "default": []
+            }
+          }
+        },
+
+        "notes": { "type": "string", "default": "" }
+      }
+    },
+
+    "rules_of_engagement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rate_limits", "auth_rules", "prohibited_actions"],
+      "properties": {
+        "rate_limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_requests_per_min", "max_concurrency", "max_total_requests"],
+          "properties": {
+            "max_requests_per_min": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "max_concurrency": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "max_total_requests": { "type": "integer", "minimum": 1, "maximum": 200000 }
+          }
+        },
+
+        "auth_rules": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allow_unauthenticated_testing": { "type": "boolean", "default": true },
+            "allow_authenticated_testing": { "type": "boolean", "default": false },
+            "credentials_ref": { "type": "string", "default": "" },
+            "session_handling_notes": { "type": "string", "default": "" }
+          }
+        },
+
+        "allowed_testing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "passive_recon",
+              "active_recon",
+              "endpoint_discovery",
+              "xss",
+              "sqli",
+              "ssrf",
+              "idor",
+              "csrf",
+              "cors",
+              "file_upload",
+              "path_traversal",
+              "deserialization",
+              "authz",
+              "authn",
+              "secrets_exposure",
+              "cloud_misconfig",
+              "source_review"
+            ]
+          },
+          "default": ["passive_recon"]
+        },
+
+        "prohibited_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "default": [
+            "denial_of_service",
+            "data_destruction",
+            "persistence_or_backdoors",
+            "credential_stuffing",
+            "social_engineering"
+          ]
+        },
+
+        "disclosure_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reporting_channel": { "type": "string", "default": "platform" },
+            "embargo_days": { "type": "integer", "minimum": 0, "maximum": 365, "default": 0 },
+            "notes": { "type": "string", "default": "" }
+          }
+        }
+      }
+    },
+
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time_budget_minutes"],
+      "properties": {
+        "time_budget_minutes": { "type": "integer", "minimum": 5, "maximum": 10080 },
+        "token_budget": { "type": "integer", "minimum": 0, "default": 0 },
+        "compute_budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_depth": { "type": "integer", "minimum": 1, "maximum": 20, "default": 6 },
+            "max_endpoints": { "type": "integer", "minimum": 1, "maximum": 200000, "default": 2000 }
+          },
+          "default": {}
+        }
+      }
+    },
+
+    "allowed_tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "enum": [
+          "HttpClientAdapter",
+          "BrowserAdapter",
+          "DnsAdapter",
+          "CertAdapter",
+          "WordlistAdapter",
+          "VulnPatternAdapter",
+          "EvidenceStoreAdapter",
+          "ReportFormatterAdapter"
+        ]
+      }
+    },
+
+    "proof_mode": {
+      "type": "string",
+      "enum": ["non_destructive", "read_only", "limited_write"],
+      "default": "non_destructive"
+    },
+
+    "severity_goal": {
+      "type": "string",
+      "enum": ["p1", "p2", "p3", "p4", "any"],
+      "default": "any"
+    },
+
+    "report_format": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "required_sections"],
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["markdown", "platform_template", "custom_markdown"],
+          "default": "markdown"
+        },
+        "required_sections": {
+          "type": "array",
+          "minItems": 3,
+          "items": { "type": "string" },
+          "default": [
+            "Summary",
+            "Steps to Reproduce",
+            "Impact",
+            "Remediation",
+            "Evidence"
+          ]
+        },
+        "template_ref": { "type": "string", "default": "" }
+      }
+    },
+
+    "determinism": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hash_algorithm": { "type": "string", "enum": ["sha256"], "default": "sha256" },
+        "canonical_json": { "type": "boolean", "default": true },
+        "cache_reads": { "type": "boolean", "default": true },
+        "redact_secrets": { "type": "boolean", "default": true }
+      },
+      "default": {}
+    },
+
+    "operator_notes": { "type": "string", "default": "" }
+  },
+
+  "$defs": {
+    "scopeAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["domain", "subdomain", "url", "cidr", "mobile_app", "repo", "cloud_project"]
+        },
+        "value": { "type": "string", "minLength": 1 },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "paths_allow": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": []
+            },
+            "paths_deny": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": []
+            },
+            "methods_allow": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] },
+              "default": []
+            }
+          },
+          "default": {}
+        }
+      }
+    }
+  }
+}
+
+(Optional but useful) Example Portal Contract Instance
+{
+  "portal": "miniHack",
+  "version": "v1.0",
+  "run_mode": "hackathon",
+  "target_mode": "webapp",
+  "program_scope": {
+    "program_name": "Acme Bug Bounty",
+    "platform": "custom",
+    "safe_harbor_text": "Testing permitted within scope; no DoS; report responsibly.",
+    "in_scope": {
+      "assets": [
+        { "type": "domain", "value": "acme.com" },
+        { "type": "subdomain", "value": "*.acme.com" }
+      ]
+    },
+    "out_of_scope": {
+      "assets": [
+        { "type": "subdomain", "value": "admin.acme.com" }
+      ]
+    }
+  },
+  "rules_of_engagement": {
+    "rate_limits": {
+      "max_requests_per_min": 60,
+      "max_concurrency": 3,
+      "max_total_requests": 5000
+    },
+    "auth_rules": {
+      "allow_unauthenticated_testing": true,
+      "allow_authenticated_testing": false
+    },
+    "allowed_testing": ["passive_recon", "endpoint_discovery", "idor", "authz", "cors", "csrf", "xss"],
+    "prohibited_actions": ["denial_of_service", "data_destruction", "persistence_or_backdoors", "credential_stuffing"],
+    "disclosure_policy": { "reporting_channel": "platform", "embargo_days": 0 }
+  },
+  "budgets": { "time_budget_minutes": 120, "token_budget": 0, "compute_budget": { "max_depth": 6, "max_endpoints": 1500 } },
+  "allowed_tools": ["HttpClientAdapter", "DnsAdapter", "CertAdapter", "EvidenceStoreAdapter", "ReportFormatterAdapter"],
+  "proof_mode": "non_destructive",
+  "severity_goal": "any",
+  "report_format": { "format": "markdown", "required_sections": ["Summary", "Steps to Reproduce", "Impact", "Remediation", "Evidence"] },
+  "determinism": { "hash_algorithm": "sha256", "canonical_json": true, "cache_reads": true, "redact_secrets": true },
+  "operator_notes": "Stay gentle; prioritize reproducible, low-risk proofs."
+}
+If you want the next layer, I’d generate:
+policy.json schema (compiled output),
+run_receipt.json schema (append-only ledger),
+and the dag_plan.json schema (MetaDAG/WorkDAG graph spec) so the whole pipeline is formally typed end-to-end.
+Below are three JSON Schemas (draft 2020-12) for the fully typed miniHack pipeline outputs:
+policy.json (compiled output)
+run_receipt.json (append-only ledger export)
+dag_plan.json (MetaDAG/WorkDAG graph spec)
+
+1)
+policy.json
+ schema —
+minihack.policy.v1.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.policy.v1.schema.json",
+  "title": "miniHack Compiled Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy_id",
+    "version",
+    "source_portal_contract_hash",
+    "compiled_at",
+    "hash_algorithm",
+    "scope",
+    "tools",
+    "limits",
+    "proof",
+    "redaction",
+    "rules"
+  ],
+  "properties": {
+    "policy_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "source_portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "compiled_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allow", "deny", "default_action"],
+      "properties": {
+        "default_action": { "type": "string", "enum": ["DENY"] },
+
+        "allow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/scopeRule" }
+            }
+          }
+        },
+
+        "deny": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/scopeRule" },
+              "default": []
+            }
+          }
+        },
+
+        "notes": { "type": "string", "default": "" }
+      }
+    },
+
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allow_list"],
+      "properties": {
+        "allow_list": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/toolName" }
+        },
+        "deny_list": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolName" },
+          "default": []
+        }
+      }
+    },
+
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "timeouts", "budgets"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_requests_per_min", "max_concurrency", "max_total_requests"],
+          "properties": {
+            "max_requests_per_min": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "max_concurrency": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "max_total_requests": { "type": "integer", "minimum": 1, "maximum": 200000 }
+          }
+        },
+        "timeouts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "connect_ms": { "type": "integer", "minimum": 50, "maximum": 600000, "default": 10000 },
+            "request_ms": { "type": "integer", "minimum": 50, "maximum": 600000, "default": 30000 },
+            "node_ms": { "type": "integer", "minimum": 50, "maximum": 3600000, "default": 300000 }
+          },
+          "default": {}
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time_budget_minutes"],
+          "properties": {
+            "time_budget_minutes": { "type": "integer", "minimum": 1, "maximum": 10080 },
+            "token_budget": { "type": "integer", "minimum": 0, "default": 0 },
+            "compute_budget": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "max_depth": { "type": "integer", "minimum": 1, "maximum": 20, "default": 6 },
+                "max_endpoints": { "type": "integer", "minimum": 1, "maximum": 200000, "default": 2000 }
+              },
+              "default": {}
+            }
+          }
+        }
+      }
+    },
+
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proof_mode", "allowed_testing", "prohibited_actions"],
+      "properties": {
+        "proof_mode": { "type": "string", "enum": ["non_destructive", "read_only", "limited_write"] },
+        "allowed_testing": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/testingType" }
+        },
+        "prohibited_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/prohibitedAction" }
+        }
+      }
+    },
+
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "header_keys", "json_paths", "query_keys"],
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "header_keys": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["authorization", "cookie", "set-cookie", "x-api-key"]
+        },
+        "query_keys": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["token", "code", "session", "key", "password"]
+        },
+        "json_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["$.password", "$.token", "$.access_token", "$.refresh_token"]
+        }
+      }
+    },
+
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/policyRule" }
+    },
+
+    "policy_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "HttpClientAdapter",
+        "BrowserAdapter",
+        "DnsAdapter",
+        "CertAdapter",
+        "WordlistAdapter",
+        "VulnPatternAdapter",
+        "EvidenceStoreAdapter",
+        "ReportFormatterAdapter"
+      ]
+    },
+
+    "testingType": {
+      "type": "string",
+      "enum": [
+        "passive_recon",
+        "active_recon",
+        "endpoint_discovery",
+        "xss",
+        "sqli",
+        "ssrf",
+        "idor",
+        "csrf",
+        "cors",
+        "file_upload",
+        "path_traversal",
+        "deserialization",
+        "authz",
+        "authn",
+        "secrets_exposure",
+        "cloud_misconfig",
+        "source_review"
+      ]
+    },
+
+    "prohibitedAction": {
+      "type": "string",
+      "enum": [
+        "denial_of_service",
+        "data_destruction",
+        "persistence_or_backdoors",
+        "credential_stuffing",
+        "social_engineering"
+      ]
+    },
+
+    "scopeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_type", "pattern", "methods_allow"],
+      "properties": {
+        "asset_type": {
+          "type": "string",
+          "enum": ["domain", "subdomain", "url", "cidr", "mobile_app", "repo", "cloud_project"]
+        },
+        "pattern": { "type": "string", "minLength": 1 },
+        "paths_allow": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "paths_deny": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "methods_allow": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] }
+        }
+      }
+    },
+
+    "policyRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "type", "effect", "match"],
+      "properties": {
+        "rule_id": { "type": "string", "pattern": "^[A-Z0-9_\\-]{6,64}$" },
+        "type": {
+          "type": "string",
+          "enum": ["SCOPE", "TOOL", "RATE", "PROOF", "REDACT", "CUSTOM"]
+        },
+        "effect": { "type": "string", "enum": ["ALLOW", "DENY", "LIMIT", "REDACT"] },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 500 },
+        "match": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Rule-specific matcher payload (e.g., host/path/method/tool/action)."
+        },
+        "reason_code": { "type": "string", "default": "" },
+        "notes": { "type": "string", "default": "" }
+      }
+    }
+  }
+}
+
+2)
+run_receipt.json
+ schema —
+minihack.run_receipt.v1.schema.json
+Design note: the actual ledger is append-only; this schema describes the exported run receipt that contains an ordered event list (which can be stored as JSONL in practice).
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.run_receipt.v1.schema.json",
+  "title": "miniHack Run Receipt v1 (Append-only Ledger Export)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "version",
+    "created_at",
+    "hash_algorithm",
+    "portal_contract_hash",
+    "policy_hash",
+    "dag_plan_hash",
+    "event_stream",
+    "transcript_hash",
+    "replay_verdict"
+  ],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+    "dag_plan_hash": { "$ref": "#/$defs/hash" },
+
+    "event_stream": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ledgerEvent" },
+      "description": "Ordered, append-only event list. Canonicalization preserves order."
+    },
+
+    "transcript_hash": { "$ref": "#/$defs/hash" },
+
+    "replay_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "checked_at"],
+      "properties": {
+        "status": { "type": "string", "enum": ["PASS", "DRIFT", "NOT_RUN"] },
+        "checked_at": { "type": "string", "format": "date-time" },
+        "drift_points": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/driftPoint" },
+          "default": []
+        }
+      }
+    },
+
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodes_executed": { "type": "integer", "minimum": 0, "default": 0 },
+        "adapter_calls": { "type": "integer", "minimum": 0, "default": 0 },
+        "policy_denies": { "type": "integer", "minimum": 0, "default": 0 },
+        "findings_total": { "type": "integer", "minimum": 0, "default": 0 },
+        "findings_by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "p1": { "type": "integer", "minimum": 0, "default": 0 },
+            "p2": { "type": "integer", "minimum": 0, "default": 0 },
+            "p3": { "type": "integer", "minimum": 0, "default": 0 },
+            "p4": { "type": "integer", "minimum": 0, "default": 0 }
+          },
+          "default": {}
+        }
+      },
+      "default": {}
+    }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "ledgerEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "ts", "event_type", "payload", "payload_hash"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 0 },
+        "ts": { "type": "string", "format": "date-time" },
+
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "RUN_STARTED",
+            "POLICY_COMPILED",
+            "DAG_PLANNED",
+            "NODE_STARTED",
+            "NODE_FINISHED",
+            "ADAPTER_CALLED",
+            "POLICY_CHECK",
+            "EVIDENCE_STORED",
+            "FINDING_EMITTED",
+            "REPORT_EMITTED",
+            "RUN_HALTED",
+            "RUN_FINISHED"
+          ]
+        },
+
+        "payload": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Event-specific payload. See event_type semantics in TRD."
+        },
+
+        "payload_hash": { "$ref": "#/$defs/hash" },
+
+        "prev_event_hash": {
+          "$ref": "#/$defs/hash",
+          "description": "Optional chaining for tamper-evident ledgers. If present, must refer to prior event hash."
+        },
+
+        "event_hash": {
+          "$ref": "#/$defs/hash",
+          "description": "Hash over canonical event (including prev_event_hash if used)."
+        }
+      }
+    },
+
+    "driftPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "severity", "where", "details"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "CONTENT_CHANGED",
+            "TIMEOUT",
+            "NONDETERMINISTIC_HEADER",
+            "POLICY_MISMATCH",
+            "CACHE_MISS",
+            "TOOL_VERSION_CHANGED",
+            "ORDER_VARIANCE",
+            "UNKNOWN"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "where": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["node_id"],
+          "properties": {
+            "node_id": { "type": "string", "minLength": 1 },
+            "event_seq": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        },
+        "details": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}
+
+3)
+dag_plan.json
+ schema —
+minihack.dag_plan.v1.schema.json
+This is the formally typed plan for the MetaDAG + WorkDAGs.
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.dag_plan.v1.schema.json",
+  "title": "miniHack DAG Plan v1 (MetaDAG + WorkDAG Graph Spec)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dag_plan_id",
+    "version",
+    "created_at",
+    "hash_algorithm",
+    "portal_contract_hash",
+    "policy_hash",
+    "metadag",
+    "workdags"
+  ],
+  "properties": {
+    "dag_plan_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+
+    "metadag": { "$ref": "#/$defs/dagSpec" },
+
+    "workdags": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/workDagSpec" }
+    },
+
+    "dag_plan_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "dagSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dag_id", "dag_type", "nodes", "edges"],
+      "properties": {
+        "dag_id": { "type": "string", "minLength": 1 },
+        "dag_type": { "type": "string", "enum": ["MetaDAG", "WorkDAG"] },
+        "description": { "type": "string", "default": "" },
+
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nodeSpec" }
+        },
+
+        "edges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edgeSpec" },
+          "default": []
+        }
+      }
+    },
+
+    "workDagSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dag", "kind", "activation"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["ReconDAG", "SurfaceMapDAG", "VulnHuntDAG", "ExploitProofDAG", "ReportDAG", "RetestDAG", "CustomDAG"]
+        },
+        "activation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["condition_type"],
+          "properties": {
+            "condition_type": {
+              "type": "string",
+              "enum": ["ALWAYS", "ON_SCOPE_MATCH", "ON_CONFIDENCE", "ON_BUDGET", "CUSTOM"]
+            },
+            "expression": {
+              "type": "string",
+              "default": "",
+              "description": "Optional expression for CUSTOM or threshold conditions."
+            }
+          }
+        },
+        "dag": { "$ref": "#/$defs/dagSpec" }
+      }
+    },
+
+    "nodeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "node_type", "inputs", "outputs", "policy_requirements", "budget_estimate"],
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+
+        "node_type": {
+          "type": "string",
+          "enum": [
+            "INGEST_SCOPE",
+            "COMPILE_POLICY",
+            "SELECT_DAGS",
+            "EXECUTE_WAVES",
+            "SCORE_FINDINGS",
+            "REPORT_AND_PACKAGE",
+            "REPLAY_SEAL",
+
+            "PASSIVE_RECON",
+            "ACTIVE_RECON",
+            "ENDPOINT_DISCOVERY",
+            "AUTH_FLOW_MAP",
+            "PARAM_MAP",
+            "HYPOTHESIS_GEN",
+            "VALIDATE_HYPOTHESIS",
+            "GENERATE_SAFE_POC",
+            "STORE_EVIDENCE",
+            "WRITE_REPORT",
+            "RETEST_FIX"
+          ]
+        },
+
+        "inputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ioRef" },
+          "default": []
+        },
+
+        "outputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ioRef" },
+          "default": []
+        },
+
+        "policy_requirements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/policyRequirement" },
+          "default": []
+        },
+
+        "adapter_needs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolName" },
+          "default": []
+        },
+
+        "budget_estimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_requests", "max_seconds"],
+          "properties": {
+            "max_requests": { "type": "integer", "minimum": 0 },
+            "max_seconds": { "type": "integer", "minimum": 0 }
+          }
+        },
+
+        "retry_strategy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_retries": { "type": "integer", "minimum": 0, "maximum": 10, "default": 2 },
+            "backoff_ms": { "type": "integer", "minimum": 0, "maximum": 600000, "default": 250 }
+          },
+          "default": {}
+        },
+
+        "notes": { "type": "string", "default": "" }
+      }
+    },
+
+    "edgeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "edge_type"],
+      "properties": {
+        "from": { "type": "string", "minLength": 1 },
+        "to": { "type": "string", "minLength": 1 },
+
+        "edge_type": {
+          "type": "string",
+          "enum": ["ALWAYS", "ON_SUCCESS", "ON_FAIL", "ON_CONDITION"]
+        },
+
+        "condition": {
+          "type": "string",
+          "default": "",
+          "description": "Expression evaluated by orchestrator for ON_CONDITION edges."
+        }
+      }
+    },
+
+    "ioRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["artifact", "state", "evidence", "finding", "report"] },
+        "schema_ref": { "type": "string", "default": "" },
+        "content_hash_ref": { "$ref": "#/$defs/hash", "description": "Optional content hash if already known." }
+      }
+    },
+
+    "policyRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["SCOPE_IN_BOUNDS", "TOOL_ALLOWED", "PROOF_MODE_AT_MOST", "RATE_LIMIT_OK", "CUSTOM"]
+        },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    },
+
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "HttpClientAdapter",
+        "BrowserAdapter",
+        "DnsAdapter",
+        "CertAdapter",
+        "WordlistAdapter",
+        "VulnPatternAdapter",
+        "EvidenceStoreAdapter",
+        "ReportFormatterAdapter"
+      ]
+    }
+  }
+}
+
+Tiny practical note (so this doesn’t become “beautiful but unusable”)
+Your ledger is best stored as JSONL (one ledgerEvent per line) for append-only semantics. The run_receipt.json schema is the “export bundle” view.
+Your planner should compute dag_plan_hash over canonical dag_plan.json excluding the dag_plan_hash field itself.
+If you want the next “lock it down” layer, the missing formal pieces are:
+evidence_index.json schema (content-addressed manifest),
+finding.json schema (one finding artifact),
+report.md constraints (template + required sections, validated by a parser),
+and a canonicalization spec (exact sorting + whitespace rules) so transcript hashes don’t drift across languages/runtime versions.
+Below are three JSON Schemas (draft 2020-12) for the fully typed miniHack pipeline outputs:
+policy.json (compiled output)
+run_receipt.json (append-only ledger export)
+dag_plan.json (MetaDAG/WorkDAG graph spec)
+
+1)
+policy.json
+ schema —
+minihack.policy.v1.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.policy.v1.schema.json",
+  "title": "miniHack Compiled Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy_id",
+    "version",
+    "source_portal_contract_hash",
+    "compiled_at",
+    "hash_algorithm",
+    "scope",
+    "tools",
+    "limits",
+    "proof",
+    "redaction",
+    "rules"
+  ],
+  "properties": {
+    "policy_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "source_portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "compiled_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allow", "deny", "default_action"],
+      "properties": {
+        "default_action": { "type": "string", "enum": ["DENY"] },
+
+        "allow": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/scopeRule" }
+            }
+          }
+        },
+
+        "deny": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["assets"],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/scopeRule" },
+              "default": []
+            }
+          }
+        },
+
+        "notes": { "type": "string", "default": "" }
+      }
+    },
+
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allow_list"],
+      "properties": {
+        "allow_list": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/toolName" }
+        },
+        "deny_list": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolName" },
+          "default": []
+        }
+      }
+    },
+
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requests", "timeouts", "budgets"],
+      "properties": {
+        "requests": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_requests_per_min", "max_concurrency", "max_total_requests"],
+          "properties": {
+            "max_requests_per_min": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "max_concurrency": { "type": "integer", "minimum": 1, "maximum": 50 },
+            "max_total_requests": { "type": "integer", "minimum": 1, "maximum": 200000 }
+          }
+        },
+        "timeouts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "connect_ms": { "type": "integer", "minimum": 50, "maximum": 600000, "default": 10000 },
+            "request_ms": { "type": "integer", "minimum": 50, "maximum": 600000, "default": 30000 },
+            "node_ms": { "type": "integer", "minimum": 50, "maximum": 3600000, "default": 300000 }
+          },
+          "default": {}
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time_budget_minutes"],
+          "properties": {
+            "time_budget_minutes": { "type": "integer", "minimum": 1, "maximum": 10080 },
+            "token_budget": { "type": "integer", "minimum": 0, "default": 0 },
+            "compute_budget": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "max_depth": { "type": "integer", "minimum": 1, "maximum": 20, "default": 6 },
+                "max_endpoints": { "type": "integer", "minimum": 1, "maximum": 200000, "default": 2000 }
+              },
+              "default": {}
+            }
+          }
+        }
+      }
+    },
+
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proof_mode", "allowed_testing", "prohibited_actions"],
+      "properties": {
+        "proof_mode": { "type": "string", "enum": ["non_destructive", "read_only", "limited_write"] },
+        "allowed_testing": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/testingType" }
+        },
+        "prohibited_actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/prohibitedAction" }
+        }
+      }
+    },
+
+    "redaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "header_keys", "json_paths", "query_keys"],
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "header_keys": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["authorization", "cookie", "set-cookie", "x-api-key"]
+        },
+        "query_keys": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["token", "code", "session", "key", "password"]
+        },
+        "json_paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["$.password", "$.token", "$.access_token", "$.refresh_token"]
+        }
+      }
+    },
+
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/policyRule" }
+    },
+
+    "policy_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "HttpClientAdapter",
+        "BrowserAdapter",
+        "DnsAdapter",
+        "CertAdapter",
+        "WordlistAdapter",
+        "VulnPatternAdapter",
+        "EvidenceStoreAdapter",
+        "ReportFormatterAdapter"
+      ]
+    },
+
+    "testingType": {
+      "type": "string",
+      "enum": [
+        "passive_recon",
+        "active_recon",
+        "endpoint_discovery",
+        "xss",
+        "sqli",
+        "ssrf",
+        "idor",
+        "csrf",
+        "cors",
+        "file_upload",
+        "path_traversal",
+        "deserialization",
+        "authz",
+        "authn",
+        "secrets_exposure",
+        "cloud_misconfig",
+        "source_review"
+      ]
+    },
+
+    "prohibitedAction": {
+      "type": "string",
+      "enum": [
+        "denial_of_service",
+        "data_destruction",
+        "persistence_or_backdoors",
+        "credential_stuffing",
+        "social_engineering"
+      ]
+    },
+
+    "scopeRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset_type", "pattern", "methods_allow"],
+      "properties": {
+        "asset_type": {
+          "type": "string",
+          "enum": ["domain", "subdomain", "url", "cidr", "mobile_app", "repo", "cloud_project"]
+        },
+        "pattern": { "type": "string", "minLength": 1 },
+        "paths_allow": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "paths_deny": { "type": "array", "items": { "type": "string" }, "default": [] },
+        "methods_allow": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] }
+        }
+      }
+    },
+
+    "policyRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id", "type", "effect", "match"],
+      "properties": {
+        "rule_id": { "type": "string", "pattern": "^[A-Z0-9_\\-]{6,64}$" },
+        "type": {
+          "type": "string",
+          "enum": ["SCOPE", "TOOL", "RATE", "PROOF", "REDACT", "CUSTOM"]
+        },
+        "effect": { "type": "string", "enum": ["ALLOW", "DENY", "LIMIT", "REDACT"] },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 500 },
+        "match": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Rule-specific matcher payload (e.g., host/path/method/tool/action)."
+        },
+        "reason_code": { "type": "string", "default": "" },
+        "notes": { "type": "string", "default": "" }
+      }
+    }
+  }
+}
+
+2)
+run_receipt.json
+ schema —
+minihack.run_receipt.v1.schema.json
+Design note: the actual ledger is append-only; this schema describes the exported run receipt that contains an ordered event list (which can be stored as JSONL in practice).
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.run_receipt.v1.schema.json",
+  "title": "miniHack Run Receipt v1 (Append-only Ledger Export)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "version",
+    "created_at",
+    "hash_algorithm",
+    "portal_contract_hash",
+    "policy_hash",
+    "dag_plan_hash",
+    "event_stream",
+    "transcript_hash",
+    "replay_verdict"
+  ],
+  "properties": {
+    "run_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+    "dag_plan_hash": { "$ref": "#/$defs/hash" },
+
+    "event_stream": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/ledgerEvent" },
+      "description": "Ordered, append-only event list. Canonicalization preserves order."
+    },
+
+    "transcript_hash": { "$ref": "#/$defs/hash" },
+
+    "replay_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "checked_at"],
+      "properties": {
+        "status": { "type": "string", "enum": ["PASS", "DRIFT", "NOT_RUN"] },
+        "checked_at": { "type": "string", "format": "date-time" },
+        "drift_points": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/driftPoint" },
+          "default": []
+        }
+      }
+    },
+
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodes_executed": { "type": "integer", "minimum": 0, "default": 0 },
+        "adapter_calls": { "type": "integer", "minimum": 0, "default": 0 },
+        "policy_denies": { "type": "integer", "minimum": 0, "default": 0 },
+        "findings_total": { "type": "integer", "minimum": 0, "default": 0 },
+        "findings_by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "p1": { "type": "integer", "minimum": 0, "default": 0 },
+            "p2": { "type": "integer", "minimum": 0, "default": 0 },
+            "p3": { "type": "integer", "minimum": 0, "default": 0 },
+            "p4": { "type": "integer", "minimum": 0, "default": 0 }
+          },
+          "default": {}
+        }
+      },
+      "default": {}
+    }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "ledgerEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seq", "ts", "event_type", "payload", "payload_hash"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 0 },
+        "ts": { "type": "string", "format": "date-time" },
+
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "RUN_STARTED",
+            "POLICY_COMPILED",
+            "DAG_PLANNED",
+            "NODE_STARTED",
+            "NODE_FINISHED",
+            "ADAPTER_CALLED",
+            "POLICY_CHECK",
+            "EVIDENCE_STORED",
+            "FINDING_EMITTED",
+            "REPORT_EMITTED",
+            "RUN_HALTED",
+            "RUN_FINISHED"
+          ]
+        },
+
+        "payload": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Event-specific payload. See event_type semantics in TRD."
+        },
+
+        "payload_hash": { "$ref": "#/$defs/hash" },
+
+        "prev_event_hash": {
+          "$ref": "#/$defs/hash",
+          "description": "Optional chaining for tamper-evident ledgers. If present, must refer to prior event hash."
+        },
+
+        "event_hash": {
+          "$ref": "#/$defs/hash",
+          "description": "Hash over canonical event (including prev_event_hash if used)."
+        }
+      }
+    },
+
+    "driftPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "severity", "where", "details"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "CONTENT_CHANGED",
+            "TIMEOUT",
+            "NONDETERMINISTIC_HEADER",
+            "POLICY_MISMATCH",
+            "CACHE_MISS",
+            "TOOL_VERSION_CHANGED",
+            "ORDER_VARIANCE",
+            "UNKNOWN"
+          ]
+        },
+        "severity": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "where": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["node_id"],
+          "properties": {
+            "node_id": { "type": "string", "minLength": 1 },
+            "event_seq": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        },
+        "details": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}
+
+3)
+dag_plan.json
+ schema —
+minihack.dag_plan.v1.schema.json
+This is the formally typed plan for the MetaDAG + WorkDAGs.
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.dag_plan.v1.schema.json",
+  "title": "miniHack DAG Plan v1 (MetaDAG + WorkDAG Graph Spec)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dag_plan_id",
+    "version",
+    "created_at",
+    "hash_algorithm",
+    "portal_contract_hash",
+    "policy_hash",
+    "metadag",
+    "workdags"
+  ],
+  "properties": {
+    "dag_plan_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+
+    "metadag": { "$ref": "#/$defs/dagSpec" },
+
+    "workdags": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/workDagSpec" }
+    },
+
+    "dag_plan_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "dagSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dag_id", "dag_type", "nodes", "edges"],
+      "properties": {
+        "dag_id": { "type": "string", "minLength": 1 },
+        "dag_type": { "type": "string", "enum": ["MetaDAG", "WorkDAG"] },
+        "description": { "type": "string", "default": "" },
+
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nodeSpec" }
+        },
+
+        "edges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edgeSpec" },
+          "default": []
+        }
+      }
+    },
+
+    "workDagSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dag", "kind", "activation"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["ReconDAG", "SurfaceMapDAG", "VulnHuntDAG", "ExploitProofDAG", "ReportDAG", "RetestDAG", "CustomDAG"]
+        },
+        "activation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["condition_type"],
+          "properties": {
+            "condition_type": {
+              "type": "string",
+              "enum": ["ALWAYS", "ON_SCOPE_MATCH", "ON_CONFIDENCE", "ON_BUDGET", "CUSTOM"]
+            },
+            "expression": {
+              "type": "string",
+              "default": "",
+              "description": "Optional expression for CUSTOM or threshold conditions."
+            }
+          }
+        },
+        "dag": { "$ref": "#/$defs/dagSpec" }
+      }
+    },
+
+    "nodeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "node_type", "inputs", "outputs", "policy_requirements", "budget_estimate"],
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+
+        "node_type": {
+          "type": "string",
+          "enum": [
+            "INGEST_SCOPE",
+            "COMPILE_POLICY",
+            "SELECT_DAGS",
+            "EXECUTE_WAVES",
+            "SCORE_FINDINGS",
+            "REPORT_AND_PACKAGE",
+            "REPLAY_SEAL",
+
+            "PASSIVE_RECON",
+            "ACTIVE_RECON",
+            "ENDPOINT_DISCOVERY",
+            "AUTH_FLOW_MAP",
+            "PARAM_MAP",
+            "HYPOTHESIS_GEN",
+            "VALIDATE_HYPOTHESIS",
+            "GENERATE_SAFE_POC",
+            "STORE_EVIDENCE",
+            "WRITE_REPORT",
+            "RETEST_FIX"
+          ]
+        },
+
+        "inputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ioRef" },
+          "default": []
+        },
+
+        "outputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ioRef" },
+          "default": []
+        },
+
+        "policy_requirements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/policyRequirement" },
+          "default": []
+        },
+
+        "adapter_needs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolName" },
+          "default": []
+        },
+
+        "budget_estimate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_requests", "max_seconds"],
+          "properties": {
+            "max_requests": { "type": "integer", "minimum": 0 },
+            "max_seconds": { "type": "integer", "minimum": 0 }
+          }
+        },
+
+        "retry_strategy": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_retries": { "type": "integer", "minimum": 0, "maximum": 10, "default": 2 },
+            "backoff_ms": { "type": "integer", "minimum": 0, "maximum": 600000, "default": 250 }
+          },
+          "default": {}
+        },
+
+        "notes": { "type": "string", "default": "" }
+      }
+    },
+
+    "edgeSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "edge_type"],
+      "properties": {
+        "from": { "type": "string", "minLength": 1 },
+        "to": { "type": "string", "minLength": 1 },
+
+        "edge_type": {
+          "type": "string",
+          "enum": ["ALWAYS", "ON_SUCCESS", "ON_FAIL", "ON_CONDITION"]
+        },
+
+        "condition": {
+          "type": "string",
+          "default": "",
+          "description": "Expression evaluated by orchestrator for ON_CONDITION edges."
+        }
+      }
+    },
+
+    "ioRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["artifact", "state", "evidence", "finding", "report"] },
+        "schema_ref": { "type": "string", "default": "" },
+        "content_hash_ref": { "$ref": "#/$defs/hash", "description": "Optional content hash if already known." }
+      }
+    },
+
+    "policyRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["SCOPE_IN_BOUNDS", "TOOL_ALLOWED", "PROOF_MODE_AT_MOST", "RATE_LIMIT_OK", "CUSTOM"]
+        },
+        "value": { "type": "string", "minLength": 1 }
+      }
+    },
+
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "HttpClientAdapter",
+        "BrowserAdapter",
+        "DnsAdapter",
+        "CertAdapter",
+        "WordlistAdapter",
+        "VulnPatternAdapter",
+        "EvidenceStoreAdapter",
+        "ReportFormatterAdapter"
+      ]
+    }
+  }
+}
+
+Tiny practical note (so this doesn’t become “beautiful but unusable”)
+Your ledger is best stored as JSONL (one ledgerEvent per line) for append-only semantics. The run_receipt.json schema is the “export bundle” view.
+Your planner should compute dag_plan_hash over canonical dag_plan.json excluding the dag_plan_hash field itself.
+If you want the next “lock it down” layer, the missing formal pieces are:
+evidence_index.json schema (content-addressed manifest),
+finding.json schema (one finding artifact),
+report.md constraints (template + required sections, validated by a parser),
+and a canonicalization spec (exact sorting + whitespace rules) so transcript hashes don’t drift across languages/runtime versions.
+1)
+evidence_index.json
+ schema —
+minihack.evidence_index.v1.schema.json
+Content-addressed manifest: hash → metadata, plus optional tags and provenance. (No blobs inside.)
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.evidence_index.v1.schema.json",
+  "title": "miniHack Evidence Index v1 (Content-addressed Manifest)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evidence_index_id",
+    "version",
+    "created_at",
+    "hash_algorithm",
+    "source_run_id",
+    "portal_contract_hash",
+    "policy_hash",
+    "entries"
+  ],
+  "properties": {
+    "evidence_index_id": { "type": "string", "minLength": 8 },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "hash_algorithm": { "type": "string", "enum": ["sha256"] },
+
+    "source_run_id": { "type": "string", "minLength": 8 },
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "store_type": { "type": "string", "enum": ["filesystem", "sqlite", "s3", "custom"], "default": "filesystem" },
+        "base_uri": { "type": "string", "default": "" }
+      },
+      "default": {}
+    },
+
+    "entries": {
+      "type": "object",
+      "description": "Map of content_hash -> entry metadata",
+      "patternProperties": {
+        "^[a-f0-9]{64}$": { "$ref": "#/$defs/evidenceEntry" }
+      },
+      "additionalProperties": false
+    },
+
+    "index_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "evidenceEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mime", "size_bytes", "created_at", "kind", "provenance"],
+      "properties": {
+        "mime": { "type": "string", "minLength": 3 },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "created_at": { "type": "string", "format": "date-time" },
+
+        "kind": {
+          "type": "string",
+          "enum": [
+            "raw_http_request",
+            "raw_http_response",
+            "http_exchange_bundle",
+            "screenshot",
+            "html_snapshot",
+            "json_snapshot",
+            "text_log",
+            "structured_log",
+            "trace_span",
+            "finding_attachment",
+            "report_attachment",
+            "other"
+          ]
+        },
+
+        "filename": { "type": "string", "default": "" },
+
+        "redaction": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "applied": { "type": "boolean", "default": false },
+            "redaction_profile_hash": { "$ref": "#/$defs/hash" },
+            "redacted_fields": { "type": "array", "items": { "type": "string" }, "default": [] }
+          },
+          "default": {}
+        },
+
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["node_id"],
+          "properties": {
+            "node_id": { "type": "string", "minLength": 1 },
+            "workdag_id": { "type": "string", "default": "" },
+            "adapter": { "type": "string", "default": "" },
+            "adapter_version": { "type": "string", "default": "" },
+            "source_url": { "type": "string", "default": "" },
+            "request_fingerprint_hash": { "$ref": "#/$defs/hash" }
+          }
+        },
+
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+
+        "related_hashes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hash" },
+          "default": []
+        }
+      }
+    }
+  }
+}
+
+2)
+finding.json
+ schema —
+minihack.finding.v1.schema.json
+One finding artifact. Evidence is referenced by content hashes from the evidence index.
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniconcierge.dev/schemas/minihack.finding.v1.schema.json",
+  "title": "miniHack Finding v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "finding_id",
+    "version",
+    "created_at",
+    "source_run_id",
+    "title",
+    "classification",
+    "severity",
+    "confidence",
+    "affected_assets",
+    "summary",
+    "steps_to_reproduce",
+    "impact",
+    "remediation",
+    "evidence_refs"
+  ],
+  "properties": {
+    "finding_id": { "type": "string", "pattern": "^FIND_[A-Z0-9]{6,32}$" },
+    "version": { "type": "string", "pattern": "^v1(\\.\\d+)?$" },
+    "created_at": { "type": "string", "format": "date-time" },
+
+    "source_run_id": { "type": "string", "minLength": 8 },
+    "portal_contract_hash": { "$ref": "#/$defs/hash" },
+    "policy_hash": { "$ref": "#/$defs/hash" },
+    "dag_plan_hash": { "$ref": "#/$defs/hash" },
+
+    "title": { "type": "string", "minLength": 8 },
+
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "idor",
+            "authz",
+            "authn",
+            "xss",
+            "sqli",
+            "ssrf",
+            "csrf",
+            "cors",
+            "file_upload",
+            "path_traversal",
+            "deserialization",
+            "secrets_exposure",
+            "cloud_misconfig",
+            "other"
+          ]
+        },
+        "cwe": { "type": "string", "default": "" },
+        "owasp": { "type": "string", "default": "" },
+        "tags": { "type": "array", "items": { "type": "string" }, "default": [] }
+      }
+    },
+
+    "severity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rating"],
+      "properties": {
+        "rating": { "type": "string", "enum": ["p1", "p2", "p3", "p4", "info"] },
+        "rationale": { "type": "string", "default": "" },
+        "cvss_vector": { "type": "string", "default": "" }
+      }
+    },
+
+    "confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level"],
+      "properties": {
+        "level": { "type": "string", "enum": ["low", "medium", "high"] },
+        "rationale": { "type": "string", "default": "" }
+      }
+    },
+
+    "affected_assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/affectedAsset" }
+    },
+
+    "summary": { "type": "string", "minLength": 20 },
+
+    "steps_to_reproduce": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/reproStep" }
+    },
+
+    "minimal_poc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": { "type": "string", "default": "" },
+        "safe": { "type": "boolean", "const": true },
+        "poc_artifact_hashes": { "type": "array", "items": { "$ref": "#/$defs/hash" }, "default": [] }
+      },
+      "default": { "safe": true }
+    },
+
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description"],
+      "properties": {
+        "description": { "type": "string", "minLength": 10 },
+        "data_exposure": { "type": "boolean", "default": false },
+        "privilege_escalation": { "type": "boolean", "default": false },
+        "account_takeover": { "type": "boolean", "default": false },
+        "integrity_violation": { "type": "boolean", "default": false },
+        "availability_impact": { "type": "boolean", "default": false }
+      }
+    },
+
+    "remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recommendation"],
+      "properties": {
+        "recommendation": { "type": "string", "minLength": 10 },
+        "patch_guidance": { "type": "string", "default": "" },
+        "retest_steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reproStep" },
+          "default": []
+        }
+      }
+    },
+
+    "evidence_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/evidenceRef" }
+    },
+
+    "finding_hash": { "$ref": "#/$defs/hash" }
+  },
+
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+
+    "affectedAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset", "location"],
+      "properties": {
+        "asset": { "type": "string", "minLength": 1 },
+        "location": { "type": "string", "minLength": 1 },
+        "http_method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"], "default": "GET" },
+        "parameter": { "type": "string", "default": "" }
+      }
+    },
+
+    "reproStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "action"],
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "action": { "type": "string", "minLength": 3 },
+        "expected": { "type": "string", "default": "" },
+        "evidence_hashes": { "type": "array", "items": { "$ref": "#/$defs/hash" }, "default": [] }
+      }
+    },
+
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_hash", "kind"],
+      "properties": {
+        "content_hash": { "$ref": "#/$defs/hash" },
+        "kind": { "type": "string", "minLength": 1 },
+        "note": { "type": "string", "default": "" }
+      }
+    }
+  }
+}
+
+3)
+report.md
+ constraints (template + required sections + parser validation)
+3.1 Constraint Model (validate with a parser)
+You validate the report as structured Markdown with strict headings.
+Rules
+Report MUST start with an H1: # <Program Name> — Security Report
+Report MUST contain the required H2 sections exactly once each (order allowed to vary only if you choose; I recommend fixed order).
+H2 sections must match exact titles (case-sensitive by default).
+Each finding must be under an H3 with a stable ID: ### FIND_<ID> — <Title>
+A finding section MUST include H4 subsections: #### Summary, #### Steps to Reproduce, #### Impact, #### Remediation, #### Evidence
+3.2 Default Required Section Set (fixed order)
+H2:
+## Executive Summary
+## Scope & Constraints
+## Methodology
+## Findings
+## Recommendations
+## Evidence Index
+## Replay & Receipts
+3.3 Parser validation spec (language-agnostic)
+Implement a Markdown heading parser that extracts:
+Heading level (1–6)
+Heading text (exact)
+Line index / byte offsets (optional)
+Validation checks:
+H1 exists and is first non-empty non-frontmatter line
+Each required H2 exists exactly once
+Under ## Findings, each finding has an H3 matching regex:
+^FIND_[A-Z0-9]{6,32} — .+$
+Under each finding H3, the required H4 subsections exist exactly once
+## Evidence Index must include a table or bullet list referencing content hashes (regex: \b[a-f0-9]{64}\b)
+## Replay & Receipts must include transcript_hash and replay_verdict (hash regex + PASS/DRIFT)
+3.4 Optional machine-readable footer block (recommended)
+At bottom of report, include a fenced block that your parser can read without “interpreting” Markdown quirks:
+```minihack-meta
+portal_contract_hash: <64hex>
+policy_hash: <64hex>
+dag_plan_hash: <64hex>
+transcript_hash: <64hex>
+replay_verdict: PASS|DRIFT
+This makes validation deterministic even if Markdown formatting varies.
+
+---
+
+## 4) Canonicalization spec (so hashes don’t drift)
+
+This is the part that prevents “C# vs Python vs Node” entropy.
+
+### 4.1 Canonical JSON (CJ-1)
+**Encoding**
+- UTF-8, no BOM.
+- Newlines: `\n` only.
+
+**Object key ordering**
+- Sort keys by **Unicode code point order** (binary lexicographic over UTF-8 bytes is also acceptable if standardized—pick one and never change).
+- Recommendation: **Unicode code point** ordering.
+
+**Arrays**
+- Preserve order as provided (do not sort arrays unless schema says it’s a set).
+- If you need set semantics: represent as an array that is sorted at creation time, and explicitly mark it in schema docs.
+
+**Numbers**
+- Integers: base-10, no leading zeros (except zero).
+- Floats: avoid floats in hashed objects. If unavoidable:
+  - serialize with `G17` equivalent precision
+  - disallow NaN/Infinity
+  - normalize `-0.0` to `0.0`
+
+**Booleans/null**
+- JSON native.
+
+**Whitespace**
+- No insignificant whitespace (minified) for hashing.
+- If you store pretty JSON, compute hash over the minified canonical form.
+
+**Canonical JSON Hash Input**
+- `hash = sha256( canonical_json_bytes )`
+
+### 4.2 Canonical Event Stream (CES-1)
+For `run_receipt` transcript hashing:
+- Events are hashed in strict `seq` order
+- Each event canonicalizes:
+  - required fields in schema order
+  - payload canonicalized as CJ-1
+- Transcript hash is computed as a rolling hash:
+  - `h0 = sha256("")`
+  - `h_{n+1} = sha256( h_n || event_hash_n )`
+  - final `transcript_hash = h_last`
+
+(Concatenation is byte concat of hex-decoded hashes or fixed ASCII hex—choose one and standardize; I recommend **hex-decoded 32 bytes**.)
+
+### 4.3 Canonical Markdown (CM-1) for report hashing (optional)
+If you need a stable `report_hash`, don’t hash raw Markdown (humans will reflow lines). Instead:
+- Parse headings + required metadata + referenced evidence hashes
+- Emit a canonical JSON “report summary object”
+- Hash that JSON with CJ-1
+
+Example canonical report summary fields:
+- `h1_title`
+- `required_sections_present`
+- `finding_ids[]` (sorted)
+- `evidence_hashes[]` (sorted)
+- `transcript_hash`
+- `replay_verdict`
+
+### 4.4 Redaction determinism
+- Redaction must be **rule-driven** and recorded:
+  - `redaction_profile_hash`
+  - list of applied rules
+- Redacted values replaced with constant token:
+  - `"[REDACTED]"` (exact)
+- If you do partial redactions, standardize:
+  - keep first N / last M characters only with fixed N/M (e.g., 3/2)
+
+### 4.5 Version pinning
+Every hashed artifact must include:
+- `schema_id`
+- `schema_version`
+- `canonicalization_version` (`CJ-1`, `CES-1`, `CM-1`)
+- tool versions for adapters in receipts
+
+If any of those change, you *expect* DRIFT and you can explain it cleanly.
+
+---
+
+If you want, the next “final boss” step is to provide:
+- a **reference canonicalizer test vector pack** (input JSON → canonical bytes → sha256),
+- plus a **conformance harness** so C#, Python, and Node implementations prove they match byte-for-byte.
+
+
+Here’s the complete ability surface for miniHack, plus future utility combinations you can spin up by mixing portals, adapters, and DAG families.
+
+miniHack abilities (current + near-term)
+A) Scope + legality intelligence
+Ingest program scope (in/out, exclusions, safe-harbor text)
+Convert scope text into an executable deny-by-default policy
+Enforce tool allow-lists and prohibited-action lists
+Enforce proof ceilings (non-destructive / read-only / limited-write)
+Rate-limit + concurrency-limit enforcement per program rules
+Auto-halt on policy violation with a violation receipt
+B) MetaDAG orchestration (the “brain”)
+Build a MetaDAG plan from contract + policy
+Spawn/terminate WorkDAGs dynamically (MultiDAG)
+Wave scheduling (recon → map → hunt → prove → report → retest)
+Prioritization scoring (impact × confidence ÷ cost)
+Budget accounting (time/requests/concurrency/compute)
+Retry strategies with bounded backoff
+Graceful halts and resumable runs (if you store state)
+C) Recon & asset inventory
+Passive recon (DNS/CT/known URLs) within scope
+Optional active recon if explicitly allowed
+Asset graph generation (in_scope/out_of_scope/unknown tagging)
+Host/path/method constraints per asset
+Change detection between runs (diff asset graph)
+D) Surface mapping (attack surface extraction)
+Endpoint discovery and route/param enumeration (bounded)
+Auth flow mapping (session, CSRF, tokens) where permitted
+Schema inference for APIs (content types, payload shapes)
+Surface manifest generation (stable artifact)
+E) Hypothesis generation (vuln hunting engine)
+Pattern-family hypothesis creation:
+IDOR/AuthZ, AuthN/session, XSS, CSRF, CORS, SSRF, SQLi/NoSQLi, file upload, traversal, deserialization, secrets exposure, cloud misconfig, source review
+Ranking and pruning hypotheses based on observed surface + policy + budget
+Hypothesis explainability (why this test, expected signal, abort conditions)
+F) Validation & safe PoC
+Minimal-request reproducibility checks
+Safe PoC generation (non-destructive by default)
+Impact confirmation by bounded evidence (not weaponization)
+Evidence capture and redaction (policy-driven)
+PoC packaging (artifacts referenced by content hashes)
+G) Reporting & packaging
+Program-format report generation (markdown / template)
+Required sections enforcement via parser
+Finding artifact generation (finding.json per issue)
+Evidence index manifest generation (evidence_index.json)
+“Executive summary” + “Recommendations” synthesis
+Retest plan generation (when fix is provided)
+H) Determinism, audit, replay (miniConcierge-native)
+Canonical JSON hashing and transcript hashing
+Append-only ledger event stream
+Run receipt export (tamper-evident chaining optional)
+Replay verifier: PASS/DRIFT + enumerated drift points
+Drift classification (content changed, timeout, tool version change, cache miss, policy mismatch, order variance)
+I) Operational / product utilities
+Hackathon mode presets (tight budgets, passive-first)
+Evidence store abstraction (filesystem/sqlite/object store)
+AdapterHost gating (every tool call checked)
+Observability hooks: trace IDs per run, span per node, policy deny counters, retry metrics
+Batch runs across multiple programs (future, with strict separation)
+
+Future combinations of utilities (portal + DAG + adapter mashups)
+Below are composable “utility combos” you can productize as sub-portals, modes, or add-on packs.
+1) miniHack × miniConcierge “Capsule Market”
+Turn a successful run into a sealed, replayable “Finding Capsule”
+Sell/license:
+methodology capsules (legal-safe)
+detection heuristics (pattern packs)
+report templates (program-optimized)
+Buyers get deterministic replay + evidence provenance
+2) miniHack “DiffHunter”
+Run nightly/weekly against the same target
+Compare:
+asset_graph diffs
+surface_manifest diffs
+policy diffs
+Auto-prioritize newly exposed endpoints/features
+3) miniHack “Policy Fuzzer” (safe)
+Fuzz the policy compiler itself:
+does this scope text create unintended allowances?
+Produces:
+policy drift points
+lint errors
+rule coverage report
+4) miniHack “ReportBot” (human-first)
+Operator supplies:
+raw notes, HTTP captures, screenshots
+miniHack packages:
+finding.json + evidence_index + compliant report.md
+Pure documentation acceleration without active testing
+5) miniHack “Retest-as-a-Service”
+Input:
+vendor fix details + endpoints
+Output:
+retest DAG run + PASS/DRIFT + updated evidence
+Extremely monetizable and safe
+6) miniHack “Triage Router”
+Ingest:
+scanner outputs (Burp, ZAP, nuclei, custom)
+Convert to:
+hypotheses with ranked validation DAGs
+Keeps scanning external; miniHack stays deterministic + safe
+7) miniHack “API Schema Sentinel”
+Targets APIs specifically:
+OpenAPI extraction/inference
+auth boundary mapping
+IDOR/AuthZ probing under strict ceilings
+Produces API-specific surface manifest + auth boundary map
+8) miniHack “SourceReview Mode”
+For in-scope repos:
+secrets detection
+authz logic review heuristics
+dangerous deserialization patterns
+Emits precise code references + safe proof narratives
+9) miniHack “CloudScope Auditor”
+For in-scope cloud projects:
+bucket exposure checks
+IAM misconfig heuristics
+secret manager policy checks
+Requires explicit scope & tooling allow-list
+10) miniHack “Repro Lab”
+Given a reported vuln:
+auto-build minimal repro harness
+stable reproduction steps
+regression test suggestion
+Outputs: repro artifact hashes + retest DAG
+11) miniHack × miniSLM (local bounded memory)
+Store:
+prior surface manifolds
+prior findings
+known false positives
+Deterministic recency/MMR retrieval for hypothesis ranking without “LLM vibe drift”
+12) miniHack “Program Optimizer”
+Learns per program:
+which vuln classes pay
+what evidence they accept
+what rate limits are strict
+Outputs tuned presets:
+budgets, proof ceilings, report format, DAG selection weights
+13) miniHack “Swarm Mode” (FSIS / multi-agent)
+L2/L3 teams:
+separate DAG lanes for recon/mapping/hypothesis/validation/report
+Governance surfaces:
+policy changes gated by DAO-like approvals
+Ledger across agents remains replayable
+14) miniHack “Bug Bounty CRM”
+Track:
+programs, payouts, submission status, retests, comms templates
+Integrate:
+report templates + evidence bundle downloads
+Adds operator business value, not just hacking
+15) miniHack “Evidence Autopsy”
+Given a run receipt that drifted:
+explain exactly why (tool version, cache miss, content changed)
+suggest stabilization steps (cache pinning, normalization rules)
+Turns determinism into a product feature
+
+Big “combo families” you can name as products
+miniHack Scout (recon + surface mapping only)
+miniHack Proof (validation + safe PoC only)
+miniHack Report (packaging + compliance only)
+miniHack Retest (fix verification only)
+miniHack Diff (change detection + reprioritization)
+miniHack Swarm (multi-agent governance execution)
+
+miniHack’s real superpower is that it doesn’t just “find bugs.” It produces court-grade provenance: scope→policy→plan→evidence→report→replay, with drift points when reality wiggles. That makes it extensible into a whole family of utilities without turning into an un-auditable event soup.
+I can do this, with one hard boundary: these megaprompts will build miniHack as a “deterministic, scope-safe security research workflow engine” (policy → DAG → evidence → report → replay). They will not generate exploit payload libraries, weaponized scanning, or “how to hack X” logic. You’ll still get a fully working portal and runtime; any actual test plugins must be explicitly allow-listed, bounded, and non-destructive.
+Below are 5 copy-paste megaprompts to generate the whole system in Node.js + Vue.js (plus small optional Rust/Python only if truly helpful—but everything here can stay Node).
+
+Megaprompt 1 — Monorepo scaffold + contracts + dev workflow (Node/TS + Vue/TS)
+You are a senior staff engineer. Build a production-ready monorepo for “miniHack” (mikiHack): a deterministic, scope-safe security research workflow portal within miniConcierge v2.35.
+
+HARD SAFETY REQUIREMENTS:
+- Do NOT implement offensive exploitation logic, payload libraries, or destructive actions.
+- Do NOT include autonomous scanning that targets arbitrary hosts. All execution must be deny-by-default and limited to explicit scope allow-lists.
+- All adapters must pass PolicyEngine checks before making any external request.
+- Focus on orchestration, determinism, receipts, evidence manifests, report generation, and replay verification.
+
+STACK:
+- Node.js 20+, TypeScript, pnpm workspaces
+- Backend: Fastify + TypeBox (or Zod) + OpenAPI
+- Storage: SQLite (better-sqlite3) for ledger + metadata
+- Filesystem evidence store (content-addressed) under /data/evidence
+- Frontend: Vue 3 + Vite + Pinia + Vue Router
+- UI: minimal but clean (Tailwind optional)
+- Testing: Vitest + Playwright (optional)
+- Lint/format: ESLint + Prettier
+- Build: tsup or esbuild, docker optional
+
+REPO LAYOUT:
+- /apps/api (Fastify API)
+- /apps/web (Vue app)
+- /packages/contracts (JSON Schemas + TypeScript types)
+- /packages/canonical (canonical JSON + transcript hashing)
+- /packages/policy (PolicyEngine + compiler from portal contract)
+- /packages/dag (DAG plan types + planner + runner)
+- /packages/ledger (append-only event stream + export)
+- /packages/evidence (content-addressed store + evidence_index)
+- /packages/report (report.md generator + markdown constraints parser)
+- /packages/adapters (HttpClientAdapter, Dns/Cert stubs, EvidenceStoreAdapter, ReportFormatterAdapter)
+- /packages/utils (logging, error types)
+
+DELIVERABLES:
+1) Generate all package.json files, tsconfigs, and workspace config.
+2) Generate scripts:
+   - pnpm dev (api+web)
+   - pnpm test
+   - pnpm lint
+   - pnpm build
+3) Include a minimal “hello run” that:
+   - accepts a portal contract JSON
+   - compiles policy
+   - creates a trivial dag_plan (no external network calls)
+   - emits a run_receipt with transcript_hash
+   - generates a sample report.md validated by parser
+4) Provide README.md with exact commands and a quickstart.
+5) Add example JSON files under /examples:
+   - portal_contract.json
+   - policy.json (compiled)
+   - dag_plan.json
+   - run_receipt.json
+   - evidence_index.json
+   - finding.json
+
+IMPORTANT: use the schemas already defined in the conversation:
+- minihack.portal.v1.schema.json
+- minihack.policy.v1.schema.json
+- minihack.dag_plan.v1.schema.json
+- minihack.run_receipt.v1.schema.json
+- minihack.evidence_index.v1.schema.json
+- minihack.finding.v1.schema.json
+And implement code generation to produce TS types from JSON schema or TypeBox/Zod types that match.
+
+Output:
+- full file tree
+- then full contents of each file
+- keep code minimal but production-clean
+
+Megaprompt 2 — Canonicalization, hashing, and transcript rules (CJ-1 / CES-1 / CM-1)
+Implement the canonicalization and hashing layer for miniHack with conformance-grade determinism.
+
+GOALS:
+- Canonical JSON spec CJ-1:
+  - UTF-8, LF newlines, no BOM
+  - sort object keys by Unicode code point order
+  - arrays preserve order
+  - no floats in hashed objects (or implement normalized float strategy as optional)
+  - hash = sha256(canonical_minified_json_bytes)
+- Canonical Event Stream CES-1:
+  - event_stream ordered by seq
+  - each event produces event_hash over canonical event JSON
+  - transcript rolling hash:
+    h0 = sha256(empty)
+    h_{n+1} = sha256( h_n_bytes || event_hash_bytes )
+    transcript_hash = h_last
+  - define event_hash_bytes as hex-decoded 32 bytes, not ASCII hex
+- Canonical Markdown CM-1 (optional):
+  - do NOT hash raw markdown
+  - parse report headings + finding ids + evidence hashes + transcript_hash into a canonical JSON summary
+  - hash summary JSON CJ-1
+
+IMPLEMENTATION:
+- Create /packages/canonical with:
+  - canonicalJson.ts (stable stringify)
+  - sha256.ts
+  - hashObject.ts
+  - hashEvent.ts
+  - hashTranscript.ts
+  - canonicalReportSummary.ts (extract headings + ids + hashes)
+  - test vectors:
+    - input JSON → canonical string → sha256
+    - ledger events → transcript hash
+- Provide Vitest tests that must pass on Node 20.
+
+OUTPUT:
+- Full code for the package
+- A “conformance harness” script: pnpm canonical:verify that prints computed hashes for the example artifacts under /examples and checks expected hashes.
+- Document the canonicalization rules in /packages/canonical/CANONICALIZATION.md.
+
+Megaprompt 3 — Policy compiler + PolicyEngine gates (deny-by-default) + adapter allow-list
+Build the miniHack Policy subsystem in /packages/policy and integrate it into the API.
+
+REQUIREMENTS:
+- Input: portal contract (minihack.portal.v1)
+- Output: compiled policy.json (minihack.policy.v1) including policy_hash
+- Deny-by-default outside allow scope.
+- Every adapter call must be checked:
+  - TOOL_ALLOWED
+  - SCOPE_IN_BOUNDS (host/path/method)
+  - PROOF_MODE_AT_MOST
+  - RATE_LIMIT_OK (rpm + concurrency + total)
+- Emit POLICY_CHECK ledger events for every check (PASS/FAIL)
+- If any FAIL:
+  - abort node
+  - emit RUN_HALTED (policy_violation) with reason_code
+  - return safe error to UI
+
+IMPLEMENT:
+- compilePolicy(contract) -> policy
+- PolicyEngine.evaluate({tool, url, method, actionType, proofMode}) -> {allowed, rule_id, reason_code}
+- Rate limiter:
+  - implement token bucket per run_id
+  - enforce max_requests_per_min and max_concurrency
+  - track max_total_requests
+- Redaction rules:
+  - header keys, query keys, json paths (apply in evidence storage + logs)
+- Policy rules:
+  - produce deterministic rule_id list
+  - stable priorities
+
+IMPORTANT SAFETY:
+- HttpClientAdapter must refuse any request unless PolicyEngine allows it.
+- Provide “safe mode” where HttpClientAdapter is disabled entirely unless operator explicitly allows it.
+
+API Integration:
+- POST /api/minihack/runs
+  - validate portal contract
+  - compile policy
+  - return run_id + policy_hash
+- GET /api/minihack/runs/:id/policy
+  - returns compiled policy
+
+OUTPUT:
+- Full TypeScript implementation
+- Unit tests for:
+  - out-of-scope host denied
+  - out-of-scope path denied
+  - disallowed tool denied
+  - rate limit enforced
+  - deterministic policy_hash stable across runs for same input
+- Provide example policy.json in /examples.
+
+Megaprompt 4 — DAG planner/runner + ledger events + evidence store (no “hacking”, just workflow)
+Implement the DAG planning + execution core for miniHack, with append-only ledger + evidence store.
+
+SCOPE:
+- Build a DAG planner that produces dag_plan.json (minihack.dag_plan.v1).
+- Build a DAG runner that executes nodes topologically with:
+  - node receipts
+  - adapter calls (gated by policy)
+  - retries + timeouts
+  - budget accounting
+- Build ledger package:
+  - append-only JSONL file per run (preferred) AND SQLite table mirror
+  - export run_receipt.json (minihack.run_receipt.v1)
+- Build evidence store:
+  - content-addressed blobs (sha256 of bytes)
+  - evidence_index.json manifest (minihack.evidence_index.v1)
+  - redaction applied before persistence
+
+NODE TYPES:
+Implement only safe, non-offensive nodes:
+- INGEST_SCOPE (parse, normalize)
+- COMPILE_POLICY (call compiler)
+- SELECT_DAGS (choose workdags)
+- REPORT_AND_PACKAGE (create report + manifests)
+- REPLAY_SEAL (compute transcript hash + verdict)
+And placeholder nodes that DO NOT do vulnerability testing:
+- PASSIVE_RECON (stub that records “no-op” unless operator provides explicit allowed data sources)
+- SURFACE_MAP (stub that uses only operator-provided URLs; no crawling unless allowed)
+- HYPOTHESIS_GEN (produces hypotheses from templates; no payloads)
+- VALIDATE_HYPOTHESIS (only validates structure/format, not exploitation)
+
+ADAPTERS:
+- EvidenceStoreAdapter: putBytes/getBytes
+- ReportFormatterAdapter: generate markdown from findings + evidence index
+- HttpClientAdapter: exists but default disabled; if enabled, must be policy gated and capped
+
+LEDGER EVENTS:
+Emit events exactly per schema:
+RUN_STARTED, POLICY_COMPILED, DAG_PLANNED, NODE_STARTED, NODE_FINISHED,
+ADAPTER_CALLED, POLICY_CHECK, EVIDENCE_STORED, FINDING_EMITTED, REPORT_EMITTED,
+RUN_HALTED, RUN_FINISHED
+Compute payload_hash and optionally event_hash chaining.
+
+OUTPUT:
+- /packages/dag: planner + runner
+- /packages/ledger: JSONL append + export bundle + transcript hash integration
+- /packages/evidence: content-addressed store + evidence index builder
+- End-to-end integration in API:
+  - POST /api/minihack/runs/:id/execute (executes the plan)
+  - GET /api/minihack/runs/:id/receipt (exports run_receipt.json)
+  - GET /api/minihack/runs/:id/evidence_index
+
+Include unit tests + a full e2e test that runs the demo workflow and produces all artifacts.
+
+Megaprompt 5 — Vue.js portal UI (cockpit) + replay/drift visualizer + artifact browser
+Build the miniHack web UI in Vue 3 + Vite + Pinia + Router.
+
+GOALS:
+- Provide an operator cockpit to:
+  1) paste/upload portal contract JSON
+  2) validate it against schema
+  3) start a run
+  4) watch DAG execution status (node timeline)
+  5) view receipts (event stream)
+  6) browse artifacts (policy.json, dag_plan.json, run_receipt.json, evidence_index.json, findings, report.md)
+  7) run replay verification and visualize PASS/DRIFT + drift points
+
+PAGES:
+- / (Dashboard): recent runs list, status, PASS/DRIFT
+- /new-run: JSON editor (monaco optional) + schema validation + submit
+- /runs/:id: Run detail
+  - Node timeline panel
+  - Ledger event stream panel (filter by event_type)
+  - Budgets panel (requests/time/concurrency)
+- /runs/:id/artifacts:
+  - tabs: Policy, DAG Plan, Receipt, Evidence Index, Findings, Report
+- /runs/:id/replay:
+  - replay button + results
+  - drift points table: type, severity, node_id, details
+- /settings:
+  - safe mode toggles (disable HttpClientAdapter by default)
+  - redaction preview
+
+COMPONENTS:
+- JsonEditor.vue (validate + pretty + diff view)
+- RunTimeline.vue
+- LedgerStream.vue
+- ArtifactViewer.vue (JSON + Markdown rendering)
+- DriftPointsTable.vue
+- HashBadge.vue (copy hash)
+
+PINIA STORES:
+- useRunsStore: list runs, fetch status, fetch artifacts
+- useRunDetailStore: run detail, polling during execution
+- useSettingsStore: safe mode + ui prefs
+
+API CONTRACT:
+Use the endpoints from the earlier prompts. Provide typed API client with runtime validation.
+
+OUTPUT:
+- Full Vue app code
+- Minimal styling (clean, readable)
+- No dark-magic animations; focus on clarity and trust
+- Include README with screenshots placeholders and dev instructions
+
+Small “glue” note (so the AI doesn’t derail)
+When you run these prompts, enforce that the generator:
+implements stubs for recon/hunt/validate, not real offensive testing,
+keeps policy gating as a first-class invariant,
+produces artifacts and hashes exactly matching the schemas.
+If you want, I can also produce a single “meta-megaprompt” that tells the generator to execute prompts 1–5 in order and keep a running checklist so nothing gets “half-built and forgotten.”
+You are an expert principal engineer building a production-grade system. Build the complete miniHack (mikiHack) product end-to-end as a deterministic, scope-safe security research workflow portal within miniConcierge v2.35.
+
+ABSOLUTE SAFETY + SCOPE REQUIREMENTS (NON-NEGOTIABLE):
+- Do NOT generate offensive exploitation logic, weaponized payload libraries, or instructions to break into real systems.
+- Do NOT include autonomous scanning that targets arbitrary hosts. Deny-by-default outside explicit allow-lists.
+- The system is a lawful, scope-bounded workflow engine: policy → dag plan → evidence → report → replay.
+- Any external network request MUST be gated by PolicyEngine and strict rate limits; HttpClientAdapter is DISABLED by default.
+- Provide safe stubs for recon/hunt/validate nodes. “Testing plugins” must be empty placeholders with explicit allow-list hooks and must not include real exploit techniques.
+
+TECH STACK:
+- Node.js 20+, TypeScript, pnpm workspaces
+- Backend: Fastify + TypeBox (or Zod) + OpenAPI + Ajv
+- Storage: SQLite (better-sqlite3) for metadata + ledger mirror
+- Ledger: append-only JSONL per run (authoritative) + SQLite mirror
+- Evidence Store: filesystem content-addressed blobs under /data/evidence (sha256 bytes)
+- Frontend: Vue 3 + Vite + Pinia + Vue Router (TypeScript)
+- Testing: Vitest + supertest (Playwright optional)
+- Lint/format: ESLint + Prettier
+- Build: tsup or esbuild
+- Optional: Docker Compose (api + web) if helpful
+
+REQUIRED ARTIFACTS AND SCHEMAS (MUST MATCH EXACTLY):
+Implement JSON Schemas (draft 2020-12) as first-class contracts. Place them in:
+  /packages/contracts/schemas/
+and generate TS types from them (or maintain TypeBox/Zod types that are structurally identical).
+
+Schemas (exact names):
+- minihack.portal.v1.schema.json
+- minihack.policy.v1.schema.json
+- minihack.dag_plan.v1.schema.json
+- minihack.run_receipt.v1.schema.json
+- minihack.evidence_index.v1.schema.json
+- minihack.finding.v1.schema.json
+
+Also implement canonicalization specs:
+- CJ-1 canonical JSON stable stringify
+- CES-1 transcript rolling hash over event hashes
+- CM-1 report summary hashing (do NOT hash raw markdown)
+
+REPO LAYOUT (MUST CREATE):
+/apps/api
+/apps/web
+/packages/contracts
+/packages/canonical
+/packages/policy
+/packages/dag
+/packages/ledger
+/packages/evidence
+/packages/report
+/packages/adapters
+/packages/utils
+/examples
+/data (gitignored)
+
+CORE FEATURES (MUST IMPLEMENT):
+1) Portal Contract ingestion:
+   - Validate portal contract JSON against schema
+   - Compute portal_contract_hash (sha256 over canonical JSON)
+2) Policy compile:
+   - compilePolicy(contract) -> policy.json + policy_hash
+   - deny-by-default, explicit allow rules, tool allow-list
+3) DAG plan:
+   - Build dag_plan.json containing MetaDAG + WorkDAGs (safe stubs)
+   - Compute dag_plan_hash
+4) Execution:
+   - Run DAG topologically, emit ledger events (append-only JSONL)
+   - Node types: INGEST_SCOPE, COMPILE_POLICY, SELECT_DAGS, REPORT_AND_PACKAGE, REPLAY_SEAL
+   - Stub nodes: PASSIVE_RECON, SURFACE_MAP, HYPOTHESIS_GEN, VALIDATE_HYPOTHESIS
+   - Stubs must NOT perform real security testing; they should only manipulate artifacts deterministically
+5) Ledger + receipts:
+   - Append-only event stream (JSONL authoritative)
+   - Each event has payload_hash and optional chaining (prev_event_hash, event_hash)
+   - Export run_receipt.json with transcript_hash and replay_verdict
+6) Evidence store:
+   - content-addressed blobs by sha256(bytes)
+   - evidence_index.json manifest mapping hash->metadata+provenance
+   - redaction applied deterministically before persistence
+7) Findings:
+   - finding.json artifact per finding
+   - findings stored under /data/runs/<run_id>/findings/
+8) Report generation + validation:
+   - Generate report.md using template with required sections
+   - Validate report structure via Markdown heading parser
+   - Emit CM-1 report summary JSON + hash (optional)
+9) Replay:
+   - /replay endpoint recomputes transcript_hash from ledger and compares
+   - Emit PASS/DRIFT with drift points
+
+API ENDPOINTS (MUST IMPLEMENT, RETURN JSON):
+POST   /api/minihack/runs                 (create run from portal contract; returns run_id + hashes)
+POST   /api/minihack/runs/:id/execute     (executes DAG)
+GET    /api/minihack/runs                (list runs)
+GET    /api/minihack/runs/:id            (run status + budgets + last node)
+GET    /api/minihack/runs/:id/policy     (compiled policy)
+GET    /api/minihack/runs/:id/dag_plan   (dag plan)
+GET    /api/minihack/runs/:id/receipt    (export run_receipt.json)
+GET    /api/minihack/runs/:id/evidence_index
+GET    /api/minihack/runs/:id/findings   (list + fetch finding artifacts)
+GET    /api/minihack/runs/:id/report     (report.md + validation status)
+POST   /api/minihack/runs/:id/replay     (PASS/DRIFT + drift points)
+POST   /api/minihack/runs/:id/halt       (safe stop)
+
+FRONTEND (MUST IMPLEMENT):
+Pages:
+- /            Dashboard (runs list, PASS/DRIFT)
+- /new-run     JSON editor + schema validation + submit
+- /runs/:id    run detail: node timeline + ledger stream + budgets
+- /runs/:id/artifacts  tabs: Policy, DAG Plan, Receipt, Evidence Index, Findings, Report
+- /runs/:id/replay     replay button + drift visualization
+Components:
+- JsonEditor.vue (monaco optional)
+- RunTimeline.vue
+- LedgerStream.vue
+- ArtifactViewer.vue (JSON + Markdown)
+- DriftPointsTable.vue
+- HashBadge.vue
+Pinia stores:
+- useRunsStore, useRunDetailStore, useSettingsStore (safe mode toggles)
+UI MUST include:
+- a global “Safe Mode” switch that disables HttpClientAdapter entirely
+- a clear display of allowed tools and rate limits per run
+
+DETERMINISM REQUIREMENTS:
+- Canonical JSON sorting by Unicode code point
+- Newlines LF only
+- No floats in hashed objects (reject floats unless explicitly allowed)
+- transcript hash uses hex-decoded 32-byte hashes concatenation
+- report validation is deterministic; do not hash raw report markdown
+
+TESTING REQUIREMENTS:
+- Unit tests for canonicalization, policy denies, ledger hashing, report parser
+- End-to-end test that creates a run and executes it producing:
+  policy.json, dag_plan.json, run_receipt.json, evidence_index.json, report.md, at least 1 finding.json
+- Provide conformance harness:
+  pnpm canonical:verify that recomputes hashes for /examples and checks expected outputs
+
+OUTPUT FORMAT REQUIREMENTS:
+- First output a full file tree.
+- Then output the full content of EVERY file, grouped by path.
+- All code must be complete and runnable.
+- Provide README.md with exact commands to run api, web, tests, and how artifacts are stored.
+
+START NOW:
+1) Create the repo scaffold and contracts.
+2) Implement canonicalization + hashing.
+3) Implement policy compiler + PolicyEngine.
+4) Implement DAG planner/runner + ledger + evidence.
+5) Implement report generator + validator.
+6) Implement API endpoints.
+7) Implement Vue UI.
+8) Add tests + example artifacts.
+
+REMEMBER: this is a scope-safe workflow engine, not an offensive hacking toolkit.
+
+Here’s the money picture for a single operator running miniHack for bug bounties + hackathons over 12 months (assuming you’re working legally, in-scope, and using miniHack as a throughput + quality + replayability amplifier).
+What the market numbers imply
+Typical accepted bug payouts often cluster in the low hundreds (one dataset reported a median a bit over $200 per accepted report).
+HackerOne’s public “Rewards” table shows an average bounty around ~$500 on at least one of their reward views.
+For P1/critical, Bugcrowd has reported median P1 payouts around $10k in some industries (finance notably).
+Hackathons are spiky: plenty of events give swag or small prizes, but some have $10k+ grand prizes and large total pools (e.g., TreeHacks listing $10k grand prize and $213k total prizes).
+Online hackathons can have substantial pools too (example: DocuSign’s Devpost listing shows $48k in prizes).
+Prize packs aren’t always cash; some are credits/swag (example report about a hackathon awarding credit bundles valued around $8k per winning team).
+Revenue scenarios (12 months)
+1) Conservative (learning curve, part-time-ish)
+$3k–$12k/year
+You land mostly low/medium findings ($200–$500-ish range) with a modest acceptance rate.
+Hackathons mostly yield portfolio + credits/swag, maybe one small cash win.
+miniHack helps here by making your submissions cleaner and faster: scope policy, evidence bundles, reproducible steps, and “no silent drift” receipts. That raises accept rate more than it raises severity.
+2) Base case (serious cadence, focused niches)
+$15k–$60k/year
+Think: 2–6 accepted reports/month, average payout drifting toward a few hundred to low thousands because you’re specializing (authz/IDOR, API boundary mapping, tenant isolation).
+1–2 hackathon wins / finalist placements / sponsor prizes across the year (often smaller cash + meaningful credits).
+miniHack’s leverage: faster triage + fewer rejects + better “here’s the exact repro with hashes” reports.
+3) Upside (you hit a couple high-severity outliers)
+$80k–$250k+/year
+You still do the “boring money” (regular accepts), but you also land 1–3 P1s in strong-paying programs (where medians for P1 can be ~$10k in certain verticals).
+Hackathons: one meaningful cash win (e.g., $10k class) + other prize packs.
+Reality check: payouts are heavy-tail. A few big wins can dominate the year.
+How miniHack specifically increases your expected value
+Acceptance rate ↑: fewer “needs more info / can’t reproduce / out of scope” rejects because policy + evidence are baked in.
+Time per submission ↓: report generator + evidence index + receipts turn “write-up hell” into a button.
+Repeatability ↑: replay/drift points make retests and dispute resolution easier (and faster).
+Program switching cost ↓: program-specific scope → compiled policy → tuned DAG plan.
+A practical “solo operator” target model (simple EV math)
+If you can reach:
+3 accepted reports/month
+avg payout $500–$1,500 (mix of low/medium + occasional higher)
+
+ That’s $18k–$54k/year from bounties alone, which aligns with the base case and the publicly shown ~$500 average in at least one HackerOne rewards view.
+Hackathons then become your “lottery tickets + marketing channel”: big upside, but not something to bank rent on.
+Biggest constraint
+miniHack won’t magically summon P1s. The limiter is still: finding real impact. What miniHack can do is make you fast, disciplined, and hard to ignore—which is exactly what increases your long-run hit rate.
+If you want, I can give you a 12-month operating plan (hours/week, program selection strategy, “one niche per quarter,” and a submission KPI dashboard) that treats this like a solo business instead of a gambling hobby.

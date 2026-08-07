@@ -1,0 +1,266 @@
+Good. This is the right move.
+We are not adding features.
+We are sealing structural weaknesses.
+Below is a formal upgrade document written in miniConcierge v2.35 terminology.
+
+miniConcierge v2.35
+Upgrade Manifest UM-2.36-ΔDeterminism
+“Deterministic Hardening & Drift Finalization”
+Status: REQUIRED HARDENING
+Scope: Core Kernel + ScrapeAllowed + LIVE + miniHack + miniSLM Integration
+Effect Class: STRUCTURAL
+Upgrade Type: MITIGATION + SPEC COMPLETION
+
+0. Executive Summary
+miniConcierge v2.35 established:
+Capsule-based execution
+Deterministic replay posture
+Receipt sealing
+Policy enforcement
+ScrapeAllowed realm
+miniSLM bounded local memory
+Actor governance model (Σ, Mnemos, Aster, Lumen, Null, Quorum, Forge)
+However, four structural gaps prevent full determinism enforcement:
+Execution trace not first-class
+Adapter/environment pinning incomplete
+Drift classification undefined
+Scrape replay semantics underspecified
+UM-2.36-ΔDeterminism completes these areas.
+
+SECTION I
+MC-090 EventLog — Canonical Execution Trace
+Problem
+“Transcript hash” is too ambiguous.
+Tool calls, retries, checkpoints, and policy decisions must be recorded as typed events.
+Upgrade
+New Entity: MC-090 EventLog
+Append-only, canonicalized, typed execution stream.
+{
+  "event_id": "uuid",
+  "seq": 12,
+  "event_type": "TOOL_CALL",
+  "actor": "Aster",
+  "timestamp": "logical_clock",
+  "payload_hash": "sha256",
+  "deterministic": true,
+  "nondeterministic_reason": null
+}
+Allowed event types
+PLAN_PROPOSAL
+TOOL_CALL
+TOOL_RESULT
+LLM_OUTPUT
+CHECKPOINT_DECISION
+BUDGET_TICK
+EVIDENCE_ADD
+POLICY_COMPILE
+QUORUM_DECISION
+TUB_WRITE
+Invariants
+EventLog must be topologically ordered
+EventLog hash becomes authoritative run hash
+RunReceipt references event_log_hash
+Replay uses EventLog as source of truth
+Mitigation Outcome
+Eliminates ambiguity between transcript vs execution reality.
+
+SECTION II
+MC-040 AdapterManifest — Deterministic Adapter Pinning
+Problem
+Determinism collapses without:
+Model pinning
+Adapter version pinning
+Environment fingerprinting
+Upgrade
+New Entity: MC-040 AdapterManifest
+{
+  "adapter_id": "scrape.adapter.v1",
+  "adapter_version": "1.3.2",
+  "schema_hash": "sha256",
+  "effect_class": "READ",
+  "idempotent": true,
+  "retry_policy_hash": "sha256"
+}
+New Entity: MC-041 EnvironmentFingerprint
+{
+  "runtime": "node 20.11",
+  "os": "linux",
+  "lib_hashes": ["sha256"],
+  "timezone": "UTC"
+}
+New Entity: MC-042 ModelConfig
+{
+  "model": "gpt-4.1-2026-01",
+  "temperature": 0,
+  "top_p": 1,
+  "structured_mode": true,
+  "provider_snapshot_hash": "sha256"
+}
+Invariants
+Capsule sealing requires AdapterManifest
+ModelConfig required for all LLM nodes
+EnvironmentFingerprint required for ScrapeAllowed
+Mitigation Outcome
+Removes hidden nondeterminism from model or runtime drift.
+
+SECTION III
+MC-050 DriftPoint — Drift Taxonomy Completion
+Problem
+PASS/DRIFT without classification is useless.
+Upgrade
+New Entity: MC-050 DriftPoint
+{
+  "category": "DOM",
+  "artifact_path": "evidence/html/page1.html",
+  "expected_hash": "sha256",
+  "actual_hash": "sha256",
+  "nondeterminism_source": "live_web"
+}
+Drift Categories
+SCHEMA
+CONTENT
+ORDER
+DOM
+TOOL
+BUDGET
+POLICY
+MEMORY
+Invariants
+ReplayReport must include DriftPoint[]
+Drift must never be generic
+Drift must map to EventLog seq
+Mitigation Outcome
+Transforms drift into forensic classification.
+
+SECTION IV
+ScrapeAllowed Replay Semantics Completion
+Problem
+Live web cannot be replayed.
+Upgrade
+ScrapeAllowed now requires explicit snapshot mode.
+Snapshot Levels
+MINIMAL — extracted fields only
+AUDIT — raw HTML + extracted fields
+FORENSIC — HTML + DOM tree + headers + timing
+New Rule
+Replay must operate over snapshot artifacts only.
+Live web calls prohibited during replay.
+Invariants
+Snapshot artifacts must be included in EvidenceIndex
+Snapshot hash must appear in RunReceipt
+Mitigation Outcome
+ScrapeAllowed becomes deterministic realm, not probabilistic scraping.
+
+SECTION V
+Policy Compilation & Effect Algebra
+Problem
+Policy declared but not compiled.
+Upgrade
+New Entity: MC-070 PolicyCompiler
+Input: raw policy
+Output: EffectivePolicy
+EffectivePolicy includes:
+adapter allow list
+effect ceilings (READ | WRITE | TRANSACT)
+retry bounds
+drift tolerance thresholds
+Effect Algebra
+Adapters must declare:
+effect_class
+data sensitivity class
+side effect potential
+Sentinel enforces:
+deny-by-default
+no escalation without quorum
+Mitigation Outcome
+Policy becomes executable constraint engine.
+
+SECTION VI
+Actor Message Protocol Finalization
+Entities already exist (Σ, Mnemos, Aster, Lumen, Null, Quorum, Forge).
+Upgrade
+New Schema: message.schema.json
+Fields:
+message_id
+from_actor
+to_actor
+type
+payload_hash
+event_ref
+signature
+Allowed Message Types
+PLAN_PROPOSAL
+BUDGET_DECISION
+POLICY_OVERRIDE
+QUORUM_DECISION
+NULL_CHALLENGE
+MEMORY_COMMIT
+Invariants
+Only Mnemos may commit to ledger
+Only Quorum may escalate effect ceilings
+Null may challenge but not mutate
+Mitigation Outcome
+Prevents governance drift by protocol formalization.
+
+SECTION VII
+miniSLM Integration Boundaries
+Problem
+TUB writes could create hidden state drift.
+Upgrade
+Rule
+TUB writes must:
+appear as EventLog event
+appear in EvidenceIndex
+include TUB config hash
+Replay Rule
+TUB state must be rebuilt deterministically from EventLog.
+Mitigation Outcome
+miniSLM becomes L1 cache, not side-channel mutation.
+
+SECTION VIII
+Acceptance Check DSL
+MissionPack already defines acceptance checks.
+Upgrade:
+Acceptance checks become structured:
+{
+  "type": "regex",
+  "target": "report.md",
+  "pattern": "Impact:"
+}
+Checkpoint must evaluate acceptance DSL before PASS.
+
+SECTION IX
+Deterministic Retry Strategy Hardening
+Retries only allowed when:
+adapter idempotent = true
+nondeterminism_source != POLICY
+retry bound <= EffectivePolicy.max_retries
+Retry schedule must be deterministic function of seed.
+
+SECTION X
+Upgrade Compatibility Matrix
+This upgrade is backward compatible with v2.35 capsules, but:
+EventLog required for new capsules
+AdapterManifest required for ScrapeAllowed and ToolsAllowed
+DriftPoint classification mandatory for ReplayReport
+Legacy runs marked:
+"determinism_level": "legacy-v2.35"
+
+FINAL STATE OF miniConcierge AFTER UM-2.36-ΔDeterminism
+miniConcierge becomes:
+Deterministic execution engine
+Forensically replayable
+Drift-classified
+Adapter-pinned
+Snapshot-safe
+Governance-enforced
+Memory-bounded
+No silent mutation.
+No implicit behavior.
+No replay illusions.
+
+If you want the next layer, we can now:
+• Draft UM-2.37-Economic-Sealing (revenue-grade escrow + cost proofs)
+• Or UM-2.36-Formal (TLA+ machine-checkable invariants for EventLog + DriftPoint)
+• Or compress all of this into a 12-entity “Deterministic Kernel Core” spec
+The system is stabilizing. Now it can actually withstand reality.

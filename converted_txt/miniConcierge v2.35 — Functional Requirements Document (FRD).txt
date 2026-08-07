@@ -1,0 +1,268 @@
+(Past chat)(Past chat)(Past chat)(Past chat)(Past chat)(Past chat)(Past chat)(Past chat)
+miniConcierge v2.35 — Functional Requirements Document (FRD)
+Document version: 1.0 (Draft)
+Date: February 6, 2026
+Product: miniConcierge Core v2.35 (standalone)
+Related baselines: v2.33 Chat-Only registry + determinism contract , and v2.32 Capsule Transformation spec (Core + Vault + Gates + Ledger)
+
+1) Executive summary
+miniConcierge v2.35 is a standalone, high-assurance execution product that turns “intent + evidence” into sealed, replayable, auditable Capsules—and now supports controlled WebAllowed + ToolsAllowed + ScrapeAllowed execution without sacrificing determinism of acceptance, gating, ledger construction, and replay verification.
+The v2.33 baseline formalizes the split between stochastic proposal and deterministic acceptance , with strict canonicalization rules and a deterministic state machine from INTAKE → … → REPLAY_VERIFY .
+The v2.32 baseline adds Capsule deepening + bulk transmigration with Patch-DSL bounded diffs, deterministic gates (C0–C4), Vault transformation/redaction, and a cryptographically chained ledger .
+v2.35 Core unifies these into a deployable product with:
+Sentinel: the policy + enforcement kernel that prevents bypass of gates/approvals and ensures all external I/O is declared, receipted, and stored as evidence.
+Provider Adapter Layer (real): v2.33 defines it as a stub for future extensions ; v2.35 implements it for tools/web/scrape.
+Operational readiness: CI/CD, containerization, observability, security, migrations, release/versioning, and “no silent drift” contract enforcement as first-class requirements.
+
+2) Goals and non-goals
+2.1 Goals (v2.35)
+G1. Deterministic acceptance and auditability
+Acceptance reminder: must remain a pure function of canonical inputs + static policy, with entropy confined to proposal fields .
+Canonical JSON normalization rules (RFC 8785 style) are mandatory .
+G2. Full provenance, replayability, and lineage
+Ledger is append-only with monotonic sequence and hash chain rules .
+Capsule transformations preserve lineage via parent roots, manifest roots, gate receipt roots, etc. .
+G3. Controlled external I/O (Web/Tools/Scrape)
+External I/O is permitted only when declared, policy-allowed, and stored as canonical evidence (snapshotted).
+Replay must never require re-fetching; it replays from stored evidence (deterministic reconstruction verifier exists in v2.33) .
+G4. Privacy-by-design
+Raw evidence must never enter a Capsule; only redacted canonical artefacts are referenced .
+G5. Two-phase safety for bulk operations
+Bulk transmigration is explicitly two-phase plan-only → execute .
+G6. Business-grade packaging
+Standalone service (Core) with APIs + operator UI/CLI, multi-tenant readiness, authn/z, observability, and reproducible releases.
+2.2 Non-goals
+Guaranteeing determinism of the outside world (web content, tool outputs). v2.35 guarantees determinism of acceptance + sealing + replay, by freezing external outputs into evidence snapshots.
+Arbitrary code execution without declaration/receipt (explicitly disallowed; see “no component may invoke external I/O unless declared as evidence”) .
+
+3) Users and personas
+P1. Operator (human approver) — runs workflows, approves/rejects patches and external actions; HIL actions are evidence .
+P2. Integrator Engineer — embeds Core in business systems via API/SDK; configures policies, tools, scrape connectors.
+P3. Security/Audit — verifies lineage, gates, evidence provenance, replay stability (C4.REPLAYSTABLE) .
+P4. Product/Program Owner — needs repeatable execution, compliance posture, and release governance.
+
+4) Definitions (Core vocabulary)
+Capsule: immutable output bundle with manifest + artifacts + evidence references + lineage roots.
+Evidence Object (E_canon): canonical, redacted, content-addressed evidence stored in vault .
+Raw Evidence (E_raw): stored separately; never referenced by sealed capsule .
+Ledger: append-only JSONL event stream with hash chaining .
+Gate suite (C0–C4): deterministic predicates across schema, evidence, design, quality, publish readiness .
+Patch-DSL (Δ): bounded transform operations; no arbitrary prose injection .
+Sentinel (v2.35): enforcement kernel ensuring (a) policy correctness, (b) all external I/O is predeclared and receipted, (c) gates and approvals cannot be bypassed, (d) replay uses frozen evidence only.
+
+5) Product scope: Core vs modes
+5.1 Core (standalone product)
+Core is the deployable system that includes:
+workflow orchestrator + gate engine + ledger store + capsule store
+evidence vault store + vault transform service
+replay service
+capsule transformation services (deepening + bulk transmigration)
+Sentinel (new in v2.35)
+provider adapters (implemented in v2.35; stubbed in v2.33)
+operator UX: “cockpit header” and checkpoint statuses
+5.2 Execution modes (same Core, different policy envelopes)
+ChatOnly: no external I/O (baseline v2.33 constraints)
+WebAllowed: read-only browsing under Sentinel receipts; content snapshotted into evidence
+ToolsAllowed: tool calls (internal/external) only via declared ToolSteps + receipts
+ScrapeAllowed: controlled scraping/crawling via declared ScrapeSteps + snapshotting
+Full (enterprise): combined, with stricter approvals and audit policy
+
+6) High-level workflows
+6.1 Deterministic run lifecycle (baseline)
+Core must implement the deterministic state machine:
+INTAKE → PLAN_PROPOSE → GATE_EVALUATE → ACCEPT → EXECUTE → SEAL → REPLAY_VERIFY
+…and enforce gate conditions per phase .
+6.2 External I/O workflow (v2.35)
+v2.35 adds declared external actions inside EXECUTE. The rule is:
+Plan contains explicit ActionSteps (Tool/Web/Scrape) with schemas and expected outputs.
+Sentinel validates the step against policy before execution.
+Execution emits a receipt + stores outputs as canonical evidence objects.
+Downstream gates and sealing reference only canonical evidence; replay never re-calls the outside world.
+6.3 Capsule transformation workflow (baseline)
+Capsule Transformation pipeline (deepening / migration): VaultTransformService → micro-index → propose Patch-DSL → validate → optional HIL → apply patch → gates C0–C4 → seal new capsule .
+
+7) Functional requirements (FR)
+7.1 Intake & normalization
+FR-001 Intake schema validation
+System must normalize user intent into IntakeV2, and must enforce C0.SCHEMAVERIFY + C0.CANONICALVERIFY before proceeding .
+FR-002 Explicit constraints capture
+Intake must explicitly encode allowed tools + web allowed flag (and in v2.35, scrape policy) in a canonical form (no implied assumptions). (Baseline includes tools_allowed + web_allowed fields) .
+FR-003 Stable run_id generation
+If user doesn’t supply run_id, system must generate deterministic UUIDv5 based on canonical intake, per stable-id rules .
+7.2 Proposal vs acceptance separation
+FR-010 Proposal entropy quarantine
+System must confine entropy to proposal-only fields (candidate plan/options/risks), and ensure acceptance outputs are deterministic .
+FR-011 Deterministic selection
+System must deterministically select selected_option_id and emit deterministic gate results + ledger events .
+7.3 Canonicalization and hashing
+FR-020 Canonical JSON enforcement
+All persisted artifacts (intake/plan/gates/ledger/manifest/evidence refs) must be canonicalized per rules (RFC 8785 style) .
+FR-021 Hash fallback policy
+If deterministic hashing isn’t available, Core must emit HASH_REQUEST events and placeholders consistently .
+7.4 Gate engine (C0–C4)
+FR-030 Gate suite must exist and be pure
+Gate identifiers and suite levels (C0..C4) must be implemented and deterministic .
+FR-031 Gate evaluation phase
+Core must only accept a plan when required gates pass (or warn if policy allows) .
+FR-032 Seal sacredness
+Seal must be blocked unless preconditions satisfied (C4.SEALREADY) .
+FR-033 Replay stability gate
+Core must re-play ledger + evidence and verify identical outputs (C4.REPLAYSTABLE) .
+7.5 Ledger
+FR-040 Append-only ledger with hash chain
+Ledger must be ordered JSONL with monotonic seq and prev_event_hash rules .
+FR-041 Ledger is the source of truth
+All state transitions must emit ledger events (no side effects without ledger entry). (Baseline: workflow_orchestrator emits ledger for every transition) .
+7.6 Evidence vault & vault transform
+FR-050 Evidence separation
+System must store E_raw separately; only E_canon is used by gates and referenced by capsules .
+FR-051 VaultTransformService canonicalizes + redacts
+Vault transformer must convert raw evidence into canonical artefacts and apply deterministic redaction .
+FR-052 No raw blobs in sealed capsule
+Sealed capsule must reference only hash-addressed evidence objects; never raw evidence .
+7.7 Sentinel (v2.35 new)
+FR-060 Sentinel as enforcement kernel
+Sentinel must sit between orchestrator and any external I/O (LLM provider calls, tools, web fetch, scrape) and enforce:
+policy allowlists (what can run, where, and with what args)
+approvals (HIL) when required
+receipt generation (immutable, hashed, linked to ledger seq)
+evidence snapshotting for all outputs
+prevention of “hidden execution” (no undeclared calls)
+FR-061 External I/O must be declared as evidence-bearing steps
+No module may invoke external I/O unless the operation is declared as evidence / receipted .
+FR-062 HIL approvals are evidence
+Approval/rejection actions must be captured as signed HilArtifact objects and stored in evidence vault .
+FR-063 Effect classification
+All steps must be tagged with an effect type (minimum: READ / WRITE / TRANSACT). Sentinel must enforce:
+READ may be auto-approved if policy allows
+WRITE/TRANSACT require explicit approvals and tighter logging
+7.8 Provider adapter layer (implemented)
+FR-070 Provider adapter interface
+Core must implement the provider_adapter_layer abstraction (LLM/tool calls) which is defined in v2.33 but was a no-op in chat-only .
+FR-071 Receipts
+Each provider call must emit a receipt artifact containing:
+canonical request (inputs hash)
+canonical response summary + full response stored as evidence
+policy decision trace (why allowed)
+linkage to ledger seq
+7.9 WebAllowed
+FR-080 Web fetch snapshotting
+Web fetch must store retrieved content as evidence; gates must operate on canonicalized pages, not live content.
+Canonicalization must record:
+URL
+fetch policy (robots/crawl rules if enabled)
+content hash
+extraction transforms applied
+FR-081 Citation and provenance
+When web is used, outputs must reference evidence IDs and provide stable citations into the evidence objects (internal, not “live web links”).
+7.10 ScrapeAllowed
+FR-090 Scrape plans and budgets
+Scraping must be plan-declared with budgets:
+max pages
+max depth
+domain allowlist
+cost/time budgets
+FR-091 Deterministic outputs via frozen evidence
+Scrape output must be frozen into evidence objects; replay must reconstruct from that evidence.
+7.11 Capsule transformation and migration (Core feature)
+FR-100 Patch-DSL bounded changes
+All transformations must be expressed via Patch-DSL ops and guards; no free-form overwrites .
+FR-101 Transform manifest lineage
+Transform manifests must include parent capsule root, evidence set root, patch set root, gate receipts root, signatures, etc. .
+FR-102 Two-phase bulk transmigration
+Bulk migrations must support plan-only then execute, and be idempotent .
+7.12 Operator UX (“cockpit”) and observability
+FR-110 Cockpit header mandatory
+Every run must print cockpit header first, containing run_id, current_state, checkpoint statuses, next action .
+FR-111 Checkpoint indicators
+C0–C4 statuses must be visible and consistent with gate results .
+FR-112 Audit views
+Core must provide operator/auditor views:
+ledger timeline
+evidence bundle viewer (canonical vs raw)
+gate receipts and reasons
+replay report
+
+8) Non-functional requirements (NFR)
+8.1 Determinism and replay
+NFR-001 Acceptance and sealing must be pure functions of canonical inputs + static policy (no time/RNG/hidden sampling) .
+NFR-002 Replay must reproduce exact capsule outputs (structural equality) .
+8.2 Security
+NFR-010 Strong policy isolation: policy bundle is hashed/addressed, and Sentinel decisions are ledgered.
+NFR-011 Secrets management: no secrets in repo; support vault integrations (Key Vault / equivalent).
+NFR-012 Supply chain scanning (SCA), secret scanning, and signed releases.
+8.3 Privacy
+NFR-020 Raw evidence never enters a Capsule .
+NFR-021 Deterministic redaction rules in vault transformer .
+8.4 Reliability and performance
+NFR-030 Ledger append operations must be atomic and ordered.
+NFR-031 Evidence store must be content-addressed and de-duplicating.
+NFR-032 Baseline load test + performance budget for gate evaluation and replay.
+8.5 Operability (your “missing/weak areas” become requirements)
+NFR-040 CI/CD: automated build/test/coverage/release pipeline required.
+NFR-041 Containerization: Dockerfile + docker-compose for local dev; deployment manifests for environments.
+NFR-042 Observability: structured logs + correlation IDs + metrics + traces + health checks.
+NFR-043 DB migrations/seeding: explicit migration toolchain.
+NFR-044 Versioning: semantic versioning; changelog; schema/policy compatibility enforcement.
+NFR-045 DevEx: Quickstart, CONTRIBUTING, minimal runnable examples.
+
+9) Acceptance criteria (Definition of Done for v2.35 Core GA)
+A v2.35 Core build is “GA-ready” when:
+Determinism: A run’s acceptance outputs are identical across repeated executions given the same canonical intake + evidence + policy, per determinism contract .
+Replay: REPLAY_VERIFY passes and reproduces identical outputs .
+Sentinel: Any external I/O attempt without predeclared step + policy approval is blocked and ledgered (tested).
+Vault discipline: No raw evidence is referenced in sealed capsules .
+Operator usability: Cockpit header + checkpoints always present .
+Ops: CI/CD remembers how to ship; containers run locally; observability exists; migrations are repeatable.
+
+10) Build plan to start v2.35 (from your current v2.32 Core progress)
+Phase 0 — Repo hardening (immediately)
+Deliverables:
+README.md Quickstart (local run), CONTRIBUTING.md, LICENSE
+semantic versioning + changelog scaffolding
+baseline threat model + policy bundle layout
+GitHub Actions: build + test + coverage + SCA + secret scan (quality gates)
+Phase 1 — Core runtime skeleton (Week 1)
+Implement the v2.33 state machine and artifact emission rules in the standalone service:
+intake_service, workflow_orchestrator, gate_engine_runtime, ledger_event_store, capsule_store, evidence_vault_store, replay_service
+cockpit header output contract
+Phase 2 — Sentinel v1 (Week 2)
+Sentinel policy evaluator + enforcement hooks
+HIL approvals stored as HilArtifact evidence
+“no external I/O unless declared” guardrail enforced in code paths
+Phase 3 — Provider adapters (Week 3)
+Implement provider_adapter_layer for:
+LLM calls (if used by Core internally)
+tool calls
+receipts → evidence snapshots → ledger linkage
+Phase 4 — WebAllowed + ScrapeAllowed (Week 4–5)
+Web fetch adapter with snapshotting + canonicalization
+Scrape worker with budgets + allowlists + evidence freezing
+ensure replay never refetches
+Phase 5 — Capsule Transformation integration (Week 6)
+Implement Patch-DSL pipeline and transform manifests
+add bulk plan-only → execute mode
+Phase 6 — Operational readiness to GA (Week 7–8)
+production configs, secrets integration
+OpenAPI docs + SDK stubs
+load tests + replay stress tests
+release automation + signed artifacts
+
+11) v2.35 “first sprint” backlog (concrete tickets)
+Implement canonical JSON writer (RFC 8785 rules) and stable ID generation
+Ledger append-only store + seq/hash chain enforcement
+Gate engine scaffolding with C0–C4 registry (IDs, statuses, receipts)
+Orchestrator state machine (INTAKE→…→REPLAY_VERIFY)
+Cockpit header output (must be line 1)
+Sentinel v1: “deny by default” external calls; HIL evidence support
+Docker + docker-compose + GH Actions baseline (build/test/coverage/security)
+Minimal Operator UI (or CLI) for: list runs, view ledger, view evidence, approve steps, replay verify
+
+Notes on “Sentinel” (so it doesn’t turn into a vibe)
+Sentinel is not “another agent.” It’s the kernel: a narrow, testable, deterministic enforcement layer that:
+sees every external action before it happens,
+refuses anything not declared,
+records everything it allows,
+and makes replay boring (which is the highest compliment a verifier can receive).
+
+If you want this FRD converted into a TRD + repo scaffolding plan (folders, service boundaries, API contracts, and the first set of .NET projects), the next step is: define the Core runtime shape (modular monolith vs microservices) and the first three adapters (Tool/Web/Scrape) you want to ship in v2.35 Alpha.

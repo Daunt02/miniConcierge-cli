@@ -1,0 +1,2170 @@
+# Complete Appendices for miniConcierge v2.31 Unity3D Arena Specification
+
+## Appendix A: Complete JSON Schemas
+
+### A.1 IntakeV2.Unity3D Canonical Schema (Complete)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/intakev2-unity3d.json",
+  "title": "IntakeV2.Unity3D",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intakeVersion", "arena", "game", "platforms", "scope", "tech"],
+  "properties": {
+    "intakeVersion": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "arena": {
+      "type": "string",
+      "const": "unity3d"
+    },
+    "game": {
+      "type": "object",
+      "required": ["titleWorking", "genre", "coreLoop", "mvpWinCondition"],
+      "additionalProperties": false,
+      "properties": {
+        "titleWorking": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "genre": {
+          "type": "string",
+          "enum": ["endless-runner", "puzzle", "platformer", "shooter", "casual", "hypercasual", "card", "strategy", "simulation", "other"]
+        },
+        "coreLoop": {
+          "type": "string",
+          "description": "Verb-based loop: e.g. 'dodge-collect-spend-repeat'",
+          "minLength": 10
+        },
+        "mvpWinCondition": {
+          "type": "string",
+          "description": "What defines success in one session"
+        },
+        "sessionLengthMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "default": 5
+        }
+      }
+    },
+    "platforms": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "android": { "type": "boolean", "default": false },
+        "ios": { "type": "boolean", "default": false },
+        "pc": { "type": "boolean", "default": false },
+        "mac": { "type": "boolean", "default": false },
+        "webgl": { "type": "boolean", "default": false }
+      },
+      "anyOf": [
+        { "properties": { "android": { "const": true } } },
+        { "properties": { "ios": { "const": true } } },
+        { "properties": { "pc": { "const": true } } },
+        { "properties": { "mac": { "const": true } } },
+        { "properties": { "webgl": { "const": true } } }
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "required": ["budgetClass", "timeboxDays", "mvpFeatures", "cutList"],
+      "additionalProperties": false,
+      "properties": {
+        "budgetClass": {
+          "type": "string",
+          "enum": ["micro", "small", "medium"]
+        },
+        "timeboxDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "mvpFeatures": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "cutList": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Explicitly cut features to prevent creep"
+        }
+      }
+    },
+    "art": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "direction": {
+          "type": "string",
+          "enum": ["lowpoly", "pixel", "toon", "realistic", "ui-only", "minimal"]
+        },
+        "assetPolicy": {
+          "type": "string",
+          "enum": ["original", "kitbash", "asset-store-allowed"],
+          "default": "asset-store-allowed"
+        },
+        "colorMood": {
+          "type": "string",
+          "examples": ["neon-cyberpunk", "pastel", "dark", "high-contrast"]
+        }
+      }
+    },
+    "ux": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "controls": {
+          "type": "string",
+          "enum": ["touch", "controller", "kbm", "gyro", "hybrid"]
+        },
+        "accessibility": {
+          "type": "object",
+          "properties": {
+            "subtitles": { "type": "boolean", "default": false },
+            "colorblindSafe": { "type": "boolean", "default": true },
+            "reducedMotion": { "type": "boolean", "default": false }
+          }
+        }
+      }
+    },
+    "tech": {
+      "type": "object",
+      "required": ["unity"],
+      "additionalProperties": false,
+      "properties": {
+        "unity": {
+          "type": "object",
+          "required": ["version"],
+          "properties": {
+            "version": {
+              "type": "string",
+              "pattern": "^\\d+\\.\\d+(\\.\\d+)?(f\\d+|LTS)?$",
+              "default": "6.3 LTS"
+            },
+            "renderPipeline": {
+              "type": "string",
+              "enum": ["URP", "HDRP", "BuiltIn"],
+              "default": "URP"
+            }
+          }
+        },
+        "targetFps": {
+          "type": "integer",
+          "enum": [30, 60, 120],
+          "default": 60
+        },
+        "android": {
+          "type": "object",
+          "properties": {
+            "minApi": { "type": "integer", "minimum": 24, "default": 26 },
+            "targetApi": { "type": "integer", "minimum": 33, "default": 35 },
+            "scriptingBackend": {
+              "type": "string",
+              "enum": ["Mono", "IL2CPP"],
+              "default": "IL2CPP"
+            }
+          }
+        },
+        "ios": {
+          "type": "object",
+          "properties": {
+            "minVersion": { "type": "string", "default": "13.0" },
+            "targetVersion": { "type": "string", "default": "17.0" }
+          }
+        }
+      }
+    },
+    "monetization": {
+      "type": "object",
+      "required": ["model"],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "enum": ["premium", "ads", "iap", "cosmetic", "hybrid-ads-iap"]
+        },
+        "adsProvider": {
+          "type": "string",
+          "enum": ["none", "admob", "unity-ads", "applovin"],
+          "default": "none"
+        },
+        "iapSkus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "priceTier", "type"],
+            "properties": {
+              "id": { "type": "string" },
+              "priceTier": { "type": "string" },
+              "type": { "type": "string", "enum": ["consumable", "non-consumable", "subscription"] }
+            }
+          }
+        }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "required": ["dataCollection", "ageRatingTarget"],
+      "additionalProperties": false,
+      "properties": {
+        "dataCollection": {
+          "type": "string",
+          "enum": ["none", "analytics", "ads", "analytics-ads"],
+          "default": "none"
+        },
+        "privacyPolicyUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "ageRatingTarget": {
+          "type": "string",
+          "enum": ["E", "E10", "T", "M"]
+        },
+        "coppaCompliant": {
+          "type": "boolean",
+          "description": "Children's Online Privacy Protection Act compliance"
+        }
+      }
+    },
+    "store": {
+      "type": "object",
+      "required": ["bundleId", "displayName"],
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+[0-9a-z_]$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string" },
+          "maxItems": 10
+        }
+      }
+    }
+  }
+}
+```
+
+### A.2 CabDriverPlan.Unity3D Schema
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/cabdriverplan-unity3d.json",
+  "title": "CabDriverPlan.Unity3D",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planVersion", "arena", "intakeHash", "nodes", "checkpoints", "gates"],
+  "properties": {
+    "planVersion": { "type": "string", "const": "2.31" },
+    "arena": { "type": "string", "const": "unity3d" },
+    "intakeHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "SHA256 of the IntakeV2 that produced this plan"
+    },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "nodes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" },
+      "minItems": 1
+    },
+    "checkpoints": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/checkpoint" }
+    },
+    "gates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/gate" }
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["id", "op", "inputs", "outputs", "preconditions", "postconditions"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^N[0-9]+$"
+        },
+        "op": {
+          "type": "string",
+          "enum": [
+            "VALIDATE_INTAKE",
+            "CABDRIVER_PLAN",
+            "UNITY_PROJECT_SCAFFOLD",
+            "UNITY_APPLY_CODE_CAPSULE",
+            "UNITY_SCENE_ASSEMBLY",
+            "UNITY_TESTS",
+            "UNITY_BUILD_ANDROID_AAB",
+            "UNITY_BUILD_IOS_XCODE",
+            "STORE_PACKET_GENERATE",
+            "COMPLIANCE_VALIDATE",
+            "RELEASE_CANDIDATE_PACKAGE",
+            "REPLAY_RECIPE_EMIT",
+            "AUDIT_SUMMARY_EMIT"
+          ]
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/artifact" }
+        },
+        "outputs": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/artifact" }
+        },
+        "preconditions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "postconditions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "evidenceRequired": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "idempotent": {
+          "type": "boolean",
+          "default": true
+        },
+        "pure": {
+          "type": "boolean",
+          "default": false
+        },
+        "resourceBudget": {
+          "type": "object",
+          "properties": {
+            "timeoutSeconds": { "type": "integer", "minimum": 1 },
+            "maxMemoryMb": { "type": "integer", "minimum": 512 },
+            "requiresNetwork": { "type": "boolean", "default": false }
+          }
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["type", "schema"],
+      "properties": {
+        "type": { "type": "string" },
+        "schema": { "type": "string" },
+        "optional": { "type": "boolean", "default": false }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "required": ["id", "name", "requiredEvidence"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^C[0-9]+$" },
+        "name": { "type": "string" },
+        "requiredEvidence": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "blockingNodes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Nodes that cannot execute until this checkpoint passes"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": ["id", "type", "requiredFor"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^G_[A-Z_]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["human-approval", "automated-policy", "external-review"]
+        },
+        "requiredFor": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "approvalCriteria": { "type": "string" }
+      }
+    }
+  }
+}
+```
+
+### A.3 CapsuleManifest Schema
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/capsule-manifest.json",
+  "title": "CapsuleManifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capsuleVersion", "runId", "planHash", "environment", "artifacts"],
+  "properties": {
+    "capsuleVersion": { "type": "string", "const": "2.31" },
+    "runId": {
+      "type": "string",
+      "pattern": "^r-[0-9a-f]{8}$"
+    },
+    "planHash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "environment": {
+      "type": "object",
+      "required": ["unityVersion", "os", "capturedAt"],
+      "properties": {
+        "unityVersion": { "type": "string" },
+        "os": { "type": "string" },
+        "hostArchitecture": { "type": "string" },
+        "capturedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifact" }
+    },
+    "provenance": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/provenanceRecord" }
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "required": ["path", "hash", "class"],
+      "properties": {
+        "path": { "type": "string" },
+        "hash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "class": {
+          "type": "string",
+          "enum": ["code", "asset", "setting", "build", "report", "log"]
+        },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "producedBy": { "type": "string" }
+      }
+    },
+    "provenanceRecord": {
+      "type": "object",
+      "required": ["nodeId", "timestamp", "artifactsProduced"],
+      "properties": {
+        "nodeId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "artifactsProduced": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
+```
+
+### A.4 RunEvent Schema (JSONL Stream)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/run-event.json",
+  "title": "RunEvent",
+  "type": "object",
+  "required": ["timestamp", "runId", "nodeId", "event"],
+  "properties": {
+    "timestamp": { "type": "string", "format": "date-time" },
+    "runId": { "type": "string" },
+    "nodeId": { "type": "string" },
+    "event": {
+      "type": "string",
+      "enum": ["START", "OUTPUT", "SUCCESS", "FAIL", "RETRY", "SKIP"]
+    },
+    "artifact": { "type": "string" },
+    "hash": { "type": "string" },
+    "error": { "type": "string" },
+    "durationMs": { "type": "integer" },
+    "metadata": { "type": "object" }
+  }
+}
+```
+
+### A.5 Build Configuration Schemas
+
+#### A.5.1 AndroidBuildConfig
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/android-build-config.json",
+  "title": "AndroidBuildConfig",
+  "type": "object",
+  "required": ["targetSdkVersion", "scriptingBackend", "buildType"],
+  "properties": {
+    "targetSdkVersion": {
+      "type": "integer",
+      "minimum": 33,
+      "default": 35,
+      "description": "Must be ≥35 for Google Play as of 2026"
+    },
+    "minSdkVersion": { "type": "integer", "minimum": 24, "default": 26 },
+    "scriptingBackend": {
+      "type": "string",
+      "enum": ["Mono", "IL2CPP"]
+    },
+    "buildType": {
+      "type": "string",
+      "enum": ["Debug", "Release"]
+    },
+    "keystoreRef": {
+      "type": "string",
+      "pattern": "^vault://[a-zA-Z0-9/_-]+$",
+      "description": "Vault reference to keystore, never inline"
+    },
+    "architectures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["ARMv7", "ARM64", "x86", "x86_64"]
+      },
+      "default": ["ARM64"]
+    },
+    "il2cppCompilerConfiguration": {
+      "type": "string",
+      "enum": ["Release", "Master", "Debug"],
+      "default": "Release"
+    },
+    "stripEngineCode": { "type": "boolean", "default": true }
+  }
+}
+```
+
+#### A.5.2 iOSBuildConfig
+
+```json
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.ai/schemas/ios-build-config.json",
+  "title": "iOSBuildConfig",
+  "type": "object",
+  "required": ["targetSdkVersion", "signingProfileRef"],
+  "properties": {
+    "targetSdkVersion": { "type": "string", "default": "17.0" },
+    "minimumOsVersion": { "type": "string", "default": "13.0" },
+    "signingProfileRef": {
+      "type": "string",
+      "pattern": "^vault://[a-zA-Z0-9/_-]+$"
+    },
+    "teamId": { "type": "string" },
+    "architectures": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["ARM64", "ARMv7", "Universal"] },
+      "default": ["ARM64"]
+    },
+    "bitcodeEnabled": { "type": "boolean", "default": false },
+    "il2cppCompilerConfiguration": {
+      "type": "string",
+      "enum": ["Release", "Master", "Debug"]
+    }
+  }
+}
+```
+
+***
+
+## Appendix B: Golden Run Examples
+
+### B.1 Golden Run #1: Hello-Ship (3-Day Micro-MVP)
+
+#### B.1.1 Input: IntakeV2.Unity3D
+
+```json
+{
+  "intakeVersion": "2.0",
+  "arena": "unity3d",
+  "game": {
+    "titleWorking": "Neon Tap Runner",
+    "genre": "endless-runner",
+    "coreLoop": "dodge-collect-restart",
+    "mvpWinCondition": "Survive 60 seconds without hitting obstacle",
+    "sessionLengthMinutes": 3
+  },
+  "platforms": {
+    "android": true,
+    "ios": false,
+    "pc": false
+  },
+  "scope": {
+    "budgetClass": "micro",
+    "timeboxDays": 3,
+    "mvpFeatures": [
+      "Single lane runner with swipe left/right",
+      "Obstacle spawner (random timing)",
+      "Coin collection with score counter",
+      "Death and restart",
+      "Neon visual theme"
+    ],
+    "cutList": [
+      "Leaderboards",
+      "Power-ups",
+      "Multiple characters",
+      "Sound/music",
+      "Store/shop",
+      "Ads",
+      "Analytics"
+    ]
+  },
+  "art": {
+    "direction": "lowpoly",
+    "assetPolicy": "asset-store-allowed",
+    "colorMood": "neon-cyberpunk"
+  },
+  "ux": {
+    "controls": "touch"
+  },
+  "tech": {
+    "unity": {
+      "version": "6.3 LTS",
+      "renderPipeline": "URP"
+    },
+    "targetFps": 60,
+    "android": {
+      "minApi": 26,
+      "targetApi": 35,
+      "scriptingBackend": "IL2CPP"
+    }
+  },
+  "monetization": {
+    "model": "premium",
+    "adsProvider": "none"
+  },
+  "compliance": {
+    "dataCollection": "none",
+    "ageRatingTarget": "E"
+  },
+  "store": {
+    "bundleId": "com.dodge.neonrunner",
+    "displayName": "Neon Runner",
+    "shortDescription": "Fast neon runner - dodge and collect!",
+    "keywords": ["runner", "endless", "neon", "arcade"]
+  }
+}
+```
+
+**Expected Hash:** `sha256:a3f2e1c9d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1`
+
+#### B.1.2 Generated CabDriverPlan (Excerpt)
+
+```json
+{
+  "planVersion": "2.31",
+  "arena": "unity3d",
+  "intakeHash": "sha256:a3f2e1c9d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1",
+  "generatedAt": "2026-01-05T23:15:00Z",
+  "nodes": [
+    {
+      "id": "N0",
+      "op": "VALIDATE_INTAKE",
+      "inputs": {},
+      "outputs": {
+        "intakeValidated": { "type": "json", "schema": "IntakeV2.Unity3D" }
+      },
+      "preconditions": ["Input JSON parses"],
+      "postconditions": ["Schema valid", "No TBD placeholders"],
+      "evidenceRequired": ["intake-validated.json", "validation-report.json"],
+      "idempotent": true,
+      "pure": true
+    },
+    {
+      "id": "N2",
+      "op": "UNITY_PROJECT_SCAFFOLD",
+      "inputs": {
+        "intakeValidated": { "type": "json", "schema": "IntakeV2.Unity3D" }
+      },
+      "outputs": {
+        "unityProject": { "type": "directory", "schema": "UnityProjectStructure" }
+      },
+      "preconditions": ["Unity 6.3 LTS available", "URP package resolvable"],
+      "postconditions": ["Project opens headless", "Zero compile errors"],
+      "evidenceRequired": ["Packages/manifest.json", "ProjectSettings/ProjectSettings.asset", "Editor.log"],
+      "resourceBudget": {
+        "timeoutSeconds": 300,
+        "maxMemoryMb": 4096,
+        "requiresNetwork": true
+      }
+    },
+    {
+      "id": "N5",
+      "op": "UNITY_TESTS",
+      "inputs": {
+        "unityProject": { "type": "directory", "schema": "UnityProjectStructure" }
+      },
+      "outputs": {
+        "testReport": { "type": "xml", "schema": "junit" }
+      },
+      "preconditions": ["Project compiles", "Test assembly exists"],
+      "postconditions": ["All tests pass", "No new errors in Player.log"],
+      "evidenceRequired": ["junit-report.xml", "Editor.log"],
+      "resourceBudget": {
+        "timeoutSeconds": 600,
+        "maxMemoryMb": 6144
+      }
+    },
+    {
+      "id": "N6",
+      "op": "UNITY_BUILD_ANDROID_AAB",
+      "inputs": {
+        "unityProject": { "type": "directory", "schema": "UnityProjectStructure" },
+        "androidBuildConfig": { "type": "json", "schema": "AndroidBuildConfig" }
+      },
+      "outputs": {
+        "androidAab": { "type": "binary", "schema": "AndroidAppBundle" },
+        "buildReport": { "type": "json", "schema": "UnityBuildReport" }
+      },
+      "preconditions": ["C2 passed", "Android SDK available", "Keystore accessible"],
+      "postconditions": ["AAB created", "Build report shows success", "Target API 35"],
+      "evidenceRequired": ["app-release.aab", "buildreport.json", "gradle.log"],
+      "idempotent": false,
+      "resourceBudget": {
+        "timeoutSeconds": 1800,
+        "maxMemoryMb": 8192,
+        "requiresNetwork": true
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "C0",
+      "name": "INTAKE_VALID",
+      "requiredEvidence": ["intake-validated.json"],
+      "blockingNodes": ["N2", "N3", "N5", "N6"]
+    },
+    {
+      "id": "C2",
+      "name": "BUILDABLE",
+      "requiredEvidence": ["junit-report.xml", "Editor.log"],
+      "blockingNodes": ["N6", "N8"]
+    }
+  ],
+  "gates": [
+    {
+      "id": "G_RELEASE",
+      "type": "human-approval",
+      "requiredFor": ["N6"],
+      "approvalCriteria": "Manual smoke test confirms core loop works"
+    }
+  ]
+}
+```
+
+#### B.1.3 Expected Capsule Manifest (Post-Execution)
+
+```json
+{
+  "capsuleVersion": "2.31",
+  "runId": "r-a1b2c3d4",
+  "planHash": "sha256:b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3",
+  "environment": {
+    "unityVersion": "6.3.0 LTS",
+    "os": "Ubuntu 22.04.3 LTS",
+    "hostArchitecture": "x86_64",
+    "capturedAt": "2026-01-05T23:45:00Z"
+  },
+  "artifacts": [
+    {
+      "path": "Assets/Scripts/PlayerController.cs",
+      "hash": "sha256:d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5",
+      "class": "code",
+      "sizeBytes": 3421,
+      "producedBy": "N3"
+    },
+    {
+      "path": "builds/android/app-release.aab",
+      "hash": "sha256:e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+      "class": "build",
+      "sizeBytes": 28741632,
+      "producedBy": "N6"
+    },
+    {
+      "path": "reports/junit-report.xml",
+      "hash": "sha256:f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7",
+      "class": "report",
+      "sizeBytes": 1872,
+      "producedBy": "N5"
+    }
+  ],
+  "provenance": [
+    {
+      "nodeId": "N3",
+      "timestamp": "2026-01-05T23:30:12Z",
+      "artifactsProduced": ["Assets/Scripts/PlayerController.cs", "Assets/Scripts/ObstacleSpawner.cs"]
+    },
+    {
+      "nodeId": "N5",
+      "timestamp": "2026-01-05T23:38:41Z",
+      "artifactsProduced": ["reports/junit-report.xml"]
+    },
+    {
+      "nodeId": "N6",
+      "timestamp": "2026-01-05T23:44:19Z",
+      "artifactsProduced": ["builds/android/app-release.aab", "reports/buildreport.json"]
+    }
+  ]
+}
+```
+
+#### B.1.4 Validation Criteria
+
+**Pass Conditions:**
+- Intake validates against schema with zero errors
+- CabDriverPlan contains no cycles (topological sort succeeds)
+- All node preconditions satisfied before execution
+- Checkpoint C0 passes before N2 executes
+- Checkpoint C2 passes before N6 executes
+- junit-report.xml shows `<testsuite tests="3" failures="0" errors="0">`
+- app-release.aab passes `bundletool validate`
+- All artifact hashes in capsule match actual file SHA256
+
+***
+
+### B.2 Golden Run #2: Store-Ready MVP (7-Day)
+
+#### B.2.1 Input Intake (Delta from B.1)
+
+```json
+{
+  "intakeVersion": "2.0",
+  "arena": "unity3d",
+  "game": {
+    "titleWorking": "Puzzle Blocks Pro",
+    "genre": "puzzle",
+    "coreLoop": "match-clear-score",
+    "mvpWinCondition": "Clear 10 levels",
+    "sessionLengthMinutes": 8
+  },
+  "platforms": {
+    "android": true,
+    "ios": true
+  },
+  "scope": {
+    "budgetClass": "small",
+    "timeboxDays": 7,
+    "mvpFeatures": [
+      "10 hand-crafted levels",
+      "Block matching mechanics",
+      "Score system with stars",
+      "Level progression",
+      "Basic UI/UX polish"
+    ],
+    "cutList": ["Multiplayer", "Daily challenges", "Social features"]
+  },
+  "monetization": {
+    "model": "premium",
+    "adsProvider": "none"
+  },
+  "compliance": {
+    "dataCollection": "none",
+    "privacyPolicyUrl": "https://dodgeclark.com/privacy",
+    "ageRatingTarget": "E",
+    "coppaCompliant": true
+  },
+  "store": {
+    "bundleId": "com.dodge.puzzleblocks",
+    "displayName": "Puzzle Blocks Pro",
+    "shortDescription": "Match, clear, and master 10 challenging puzzle levels",
+    "keywords": ["puzzle", "match", "block", "logic", "casual"]
+  }
+}
+```
+
+#### B.2.2 Store Packet Output Structure
+
+```
+store-packet/
+├── metadata/
+│   ├── app-metadata.json
+│   ├── descriptions/
+│   │   ├── en-US.json
+│   │   └── localization-map.json
+│   └── compliance/
+│       ├── privacy-declarations.json
+│       └── age-rating-answers.json
+├── media/
+│   ├── icon-512.png (hash: sha256:...)
+│   ├── icon-1024.png (hash: sha256:...)
+│   ├── feature-graphic-1024x500.png
+│   └── screenshots/
+│       ├── android-phone-01.png
+│       ├── android-phone-02.png
+│       ├── ios-6.5-01.png
+│       └── ios-6.5-02.png
+└── completeness-report.json
+```
+
+**completeness-report.json:**
+
+```json
+{
+  "reportVersion": "2.31",
+  "timestamp": "2026-01-06T01:23:45Z",
+  "checkpointId": "C3",
+  "status": "PASS",
+  "validations": [
+    {
+      "field": "store.bundleId",
+      "status": "VALID",
+      "value": "com.dodge.puzzleblocks"
+    },
+    {
+      "field": "store.displayName",
+      "status": "VALID",
+      "value": "Puzzle Blocks Pro",
+      "length": 17
+    },
+    {
+      "field": "media.icon-1024",
+      "status": "VALID",
+      "hash": "sha256:a1b2c3d4..."
+    },
+    {
+      "field": "media.screenshots.android",
+      "status": "VALID",
+      "count": 2,
+      "minRequired": 2
+    },
+    {
+      "field": "compliance.privacyPolicyUrl",
+      "status": "VALID",
+      "reachable": true
+    }
+  ],
+  "missingFields": [],
+  "tbdTokens": [],
+  "warnings": [
+    "iOS screenshots only 2 provided, recommend 4-6 for better conversion"
+  ]
+}
+```
+
+***
+
+### B.3 Golden Run #3: Replay Determinism Proof
+
+#### B.3.1 Replay Recipe
+
+```json
+{
+  "recipeVersion": "2.31",
+  "originalRunId": "r-a1b2c3d4",
+  "planHash": "sha256:b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3",
+  "environmentFingerprint": {
+    "unityVersion": "6.3.0 LTS",
+    "unityRevision": "f12345678",
+    "packagesLockHash": "sha256:c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3",
+    "osImage": "ubuntu:22.04",
+    "architecture": "x86_64"
+  },
+  "deterministicInputs": [
+    {
+      "path": "intake-validated.json",
+      "hash": "sha256:a3f2e1c9d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1"
+    },
+    {
+      "path": "capsules/code-capsule-manifest.json",
+      "hash": "sha256:d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5"
+    }
+  ],
+  "expectedDeterministicOutputs": [
+    {
+      "path": "Assets/Scripts/PlayerController.cs",
+      "hash": "sha256:d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5",
+      "class": "deterministic"
+    },
+    {
+      "path": "ProjectSettings/ProjectSettings.asset",
+      "hash": "sha256:e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7",
+      "class": "deterministic"
+    }
+  ],
+  "expectedEquivalentOutputs": [
+    {
+      "path": "builds/android/app-release.aab",
+      "originalHash": "sha256:e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6",
+      "class": "build-equivalent",
+      "equivalenceCriteria": "APK contents identical after timestamp normalization"
+    }
+  ],
+  "replayInstructions": [
+    "1. Provision identical environment: Unity 6.3.0 LTS (rev f12345678), Ubuntu 22.04",
+    "2. Restore packages from Packages/packages-lock.json (hash verified)",
+    "3. Execute nodes N0→N6 with identical inputs",
+    "4. Verify deterministic outputs match exactly",
+    "5. Verify build-equivalent outputs pass normalized diff"
+  ]
+}
+```
+
+#### B.3.2 Replay Verification Script
+
+```bash
+#!/bin/bash
+# replay-verify.sh
+set -e
+
+ORIGINAL_CAPSULE="capsules/r-a1b2c3d4-manifest.json"
+REPLAY_RUN_ID="r-replay01"
+
+echo "=== miniConcierge Replay Verification ==="
+echo "Original Run: r-a1b2c3d4"
+echo "Replay Run: $REPLAY_RUN_ID"
+
+# Step 1: Environment check
+echo "[1/5] Verifying environment fingerprint..."
+unity-hub --version | grep "6.3.0"
+lsb_release -d | grep "Ubuntu 22.04"
+
+# Step 2: Execute replay
+echo "[2/5] Executing replay run..."
+miniconcierge-core run \
+  --plan cabdriver-plan.json \
+  --run-id $REPLAY_RUN_ID \
+  --environment-lock environment-fingerprint.json
+
+# Step 3: Extract hashes
+echo "[3/5] Extracting artifact hashes..."
+ORIGINAL_HASH=$(jq -r '.artifacts[] | select(.path=="Assets/Scripts/PlayerController.cs") | .hash' $ORIGINAL_CAPSULE)
+REPLAY_HASH=$(sha256sum "runs/$REPLAY_RUN_ID/Assets/Scripts/PlayerController.cs" | cut -d' ' -f1)
+
+# Step 4: Compare deterministic artifacts
+echo "[4/5] Comparing deterministic artifacts..."
+if [ "sha256:$REPLAY_HASH" == "$ORIGINAL_HASH" ]; then
+  echo "✓ PlayerController.cs hash MATCH"
+else
+  echo "✗ PlayerController.cs hash MISMATCH"
+  exit 1
+fi
+
+# Step 5: Validate build equivalence
+echo "[5/5] Validating build equivalence..."
+python3 scripts/normalize-aab-diff.py \
+  "capsules/r-a1b2c3d4/app-release.aab" \
+  "runs/$REPLAY_RUN_ID/app-release.aab"
+
+echo "=== Replay verification PASSED ==="
+```
+
+***
+
+## Appendix C: Vault Protocol Specification
+
+### C.1 Vault Interface Contract
+
+```csharp
+/// <summary>
+/// IVaultClient: Content-addressed immutable artifact storage
+/// </summary>
+public interface IVaultClient
+{
+    /// <summary>
+    /// Store artifact with automatic hash generation
+    /// </summary>
+    Task<VaultAddress> StoreAsync(
+        string logicalPath,
+        Stream content,
+        ArtifactClass artifactClass,
+        Dictionary<string, string> metadata = null,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieve artifact by content hash
+    /// </summary>
+    Task<Stream> RetrieveByHashAsync(
+        string sha256Hash,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Retrieve artifact by logical path + run context
+    /// </summary>
+    Task<Stream> RetrieveByPathAsync(
+        string runId,
+        string logicalPath,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Check if artifact exists
+    /// </summary>
+    Task<bool> ExistsAsync(string sha256Hash);
+
+    /// <summary>
+    /// Get artifact metadata without downloading content
+    /// </summary>
+    Task<ArtifactMetadata> GetMetadataAsync(string sha256Hash);
+
+    /// <summary>
+    /// List all artifacts for a given run
+    /// </summary>
+    Task<List<VaultAddress>> ListRunArtifactsAsync(string runId);
+
+    /// <summary>
+    /// Create immutable snapshot of run artifacts
+    /// </summary>
+    Task<CapsuleManifest> CreateCapsuleAsync(
+        string runId,
+        List<VaultAddress> artifacts,
+        ProvenanceRecord[] provenance);
+}
+
+public record VaultAddress(
+    string Hash,           // sha256:...
+    string LogicalPath,    // Assets/Scripts/Player.cs
+    long SizeBytes,
+    ArtifactClass Class
+);
+
+public enum ArtifactClass
+{
+    Code,
+    Asset,
+    Setting,
+    Build,
+    Report,
+    Log
+}
+
+public record ArtifactMetadata(
+    string Hash,
+    string LogicalPath,
+    long SizeBytes,
+    ArtifactClass Class,
+    string ProducedBy,     // Node ID
+    DateTime StoredAt,
+    Dictionary<string, string> CustomMetadata
+);
+```
+
+### C.2 Vault Storage Layout
+
+```
+vault/
+├── objects/          # Content-addressed storage
+│   ├── a3/
+│   │   └── a3f2e1c9d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1
+│   ├── d4/
+│   │   └── d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5
+│   └── e5/
+│       └── e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6
+├── metadata/         # Artifact metadata index
+│   ├── a3f2e1c9....json
+│   ├── d4e5f6a7....json
+│   └── e5f6a7b8....json
+├── runs/             # Run-specific manifests
+│   ├── r-a1b2c3d4/
+│   │   ├── capsule-manifest.json
+│   │   └── path-index.json
+│   └── r-xyz789ab/
+│       └── capsule-manifest.json
+└── gc/               # Garbage collection metadata
+    └── retention-policy.json
+```
+
+### C.3 Addressing Rules
+
+**Content Hash Format:**
+```
+sha256:<64-char-hex>
+Example: sha256:a3f2e1c9d8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1
+```
+
+**Logical Path Format:**
+```
+<relative-path-from-project-root>
+Examples:
+  Assets/Scripts/PlayerController.cs
+  builds/android/app-release.aab
+  reports/junit-report.xml
+```
+
+**Vault URI Format:**
+```
+vault://<hash>
+vault://<runId>/<logicalPath>
+
+Examples:
+  vault://sha256:a3f2e1c9d8b7...
+  vault://r-a1b2c3d4/Assets/Scripts/PlayerController.cs
+```
+
+### C.4 Immutability Guarantees
+
+**Write-Once Semantics:**
+```csharp
+// Attempting to store identical content returns existing address
+var addr1 = await vault.StoreAsync("file.cs", stream1, ArtifactClass.Code);
+var addr2 = await vault.StoreAsync("file.cs", stream1, ArtifactClass.Code);
+// addr1.Hash == addr2.Hash (deduplication)
+
+// Attempting to modify existing hash MUST fail
+// Vault never allows PUT to existing hash address
+```
+
+**Cryptographic Verification:**
+```csharp
+public async Task<bool> VerifyIntegrityAsync(string hash, Stream content)
+{
+    using var sha = SHA256.Create();
+    var computed = Convert.ToHexString(await sha.ComputeHashAsync(content));
+    return $"sha256:{computed.ToLower()}" == hash;
+}
+```
+
+### C.5 Garbage Collection Policy
+
+```json
+{
+  "retentionPolicy": {
+    "runs": {
+      "successful": {
+        "minRetentionDays": 90,
+        "maxRetentionDays": 365
+      },
+      "failed": {
+        "minRetentionDays": 30,
+        "maxRetentionDays": 90
+      }
+    },
+    "artifacts": {
+      "referencedByActiveCapsule": "retain-indefinitely",
+      "orphaned": {
+        "gracePeriodDays": 7,
+        "action": "archive-then-delete"
+      }
+    },
+    "buildArtifacts": {
+      "releaseBuilds": "retain-2-years",
+      "devBuilds": "retain-90-days"
+    }
+  }
+}
+```
+
+### C.6 Access Control Model
+
+```csharp
+public enum VaultPermission
+{
+    Read,          // Retrieve artifacts
+    Write,         // Store new artifacts
+    CreateCapsule, // Seal run capsules
+    Admin          // GC, retention policy
+}
+
+public interface IVaultAccessControl
+{
+    Task<bool> HasPermissionAsync(
+        string userId,
+        VaultPermission permission,
+        string resourcePattern);
+
+    Task GrantPermissionAsync(
+        string userId,
+        VaultPermission permission,
+        string resourcePattern);
+}
+
+// Example ACL rules
+// User "ci-builder" → Write to runs/r-*
+// User "developer" → Read from runs/*
+// User "admin" → Admin on vault/*
+```
+
+***
+
+## Appendix D: Secrets Management Protocol
+
+### D.1 Secrets Reference System
+
+**Never Store Secrets in Artifacts:**
+```json
+// ❌ WRONG - Keystore bytes in capsule
+{
+  "keystoreBytes": "MIIJqwIBAzCCCW..."
+}
+
+// ✓ CORRECT - Vault reference
+{
+  "keystoreRef": "vault://secrets/android/prod-keystore"
+}
+```
+
+### D.2 Secrets Vault Interface
+
+```csharp
+public interface ISecretsVault
+{
+    /// <summary>
+    /// Retrieve secret by reference path
+    /// Returns temporary credential with auto-expiry
+    /// </summary>
+    Task<SecretValue> GetSecretAsync(
+        string secretRef,
+        string requestingNodeId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Revoke secret immediately (emergency use)
+    /// </summary>
+    Task RevokeSecretAsync(string secretRef);
+
+    /// <summary>
+    /// Rotate secret (generates new version, marks old as deprecated)
+    /// </summary>
+    Task<string> RotateSecretAsync(string secretRef);
+}
+
+public record SecretValue(
+    string Value,
+    DateTime ExpiresAt,
+    SecretType Type
+);
+
+public enum SecretType
+{
+    KeystoreFile,
+    SigningCertificate,
+    ApiToken,
+    Password,
+    PrivateKey
+}
+```
+
+### D.3 Injection Protocol
+
+**Environment Variable Injection (Preferred):**
+```bash
+# Node execution sandbox receives:
+export ANDROID_KEYSTORE_PATH=/tmp/secrets/keystore-abc123.jks
+export ANDROID_KEYSTORE_PASSWORD="temp-password-xyz"
+export SECRET_EXPIRES_AT="2026-01-06T00:15:00Z"
+
+# After node completes:
+rm -f /tmp/secrets/keystore-abc123.jks
+unset ANDROID_KEYSTORE_PASSWORD
+```
+
+**Temporary File Injection:**
+```csharp
+public async Task<string> InjectSecretAsFileAsync(
+    string secretRef,
+    string nodeId,
+    TimeSpan duration)
+{
+    var secret = await _secretsVault.GetSecretAsync(secretRef, nodeId);
+    var tempPath = Path.Combine("/tmp/secrets", $"{Guid.NewGuid()}.tmp");
+
+    await File.WriteAllBytesAsync(tempPath, Convert.FromBase64String(secret.Value));
+
+    // Register for auto-deletion
+    _cleanupRegistry.RegisterForDeletion(tempPath, secret.ExpiresAt);
+
+    return tempPath;
+}
+```
+
+### D.4 Access Control Matrix
+
+| Secret Type | Allowed Nodes | Approval Required | Audit Logged |
+|-------------|---------------|-------------------|--------------|
+| Android Keystore | `UNITY_BUILD_ANDROID_AAB` | Yes (G_RELEASE) | Yes |
+| iOS Signing Cert | `UNITY_BUILD_IOS_XCODE` | Yes (G_RELEASE) | Yes |
+| Play API Token | `GOOGLE_PLAY_UPLOAD_INTERNAL` | Yes (G_SUBMIT) | Yes |
+| App Store Connect Token | `APPSTORE_UPLOAD_TESTFLIGHT` | Yes (G_SUBMIT) | Yes |
+| Analytics API Key | `COMPLIANCE_VALIDATE` | No | Yes |
+
+### D.5 Audit Trail Format
+
+```json
+{
+  "eventType": "SECRET_ACCESSED",
+  "timestamp": "2026-01-05T23:44:01Z",
+  "secretRef": "vault://secrets/android/prod-keystore",
+  "requestedBy": {
+    "nodeId": "N6",
+    "runId": "r-a1b2c3d4",
+    "userId": "ci-builder@dodge.com"
+  },
+  "grantedUntil": "2026-01-05T23:59:01Z",
+  "accessMethod": "temporary-file",
+  "approvalRef": "G_RELEASE:approved-by-human-2026-01-05T23:40:00Z"
+}
+```
+
+### D.6 Secret Rotation Policy
+
+```json
+{
+  "rotationPolicy": {
+    "androidKeystores": {
+      "rotationFrequency": "never",
+      "reason": "Breaking change for existing installs"
+    },
+    "apiTokens": {
+      "rotationFrequency": "90-days",
+      "gracePeriodDays": 7
+    },
+    "signingCertificates": {
+      "rotationFrequency": "before-expiry",
+      "renewalThresholdDays": 30
+    }
+  }
+}
+```
+
+***
+
+## Appendix E: Unity Drift Catalog & Mitigation
+
+### E.1 Known Non-Determinism Sources
+
+#### E.1.1 GUID Generation
+
+**Problem:** Unity generates random GUIDs for new assets
+**Impact:** `.meta` files differ across runs
+**Mitigation:**
+```csharp
+// Force deterministic GUID generation
+public static string GenerateDeterministicGuid(string logicalPath, string seedRunId)
+{
+    using var sha = SHA256.Create();
+    var input = $"{seedRunId}::{logicalPath}";
+    var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input));
+
+    // Convert first 16 bytes to GUID format
+    var guid = new Guid(hash.Take(16).ToArray());
+    return guid.ToString("N");
+}
+```
+
+#### E.1.2 Serialization Order
+
+**Problem:** Dictionary/HashSet serialization order varies
+**Impact:** Scene files, ScriptableObjects have different byte order
+**Mitigation:**
+```csharp
+// Use SortedDictionary or explicit ordering
+public class DeterministicSceneSerializer
+{
+    public void SerializeScene(Scene scene, string outputPath)
+    {
+        var objects = scene.GetRootGameObjects()
+            .OrderBy(go => go.name)
+            .ThenBy(go => go.GetInstanceID());
+
+        // ... serialize in deterministic order
+    }
+}
+```
+
+#### E.1.3 Build Timestamps
+
+**Problem:** Unity embeds build timestamps in binaries
+**Impact:** Identical source produces different hashes
+**Mitigation:**
+```csharp
+// Normalize timestamps in post-build
+[PostProcessBuild]
+public static void NormalizeTimestamps(BuildTarget target, string path)
+{
+    if (target == BuildTarget.Android)
+    {
+        // Use deterministic timestamp from environment
+        var deterministicTime = Environment.GetEnvironmentVariable("BUILD_TIMESTAMP")
+            ?? "2026-01-01T00:00:00Z";
+
+        // Apply to AAB metadata
+        ModifyAabTimestamp(path, deterministicTime);
+    }
+}
+```
+
+#### E.1.4 Package Resolution Order
+
+**Problem:** Unity Package Manager resolves dependencies non-deterministically
+**Impact:** `Packages/packages-lock.json` differs
+**Mitigation:**
+```json
+// Commit packages-lock.json to version control
+// Force exact version resolution
+{
+  "dependencies": {
+    "com.unity.render-pipelines.universal": {
+      "version": "16.0.5",
+      "depth": 0,
+      "source": "registry"
+    }
+  }
+}
+```
+
+#### E.1.5 Platform-Specific Code Paths
+
+**Problem:** Unity editor behavior differs Windows vs macOS vs Linux
+**Impact:** Asset import settings vary by platform
+**Mitigation:**
+```csharp
+// Enforce platform-agnostic defaults
+public class DeterministicAssetPostprocessor : AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        var importer = (TextureImporter)assetImporter;
+
+        // Override platform-specific defaults
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.crunchedCompression = false;
+
+        // Explicit settings per platform
+        var androidSettings = new TextureImporterPlatformSettings
+        {
+            name = "Android",
+            overridden = true,
+            maxTextureSize = 2048,
+            format = TextureImporterFormat.ASTC_6x6
+        };
+        importer.SetPlatformTextureSettings(androidSettings);
+    }
+}
+```
+
+### E.2 Determinism Classification
+
+| Artifact Class | Determinism Level | Mitigation Required |
+|----------------|-------------------|---------------------|
+| Source Code (.cs) | **Fully Deterministic** | None |
+| Project Settings (.asset) | **Deterministic** | Normalize GUIDs |
+| Scene Files (.unity) | **Conditionally Deterministic** | Serialize order enforcement |
+| Prefabs (.prefab) | **Conditionally Deterministic** | GUID determinism |
+| Unity Build (AAB/IPA) | **Equivalent** | Timestamp normalization |
+| Asset Bundles | **Equivalent** | Compression settings lock |
+| Editor Logs | **Non-Deterministic** | Exclude from capsule |
+
+### E.3 Equivalence Testing Framework
+
+```csharp
+public class BuildEquivalenceValidator
+{
+    public async Task<EquivalenceReport> ValidateBuildsAsync(
+        string originalBuildPath,
+        string replayBuildPath,
+        BuildTarget target)
+    {
+        var report = new EquivalenceReport();
+
+        if (target == BuildTarget.Android)
+        {
+            // Extract AAB contents
+            var original = await ExtractAabAsync(originalBuildPath);
+            var replay = await ExtractAabAsync(replayBuildPath);
+
+            // Compare normalized contents
+            report.DexFilesMatch = CompareDexFiles(original.DexFiles, replay.DexFiles);
+            report.ResourcesMatch = CompareResources(original.Resources, replay.Resources);
+            report.ManifestMatch = CompareManifests(
+                original.Manifest,
+                replay.Manifest,
+                ignoreFields: new[] { "platformBuildVersionCode", "compileSdkVersionCodename" });
+
+            report.Equivalent = report.DexFilesMatch && report.ResourcesMatch && report.ManifestMatch;
+        }
+
+        return report;
+    }
+
+    private bool CompareDexFiles(List<byte[]> original, List<byte[]> replay)
+    {
+        // DEX files should be bytewise identical if IL2CPP settings locked
+        return original.SequenceEqual(replay);
+    }
+}
+
+public record EquivalenceReport(
+    bool DexFilesMatch,
+    bool ResourcesMatch,
+    bool ManifestMatch,
+    bool Equivalent,
+    List<string> Differences
+);
+```
+
+***
+
+## Appendix F: Testing Specification
+
+### F.1 Test Type Definitions
+
+#### F.1.1 Smoke Tests (Required for C2)
+
+**Purpose:** Verify core systems functional
+**Execution:** Unity Test Runner, PlayMode
+**Pass Criteria:**
+```csharp
+[UnityTest]
+public IEnumerator SmokeTest_SceneLoads()
+{
+    SceneManager.LoadScene("MainGame");
+    yield return null; // Wait 1 frame
+
+    Assert.IsNotNull(GameObject.Find("Player"), "Player object must exist");
+    Assert.IsNotNull(GameObject.Find("GameManager"), "GameManager must exist");
+
+    // Verify no exceptions in log
+    LogAssert.NoUnexpectedReceived();
+}
+
+[UnityTest]
+public IEnumerator SmokeTest_CoreLoopExecutes()
+{
+    var player = GameObject.Find("Player").GetComponent<PlayerController>();
+    var initialScore = player.Score;
+
+    // Simulate 10 seconds of gameplay
+    for (int i = 0; i < 600; i++) // 60fps * 10s
+    {
+        player.Update();
+        yield return null;
+    }
+
+    Assert.Greater(player.Score, initialScore, "Score must increase during gameplay");
+}
+```
+
+#### F.1.2 Golden Path Tests
+
+**Purpose:** Validate player journey from start to win/lose
+**Execution:** Automated playthrough
+**Pass Criteria:**
+```csharp
+[UnityTest]
+public IEnumerator GoldenPath_CompleteLevel()
+{
+    var game = StartGame();
+
+    // Simulate winning inputs
+    yield return SimulateWinningPlaythrough(game);
+
+    Assert.IsTrue(game.IsLevelComplete, "Level must be completable");
+    Assert.IsTrue(game.Score > 0, "Score must be earned");
+    Assert.IsTrue(game.VictoryScreenShown, "Victory screen must display");
+}
+
+[UnityTest]
+public IEnumerator GoldenPath_LoseAndRestart()
+{
+    var game = StartGame();
+
+    // Simulate losing scenario
+    yield return SimulateLosingPlaythrough(game);
+
+    Assert.IsTrue(game.IsGameOver, "Game must end on loss condition");
+    Assert.IsTrue(game.RestartButtonVisible, "Restart option must be available");
+
+    game.Restart();
+    yield return null;
+
+    Assert.IsFalse(game.IsGameOver, "Game must reset after restart");
+}
+```
+
+#### F.1.3 Performance Budget Tests
+
+**Purpose:** Enforce frame time and memory budgets
+**Execution:** Profiler instrumentation
+**Pass Criteria:**
+```csharp
+[UnityTest, Performance]
+public IEnumerator PerformanceTest_FrameTime()
+{
+    var game = StartGame();
+    var frameTimes = new List<float>();
+
+    for (int i = 0; i < 600; i++) // 10 seconds
+    {
+        frameTimes.Add(Time.deltaTime * 1000); // ms
+        yield return null;
+    }
+
+    var avgFrameTime = frameTimes.Average();
+    var p95FrameTime = frameTimes.OrderBy(x => x).ElementAt((int)(frameTimes.Count * 0.95));
+
+    Assert.Less(avgFrameTime, 16.67f, "Average frame time must be <16.67ms (60fps)");
+    Assert.Less(p95FrameTime, 33.33f, "P95 frame time must be <33.33ms (30fps floor)");
+}
+
+[UnityTest, Performance]
+public IEnumerator PerformanceTest_MemoryBudget()
+{
+    var initialMemory = Profiler.GetTotalAllocatedMemoryLong();
+
+    var game = StartGame();
+    yield return RunGameplayLoop(duration: 60); // 1 minute
+
+    var finalMemory = Profiler.GetTotalAllocatedMemoryLong();
+    var memoryGrowth = (finalMemory - initialMemory) / 1024 / 1024; // MB
+
+    Assert.Less(memoryGrowth, 50, "Memory growth must be <50MB over 1 minute");
+}
+```
+
+### F.2 Test Execution Requirements
+
+**Checkpoint C2 Evidence Bundle:**
+```json
+{
+  "checkpointId": "C2",
+  "testResults": {
+    "smokeTests": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "goldenPathTests": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "performanceTests": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "warnings": [
+        "P95 frame time 28.4ms, approaching 30ms threshold"
+      ]
+    }
+  },
+  "evidenceArtifacts": [
+    "reports/junit-report.xml",
+    "reports/performance-profile.json",
+    "logs/Editor.log"
+  ],
+  "status": "PASS"
+}
+```
+
+### F.3 Compliance Validation Tests
+
+#### F.3.1 Permission Mismatch Detection
+
+```csharp
+[Test]
+public void ComplianceTest_NoUnauthorizedPermissions()
+{
+    var manifest = LoadAndroidManifest("Plugins/Android/AndroidManifest.xml");
+    var declaredPermissions = manifest.GetPermissions();
+
+    var expectedPermissions = new HashSet<string>
+    {
+        "android.permission.INTERNET", // If dataCollection != "none"
+        "android.permission.ACCESS_NETWORK_STATE"
+    };
+
+    var unexpectedPermissions = declaredPermissions.Except(expectedPermissions);
+
+    Assert.IsEmpty(unexpectedPermissions,
+        $"Unexpected permissions detected: {string.Join(", ", unexpectedPermissions)}");
+}
+```
+
+#### F.3.2 SDK Detection
+
+```csharp
+[Test]
+public void ComplianceTest_AdsSDKMatchesIntake()
+{
+    var intake = LoadIntake();
+    var detectedSdks = ScanForAdsSdks();
+
+    if (intake.Monetization.AdsProvider == "none")
+    {
+        Assert.IsEmpty(detectedSdks, "No ads SDK should be present when adsProvider=none");
+    }
+    else if (intake.Monetization.AdsProvider == "admob")
+    {
+        Assert.Contains("com.google.android.gms.ads", detectedSdks);
+    }
+}
+
+private List<string> ScanForAdsSdks()
+{
+    // Scan for known ads SDK package patterns
+    var sdks = new List<string>();
+
+    if (Directory.Exists("Assets/Plugins/Android"))
+    {
+        var files = Directory.GetFiles("Assets/Plugins/Android", "*.aar", SearchOption.AllDirectories);
+        foreach (var file in files)
+        {
+            if (file.Contains("admob") || file.Contains("google-ads"))
+                sdks.Add("com.google.android.gms.ads");
+        }
+    }
+
+    return sdks;
+}
+```
+
+### F.4 Test Failure Semantics
+
+**Node Failure Policy:**
+```json
+{
+  "nodeId": "N5",
+  "op": "UNITY_TESTS",
+  "failureSemantics": {
+    "onTestFailure": "HALT_EXECUTION",
+    "retryPolicy": {
+      "maxRetries": 2,
+      "backoffSeconds": [10, 30],
+      "retryableErrors": [
+        "UnityException: Timeout waiting for scene load",
+        "OutOfMemoryException"
+      ]
+    },
+    "rollbackBehavior": "PRESERVE_LOGS_DISCARD_ARTIFACTS",
+    "notificationTargets": ["team-qa@dodge.com"]
+  }
+}
+```
+
+***
+
+## Appendix G: Complete Node Contracts Reference
+
+### G.1 Node Contract Template
+
+```json
+{
+  "nodeId": "N{X}",
+  "op": "OPERATION_NAME",
+  "inputs": {
+    "inputName": {
+      "type": "json|binary|directory",
+      "schema": "SchemaName",
+      "optional": false,
+      "validation": "Schema validation + custom rules"
+    }
+  },
+  "outputs": {
+    "outputName": {
+      "type": "json|binary|directory",
+      "schema": "SchemaName",
+      "deterministicHash": true|false
+    }
+  },
+  "preconditions": [
+    "Human-readable condition that must be true before execution"
+  ],
+  "postconditions": [
+    "Human-readable guarantee after successful execution"
+  ],
+  "evidenceRequired": [
+    "List of files that prove success"
+  ],
+  "properties": {
+    "idempotent": true|false,
+    "pure": true|false,
+    "sideEffecting": false|true
+  },
+  "resourceBudget": {
+    "timeoutSeconds": 300,
+    "maxMemoryMb": 4096,
+    "maxDiskMb": 10240,
+    "requiresNetwork": false,
+    "requiresGpu": false
+  },
+  "failureSemantics": {
+    "retryable": true|false,
+    "maxRetries": 3,
+    "backoffStrategy": "exponential",
+    "rollbackBehavior": "delete-outputs"
+  }
+}
+```
+
+### G.2 Complete Node Catalog (N0-N12)
+
+**[Complete JSON definitions for all 13 canonical nodes would go here - N0 through N12, each following the template above with Unity-specific details. Due to length, showing abbreviated example:]**
+
+```json
+{
+  "nodeId": "N6",
+  "op": "UNITY_BUILD_ANDROID_AAB",
+  "inputs": {
+    "unityProject": {
+      "type": "directory",
+      "schema": "UnityProjectStructure",
+      "validation": "Project must compile with zero errors"
+    },
+    "androidBuildConfig": {
+      "type": "json",
+      "schema": "AndroidBuildConfig",
+      "validation": "targetSdkVersion >= 35"
+    },
+    "keystoreRef": {
+      "type": "string",
+      "schema": "VaultReference",
+      "validation": "Must match pattern vault://secrets/android/*"
+    }
+  },
+  "outputs": {
+    "androidAab": {
+      "type": "binary",
+      "schema": "AndroidAppBundle",
+      "deterministicHash": false,
+      "validation": "bundletool validate"
+    },
+    "buildReport": {
+      "type": "json",
+      "schema": "UnityBuildReport",
+      "deterministicHash": true
+    },
+    "mapping": {
+      "type": "text",
+      "schema": "ProguardMapping",
+      "optional": true
+    }
+  },
+  "preconditions": [
+    "Checkpoint C2 passed",
+    "Android SDK 35 available",
+    "Keystore accessible via secretsRef",
+    "Unity project compiles"
+  ],
+  "postconditions": [
+    "AAB file created and valid",
+    "Build report shows success",
+    "Target API level = 35",
+    "All gradle tasks succeeded"
+  ],
+  "evidenceRequired": [
+    "builds/android/app-release.aab",
+    "reports/buildreport.json",
+    "logs/gradle-build.log",
+    "logs/Editor.log"
+  ],
+  "properties": {
+    "idempotent": false,
+    "pure": false,
+    "sideEffecting": false
+  },
+  "resourceBudget": {
+    "timeoutSeconds": 1800,
+    "maxMemoryMb": 8192,
+    "maxDiskMb": 20480,
+    "requiresNetwork": true,
+    "requiresGpu": false
+  },
+  "failureSemantics": {
+    "retryable": false,
+    "rollbackBehavior": "preserve-logs-delete-aab"
+  }
+}
+```
+
+***
+
+## Appendix H: MetaDAG Examples
+
+### H.1 Parallel Workstream MetaDAG
+
+```json
+{
+  "metaDagId": "MD-UNITY-SHIP-MVP",
+  "version": "2.31",
+  "subDags": [
+    {
+      "id": "SubDAG-Design",
+      "nodes": ["N0", "N1", "N2_DESIGN_DOC"],
+      "outputs": ["design-doc.md", "feature-lock.json"]
+    },
+    {
+      "id": "SubDAG-Build",
+      "dependencies": ["SubDAG-Design"],
+      "nodes": ["N2", "N3", "N4", "N5", "N6"],
+      "outputs": ["builds/android/app-release.aab", "junit-report.xml"]
+    },
+    {
+      "id": "SubDAG-Store",
+      "dependencies": ["SubDAG-Design"],
+      "nodes": ["N8_STORE_PACKET"],
+      "outputs": ["store-packet/"]
+    },
+    {
+      "id": "SubDAG-Release",
+      "dependencies": ["SubDAG-Build", "SubDAG-Store"],
+      "nodes": ["N10", "N11", "N12"],
+      "outputs": ["release-candidate.zip"]
+    }
+  ],
+  "mergeGates": [
+    {
+      "id": "MG1",
+      "mergingSubDags": ["SubDAG-Build", "SubDAG-Store"],
+      "conflictResolution": {
+        "Assets/": "SubDAG-Build wins",
+        "store-packet/": "SubDAG-Store wins"
+      },
+      "approvalRequired": true
+    }
+  ]
+}
+```
+
+***
+
+## Appendix I: Platform Requirements Matrix (2026)
+
+### I.1 Android (Google Play)
+
+| Requirement | Value | Enforcement Node | Failure Mode |
+|-------------|-------|------------------|--------------|
+| Target SDK | API 35 | `N6:UNITY_BUILD_ANDROID_AAB` | Build fails |
+| Min SDK | API 24+ | `N6:UNITY_BUILD_ANDROID_AAB` | Build succeeds, store warns |
+| 64-bit Support | ARM64 required | `N6` | Store rejects |
+| Privacy Policy URL | Required if ads/analytics | `N8:STORE_PACKET_GENERATE` | C3 fails |
+| Data Safety Form | Required | `N8` | C3 fails |
+| Permissions Justification | Required for sensitive perms | `N9:COMPLIANCE_VALIDATE` | Store delays |
+
+### I.2 iOS (App Store)
+
+| Requirement | Value | Enforcement Node | Failure Mode |
+|-------------|-------|------------------|--------------|
+| Min iOS Version | 13.0+ recommended | `N7:UNITY_BUILD_IOS_XCODE` | Build warns |
+| Xcode Version | 15.0+ for April 2026 | `N7` | Build fails |
+| Privacy Manifest | Required | `N9:COMPLIANCE_VALIDATE` | App Review rejects |
+| App Tracking Transparency | If tracking | `N9` | App Review rejects |
+| TestFlight Beta Review | Recommended | `G_TESTFLIGHT` | Manual gate |
+
+***
+
+## Appendix J: Troubleshooting Decision Trees
+
+### J.1 "Build Failed" Diagnostic
+
+```
+BUILD FAILED (N6)
+│
+├─> Error contains "SDK not found"
+│   └─> Check: Android SDK 35 installed?
+│       ├─> No → Install via Unity Hub
+│       └─> Yes → Check ANDROID_HOME env var
+│
+├─> Error contains "Keystore not found"
+│   └─> Check: keystoreRef valid?
+│       ├─> secretsVault.ExistsAsync(keystoreRef)
+│       └─> Node N6 has permission to access secret?
+│
+├─> Error contains "Compilation failed"
+│   └─> Check: Did N5 (tests) pass?
+│       ├─> No → Fix test failures first
+│       └─> Yes → Check Editor.log for errors
+│
+└─> Error contains "Out of memory"
+    └─> Check: resourceBudget.maxMemoryMb sufficient?
+        └─> Increase to 12288 MB for IL2CPP builds
+```
+
+### J.2 "Checkpoint C3 Failed" Diagnostic
+
+```
+CHECKPOINT C3 FAILED (Store-Ready)
+│
+├─> Missing required evidence: "store-packet/metadata/app-metadata.json"
+│   └─> Node N8 did not execute
+│       └─> Check: Was N8 in the plan?
+│
+├─> Completeness report shows TBD tokens
+│   └─> Fields: ["shortDescription"]
+│       └─> Update intake with actual description
+│
+├─> Privacy policy URL unreachable
+│   └─> Verify: compliance.privacyPolicyUrl returns 200
+│
+└─> Screenshot count insufficient
+    └─> Android: 2 provided, 2 required → PASS
+    └─> iOS: 1 provided, 2 required → FAIL
+        └─> Generate additional screenshot or update requirement
+```
+
+***
+
+## Appendix K: Reference Implementation Checklist
+
+### K.1 Minimum Viable Arena Implementation
+
+**Phase 1: Chat-Only (Weeks 1-2)**
+- [ ] IntakeV2.Unity3D schema validator
+- [ ] CabDriver plan generator (basic DAG)
+- [ ] Node contract type-checker
+- [ ] Checkpoint evidence requirement generator
+- [ ] JSON Schema validation engine
+- [ ] Human-readable execution scripts (bash/PowerShell)
+
+**Phase 2: Core Runtime (Weeks 3-6)**
+- [ ] RunDAG orchestrator
+- [ ] Node execution sandbox (Docker/VM)
+- [ ] Vault storage backend (filesystem or S3-compatible)
+- [ ] SHA256 artifact hashing
+- [ ] JSONL event stream logger
+- [ ] Unity adapter (Hub CLI, batchmode wrappers)
+- [ ] Test runner integration (EditMode/PlayMode)
+- [ ] Build pipeline (Android AAB, iOS Xcode)
+
+**Phase 3: Production Hardening (Weeks 7-10)**
+- [ ] Secrets vault integration (HashiCorp Vault or AWS Secrets Manager)
+- [ ] Access control (user/node permissions)
+- [ ] Checkpoint gate enforcement
+- [ ] Human approval workflow
+- [ ] Store packet generator
+- [ ] Compliance validator (SDK detection, permission audit)
+- [ ] Capsule manifest generator
+- [ ] Replay recipe generator
+
+**Phase 4: Observability & Ops (Weeks 11-12)**
+- [ ] OpenTelemetry integration
+- [ ] Build analytics dashboard
+- [ ] Cost tracking (compute hours, storage)
+- [ ] SLO monitoring (build success rate, duration p50/p95)
+- [ ] Garbage collection policy
+- [ ] Audit log viewer
+
+### K.2 Production Readiness Checklist
+
+**Before First Real Project:**
+- [ ] Golden Run #1 (Hello-Ship) passes
+- [ ] Golden Run #2 (Store-Ready) passes
+- [ ] Golden Run #3 (Replay Determinism) achieves >95% artifact match
+- [ ] Secrets never logged or stored in capsules (audit verified)
+- [ ] All 13 baseline nodes (
+
+Sources
+[1] miniConcierge_v2.31_Unity3D_Arena_Specification.docx https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/ee6c2ca9-ff12-4372-9248-04c2f756e51b/miniConcierge_v2.31_Unity3D_Arena_Specification.docx
+[2] miniConcierge-v2.31-Unity3D-Arena-Specification.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/c013acde-247c-47d5-b4a0-5720c2d0dc53/miniConcierge-v2.31-Unity3D-Arena-Specification.pdf
+[3] miniConcierge-v2.31-Unity3d-Arena-pack-Whitepaper.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/45ba93e4-3231-48e7-8602-c2754b298351/miniConcierge-v2.31-Unity3d-Arena-pack-Whitepaper.pdf
+[4] MiniConcierge-v2.31-Unity3d-Arena-spec.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/97a6c704-6559-4b87-b243-da5d2e11983b/MiniConcierge-v2.31-Unity3d-Arena-spec.pdf

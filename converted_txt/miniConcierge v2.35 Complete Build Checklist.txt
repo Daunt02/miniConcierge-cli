@@ -1,0 +1,568 @@
+Alright. Re-doing it cleaner, more exhaustive, and “Copilot-prompt-ready”—with every moving part explicitly called out, including the deterministic proof loop (golden run → seal → replay → diff). This is grounded in your v2.35 Founder-Run Playbook pipeline (lint → ingest → plan → execute → seal → sign → replay → diff → report).
+And it covers the full ChatOnly + WebAllowed + ToolsAllowed app surface (S0 mission draft, DAG preview, gates, evidence, adapters, receipts, vault, export).
+
+0) Non-negotiables (definition of “done”)
+You are not “building a chat app.” You’re building:
+A ChatOnly cockpit where the entire system is usable from the chat screen alone, with embedded cards (Mission Draft, Plan/DAG, Gates, Evidence, Run Stepper, Receipt Summary).
+A WebAllowed pipeline that (a) searches/fetches, (b) snapshots sources, (c) extracts structured facts, (d) detects conflicts, (e) stores citations + hashes.
+A ToolsAllowed adapter system: catalog → connect → permission → mission binding → execution → receipts/evidence → sealing, with WRITE/TRANSACT gated by default.
+A Core runtime that makes every run auditable + replayable: append-only ledger, hash chain, phase rules, receipts, seal, replay, diff.
+A Founder Golden Run workflow where plan hash + capsule hash are stable across reruns unless evidence/inputs change.
+That’s the “v2.35 = real” bar.
+
+1) Repo + workspace bootstrap (the skeleton that everything hangs from)
+1.1 Monorepo layout (minimum)
+Create a repo layout that enforces the Web App ↔ Core boundary described in the spec.
+Recommended:
+/apps/web (ChatOnly/WebAllowed/ToolsAllowed UI)
+/services/api (HTTP API + auth + orchestration boundary)
+/services/core (deterministic engine, sealing, replay, diff, trace)
+/services/adapters (adapter manifests + connectors + op executors)
+/infra (docker compose, migrations, secrets templates)
+/schemas (JSON schemas for portal/mission/plan/receipt/capsule/adapter)
+/golden (golden capsules + manifests for conformance)
+/tests (unit/property/trace-check tests)
+/docs (spec mirrors, operator runbooks)
+1.2 Tooling & prerequisites
+Match the playbook baseline: Node ≥ 20, Docker, Git, Python 3.11 (for optional trace checker / helpers).
+1.3 Install script + developer ergonomics
+Create an install.sh / install.ps1 that:
+installs dependencies
+sets up local DB
+seeds schema
+prints miniConcierge --help works end-to-end (playbook requirement).
+
+2) Core protocols and artifacts (everything is a file with a hash)
+This is the heart. If these are sloppy, the entire system becomes vibes-based.
+2.1 Define the canonical JSON rules (CJSON)
+You need a single canonicalization function used everywhere:
+stable key order
+stable whitespace handling
+stable number encoding rules
+no implicit timestamps in hashed material
+deterministic serialization (same bytes → same hash)
+2.2 Define schemas (machine-checkable)
+Create JSON Schemas for:
+PortalConfig (aka “portal contract”) produced by lint --portal ...
+EvidenceBundle and EvidenceItem (snapshots, files, urls, notes)
+MissionPack (“pre-run contract”: outputs, acceptance checks, required evidence/adapters)
+IntakePlan (compiled DAG with step list, op bindings, effects, gates, budgets)
+Receipt (per step, including hashes, redactions, policy decision, tool I/O summary)
+ReceiptLedger (append-only index)
+Capsule (plan + bundle + receipts + outputs, with Merkle root + hash)
+AdapterManifest (catalog/ops/schemas/risk/budgets)
+Connection (OAuth/key metadata, scopes, status)
+ApprovalGate (requests/decisions/diffs)
+Trace event format (trace.jsonl events used for conformance)
+2.3 Hashing & sealing primitives
+Implement:
+hash(bytes) (SHA-256 or spec’d function)
+content-addressed storage id = hash(payload bytes)
+Merkle root over ordered artifacts for capsule sealing
+optional Ed25519 signing workflow for capsules (sign/verify commands).
+
+3) The CLI contract (your “operator interface” and the golden-run spine)
+Your playbook is explicit about the CLI stages and artifacts. Implement them exactly.
+3.1
+miniConcierge lint --portal "..."
+Goal: produce canonical PortalConfig JSON + stable config hash, and verify roundtrip name→config→name.
+Outputs:
+portal_*.json
+lint_report.json (PASS/FAIL, reasons, config hash)
+3.2
+miniConcierge ingest --bundle evidence/bundle.json
+Goal: ingest evidence items, content-address them, emit bundle hash + receipt.
+Outputs:
+bundle_*.json (resolved ids/hashes)
+rcpt_ingest_0001.json
+3.3
+miniConcierge run --portal ... --bundle ... --mission ... --plan out/intake_plan.json
+This is the “CabDriver” intake-plan build step from the playbook.
+Outputs:
+out/intake_plan.json with deterministic plan_hash
+a receipt for plan compilation
+3.4
+miniConcierge run --plan out/intake_plan.json --execute
+This is “BusDriver”: deterministic execution (no hidden mutation).
+Outputs:
+output/*
+receipts/rcpt_000X.json for each step
+receipt_ledger.jsonl index of receipts / gates
+3.5
+miniConcierge capsule seal ...
+Seal plan + bundle + receipts + outputs into a capsule with capsule_hash, validated against schema.
+3.6
+miniConcierge capsule sign / verify
+ (optional but part of spec)
+Sign capsule with Ed25519 and verify signature.
+3.7
+miniConcierge replay --capsule capsule.json
+Re-run deterministically and confirm replay hash matches original.
+3.8
+miniConcierge diff --a golden/capsule.json --b capsule.json
+Generate drift report, show exactly what changed and why.
+3.9
+miniConcierge report --capsule capsule.json
+Human-readable operator report with timeline, receipts, denials, proofs.
+
+4) The runtime model (phases, ledger, and determinism rules)
+You need an explicit state machine.
+4.1 Arena / Run phases
+Minimum phases implied by S0 + execution + sealing:
+S0 Draft (mission drafted, no side effects)
+Plan Compiled (DAG locked)
+Gate Pending (approval required)
+Running
+Paused/Stopped
+Completed
+Sealed
+Replayed/Verified
+4.2 Append-only event ledger + hash chain
+Implement an event stream where each event updates a chain hash. Your LIVE doc describes a concrete trace-checkable structure (prev hash, chain hash after, transcript/evidence hash after, phase after).
+Rule: no post-seal mutation.
+4.3 Deterministic trace emission (proof object)
+Emit trace.jsonl as first-class output for each run. The trace checker recomputes hashes step-by-step and verifies valid transitions.
+4.4 Property-based invariants
+Add property tests that randomly generate action sequences and assert:
+no illegal phase transition
+no post-seal mutation
+settlement requires PASS
+version pins stable
+drift points emitted on mismatch
+
+5) Governance, policy, gates (store-safe + reality-safe)
+5.1 Policy engine
+You need a server-side policy evaluator that returns “allowed/denied + why” per step. Playbook calls out “Sentinel” policy gate and a default policy with no-web/read-only/PII redaction constraints.
+5.2 RBAC/ABAC and approvals
+Implement:
+roles: Admin / Operator / Viewer (minimum)
+permissions: run, approve_write, connect_adapter, view_vault, export_capsule
+approval workflow: required by default for WRITE/TRANSACT
+“diff preview” in the gate card (what will change)
+5.3 Gate objects stored + auditable
+Every approval decision is an artifact in the ledger and visible in audit log UI.
+
+6) WebAllowed subsystem (search → snapshot → extract → cite → conflict)
+Build it as a pipeline that produces evidence objects.
+6.1 Search
+query record
+result list with credibility hints (UI-visible)
+store result set hash
+6.2 Fetch + snapshot
+snapshot stored (HTML/text/PDF)
+url + capture timestamp
+content hash
+never submit forms / logins by default
+6.3 Extraction
+structured JSON facts + highlights
+citations list bound to exact snapshots
+6.4 Conflict detection
+detect disagreements between sources and show “2 sources disagree”
+6.5 Receipt per web op
+Even web fetches produce receipts (system requirement).
+
+7) ToolsAllowed adapters (catalog → connect → bind → execute → prove)
+Your PRD explicitly defines adapters as pluggable capabilities with manifests, permissions, evidence/receipt formats, and risk tiers.
+7.1 Adapter manifest standard
+Each adapter must declare:
+operations with op_id
+effect: READ | WRITE | TRANSACT
+input/output schemas
+scopes required
+evidence requirements
+rate limits + cost estimate
+7.2 Connection & consent
+Implement connect flow (OAuth / API keys / webhook secrets), store tokens in server vault (never browser), show scopes, revoke/rotate, per-workspace enable/disable.
+7.3 Execution sandbox
+server-side tool execution only
+token vault references only
+retries with modified constraints
+pause/stop controls
+7.4 Receipts for every tool call
+Receipt must include:
+op_id
+effect
+redacted inputs/outputs
+evidence ids produced
+policy decision result
+timing/cost
+
+8) Missions + Runs (product objects the user experiences)
+8.1 Missions
+A Mission is a saved intent + constraints + required outputs + acceptance checks (pre-run contract, S0).
+8.2 Runs
+A Run is an execution attempt of a mission → compiled plan → executed steps → receipts → sealed capsule.
+8.3 Plan compilation rules
+deterministic compilation given same portal config + bundle + mission pack
+plan locking (“Lock Plan” in UI)
+budgets computed before execution
+
+9) Data model + persistence (DB + object storage + indexes)
+Even if you swap Supabase/SQLite/etc later, the entities must exist.
+9.1 Tables / entities (minimum)
+users, workspaces, roles, memberships
+portal_configs (hash, json, created_by)
+missions (missionpack json, required adapters, constraints)
+runs (run_id, mission_id, status, hashes, timestamps)
+plans (plan_hash, plan_json, run_id)
+steps (step_id, run_id, op_id, effect, status)
+approvals (gate_id, step_id, decision, approver, diff)
+receipts (receipt_id, step_id, receipt_hash, receipt_json, redaction refs)
+evidence_items (evidence_id, type, url/path, content_hash, metadata)
+snapshots (storage pointers, content hash)
+citations (run_id, evidence_id, quote ranges / anchors)
+adapter_catalog (manifest json, version, verified badge)
+adapter_connections (workspace_id, adapter_id, vault_ref, scopes)
+audit_log (who did what, when)
+capsules (capsule_hash, merkle_root, signature, storage ref)
+golden_manifests (known-good hashes for conformance)
+9.2 Storage
+object storage for snapshots, outputs, capsules
+DB keeps metadata + hashes + pointers
+
+10) UI build (ChatOnly cockpit is the “main app”)
+Your spec is explicit: the chat screen must render embedded system cards.
+10.1 /chat route: required subcomponents
+message stream
+composer with toggles: WebAllowed, ToolsAllowed, budget caps
+context rail: active mission, S0 state, adapter chips, budget meter, run controls
+10.2 Cards inside chat stream (must exist)
+S0 Mission Draft Card (edit, compile plan, run, dry run)
+Plan/DAG Preview Card (step list, effects, gates, edit/lock/run)
+Approval Gate Card (reason + diff preview + approve/deny)
+Run Stepper Card (live status, pause/stop/retry)
+Evidence Bundle Card (sources list + snapshot links)
+10.3 Optional tabs (still useful)
+Missions / Runs / Adapters / Vault, but do not allow “dead buttons” that don’t correspond to real backend objects.
+
+11) API layer (the boundary between UI and Core)
+Define endpoints for:
+11.1 Portal / linting
+POST /portal/lint
+GET /portal/:hash
+11.2 Evidence
+POST /evidence/ingest
+POST /web/search
+POST /web/fetch
+GET /evidence/:id
+GET /snapshot/:id
+11.3 Missions
+POST /missions
+GET /missions
+GET /missions/:id
+POST /missions/:id/compile (produces plan)
+11.4 Runs
+POST /runs (start)
+POST /runs/:id/pause
+POST /runs/:id/stop
+POST /runs/:id/retry-step/:stepId
+GET /runs/:id
+GET /runs/:id/receipts
+GET /runs/:id/trace
+11.5 Governance
+POST /gates/:id/approve
+POST /gates/:id/deny
+11.6 Capsules
+POST /capsules/seal
+POST /capsules/sign
+POST /capsules/verify
+POST /capsules/replay
+POST /capsules/diff
+GET /capsules/:hash
+
+12) Conformance + “proof in CI” (the system that prevents drift)
+Your LIVE whitepaper spells out the practical proof workflow: trace checking + property tests + optional TLA+ bounded checks.
+12.1 Trace checker
+Implement a checker that:
+recomputes chain hash step-by-step
+recomputes transcript/evidence hashes
+verifies phase transitions valid
+ensures seal locks receipts
+12.2 Golden run manifest
+Store a known-good capsule + plan hash(s) and enforce:
+rerun with same inputs must match
+any mismatch fails CI unless explicitly accepted
+12.3 Property-based tests
+Add randomized action sequences and verify invariants always hold.
+
+13) Founder Golden Run pipeline (the operational “spine”)
+This is your canonical operator sequence (the playbook literally gives the one-liner run).
+Implement and document as:
+portal lint
+evidence ingest
+plan compile (deterministic plan hash)
+execute (deterministic receipts)
+seal capsule (+ optional sign)
+replay verify
+diff against golden
+operator report
+Also document timing expectations and determinism evidence (same capsule hash across reruns).
+
+14) Deployment + security minimums
+14.1 Secrets & vaulting
+no secret keys in browser (hard requirement)
+server-side vault refs only
+rotate/revoke flows
+14.2 Environments
+local dev (docker compose)
+staging
+prod
+14.3 Observability
+request logs
+run/step metrics (durations, failures)
+audit log export
+
+15) “Minimum viable complete product” (MVCP) checklist
+Your PRD explicitly lists the smallest complete set—use it as a gate.
+Must exist:
+Chat screen + S0 mission card
+web search/fetch + evidence bundles
+adapter catalog + connect flow
+run console stepper
+approvals for WRITE/TRANSACT
+receipts + evidence vault + export packet
+If any of those are missing, you don’t have miniConcierge—you have a demo.
+
+If you want this to be directly usable as Copilot prompts, the next best move is for me to convert the above into:
+a file-by-file scaffold map (exact folders + filenames + responsibilities),
+plus one Copilot mega-prompt per file (inputs/outputs, invariants, tests, and acceptance criteria embedded).
+That conversion is deterministic and mechanical from this checklist, and it’ll make Copilot behave like a disciplined compiler instead of a caffeinated poet.
+
+Below is the extended, no-missing-pieces checklist for adding ScrapeAllowed to miniConcierge v2.35—plugged into the same deterministic spine: Plan → Gate → Execute → Receipt → Evidence → Seal → Replay → Diff.
+ScrapeAllowed is basically WebAllowed with teeth: it can crawl, render, paginate, follow links, and build a structured corpus—so you must treat it as a high-risk capability with stricter governance, stronger evidence capture, and tighter replay rules.
+
+A) Define ScrapeAllowed precisely (capability boundary)
+A1) ScrapeAllowed vs WebAllowed (hard boundary)
+WebAllowed: user-initiated search/fetch of a small set of pages, snapshot + extract.
+ScrapeAllowed: automated, multi-request collection: crawling, link-following, pagination, rendering, structured extraction at scale.
+Rule: ScrapeAllowed must be an explicit portal flag (e.g., miniConcierge v2.35 ChatOnly+WebAllowed+ScrapeAllowed) and must alter default policy. (No “implicit scrape because user asked nicely.”)
+A2) Effect classes per scrape operation
+Scrape ops are usually READ, but treat them as “High-impact READ”:
+READ_LOW: single fetch
+READ_HIGH: crawling / multi-fetch / rendering / automated traversal
+WRITE/TRANSACT: still gated like before
+This matters for gating, budgets, and audit.
+
+B) Add new policy layer: ScrapePolicy (the “rules of the web jungle”)
+B1) Mandatory policy object additions
+Extend policy.schema.json with a scrape_policy block:
+allowed_domains[] / blocked_domains[]
+max_depth
+max_pages
+max_bytes_total
+max_runtime_seconds
+max_concurrency
+rate_limit_per_domain (req/min)
+respect_robots_txt: true/false (default true)
+user_agent_policy (fixed UA string or UA pool)
+allow_rendering: true/false (default false unless explicitly enabled)
+allow_login: false (default false)
+allow_form_submit: false (default false)
+allow_file_download_types[] (e.g., pdf only)
+pii_redaction_profile (if you ever store extracted text)
+data_retention (how long snapshots persist)
+anti_bot_evasion: prohibited|allowed_with_approval (default prohibited)
+Important: This policy must be hashed and bound into the capsule (so changing scrape limits changes capsule validity).
+B2) Mandatory gating rules for ScrapeAllowed
+Add new gate types:
+S1 Domain Gate: Are all target domains permitted?
+S2 Scope Gate: Does the crawl scope exceed mission constraints?
+S3 Robots Gate: robots.txt status captured and decision logged.
+S4 Budget Gate: pages/bytes/runtime/concurrency caps approved.
+S5 Rendering Gate: if JS rendering is requested, require explicit approval.
+S6 Login/Form Gate: if any auth or form submission is requested, require explicit approval (default deny).
+S7 Data Sensitivity Gate: if extraction includes emails/phones/etc, require approval or apply redaction + log it.
+All gate decisions produce gate receipts just like tool calls.
+
+C) Introduce the ScrapePlan: deterministic crawl specification
+C1) Extend IntakePlan/DAG node types
+Add node types (internal ops or adapter ops):
+scrape.seed (initial URLs + scope)
+scrape.robots_check
+scrape.fetch (static HTML)
+scrape.render_fetch (JS rendered)
+scrape.parse_links
+scrape.enqueue (deterministic queue)
+scrape.extract (schema-bound extraction)
+scrape.normalize (canonicalization)
+scrape.package_bundle (evidence bundle creation)
+scrape.index (optional local index artifact)
+C2) Deterministic crawl queue rules (non-negotiable)
+You need a “crawl queue ordering” that’s deterministic:
+Normalize URLs (scheme, host casing, remove fragments, stable query sort if allowed)
+Deduplicate by normalized URL hash
+Sort frontier by a stable key (e.g., url_hash asc, or depth asc then url_hash asc)
+Enforce strict depth, max pages, allowed patterns
+Record queue state transitions as events (optional but recommended)
+This prevents “same mission, different crawl order” drift.
+C3) ScrapePlan schema
+Create scrape_plan.schema.json or embed into IntakePlan nodes, including:
+seeds[]
+scope: allowlist patterns, deny patterns
+crawl_limits: depth/pages/bytes/runtime
+fetch_mode: static|rendered
+render_profile: viewport, wait conditions, timeout
+extraction_spec: fields + JSON schema for output
+evidence_capture: what artifacts to store per page (html, text, screenshot, headers, timing)
+
+D) Implement ScrapeAllowed adapter(s) as a sandboxed executor
+D1) Adapter catalog entries
+Add a ScraperAdapter manifest with ops:
+scrape.run (or broken into smaller ops)
+scrape.fetch_static
+scrape.fetch_rendered
+scrape.extract_structured
+scrape.snapshot_store
+Each op must define:
+input schema
+output schema
+effect class = READ_HIGH
+evidence requirements
+D2) Execution environment (strong recommendation)
+For ScrapeAllowed, the sane architecture is:
+C# Core (planner, gating, receipts, sealing)
+Python sidecar for scraping/rendering (Playwright, BeautifulSoup, readability, etc.)
+Core calls sidecar via HTTP/gRPC
+Sidecar returns only:
+structured JSON outputs
+artifact pointers (content-addressed)
+metrics
+Sidecar must never directly mutate DB unless you deliberately grant it.
+D3) Sandbox + resource control
+Must enforce:
+process-level timeouts
+max concurrency
+memory ceiling
+file system sandbox (no arbitrary reads)
+network egress restrictions (domain allowlist)
+disable dangerous browser capabilities by default (downloads, prompts)
+
+E) Evidence capture: turn scraping into court-admissible artifacts
+ScrapeAllowed is useless without receipts/evidence that prove what happened.
+E1) Define the PageSnapshot artifact type
+For each fetched page store:
+url, normalized_url
+fetch_time_utc (and optionally logical time)
+status_code
+headers (redacted if needed)
+final_url (redirect chain)
+content_hash of raw HTML
+text_hash (extracted visible text)
+optional screenshot_hash (especially for rendered)
+robots_result (allowed/disallowed + raw robots hash)
+timings (dns/connect/ttfb/render)
+fetch_mode (static/rendered)
+tool_version (browser version, playwright version)
+E2) Define the CrawlEvidenceBundle type
+A crawl produces a bundle:
+crawl_id
+seed_hash
+policy_hash
+scrape_plan_hash
+page_snapshots[] (list of hashes)
+extraction_outputs[] (structured JSON artifacts)
+summary_metrics (pages fetched, bytes, runtime, errors)
+E3) Receipts per fetch (granularity rule)
+Minimum receipts:
+One receipt per page fetch (or per batch if you accept batch receipts—but then you must include per-page hashes inside the receipt payload).
+One receipt for crawl summary.
+One receipt for extraction outputs.
+
+F) Replay and diff for ScrapeAllowed (the hard part)
+Real web content changes. Determinism must be reframed as:
+F1) Two replay modes
+Add replay_mode to capsule/run:
+Offline Replay (Strict): re-run extraction using stored snapshots only.
+No network calls.
+Must reproduce extraction outputs exactly.
+Online Replay (Best-effort): re-fetch pages and compare drift.
+Produces a drift report (expected!)
+F2) Capsule sealing rules for ScrapeAllowed
+When sealing, include:
+scrape_plan_hash
+policy_hash
+merkle root of all page_snapshot_hashes
+merkle root of extraction outputs
+toolchain versions (playwright/browser) as metadata
+F3) Drift classification for diff reports
+Extend diff report types:
+DRIFT_CONTENT_CHANGED (page HTML hash differs)
+DRIFT_RENDER_CHANGED (render screenshot/text differs)
+DRIFT_EXTRACTION_CHANGED (structured output differs)
+DRIFT_POLICY_CHANGED (policy hash differs)
+DRIFT_TOOLCHAIN_CHANGED (browser version etc)
+DRIFT_ORDERING_CHANGED (queue order differs—should never happen if deterministic rules are correct)
+This makes drift actionable, not mysterious.
+
+G) UI requirements for ScrapeAllowed (ChatOnly still rules)
+G1) New UI cards / panels
+Inside Chat stream:
+Scrape Scope Card: shows seeds, allowed domains, depth/pages limits, patterns.
+Crawl Queue Card: shows frontier size, fetched count, errors.
+Snapshot Viewer Card: per-page snapshot with hashes, screenshot, extracted text, headers.
+Extraction Output Card: structured JSON with citations pointing to snapshots.
+Drift Report Card: compares previous crawl vs new crawl.
+G2) Mandatory controls
+“Dry-run crawl” (shows what would be fetched, without fetching)
+Pause/stop crawl
+Domain allowlist editor (policy-managed)
+Rendering toggle (requires approval gate)
+
+H) API endpoints to add
+H1) Scrape planning + execution
+POST /scrape/plan → returns scrape_plan_hash
+POST /scrape/run → starts crawl run (returns run_id)
+GET /scrape/run/:id/status
+POST /scrape/run/:id/pause
+POST /scrape/run/:id/stop
+H2) Evidence access
+GET /scrape/crawl/:crawl_id/bundle
+GET /scrape/page/:page_snapshot_hash
+GET /scrape/page/:hash/screenshot
+GET /scrape/page/:hash/html
+GET /scrape/page/:hash/text
+H3) Replay / diff
+POST /scrape/replay/offline
+POST /scrape/replay/online
+POST /scrape/diff
+
+I) Testing & CI conformance for ScrapeAllowed
+I1) Unit tests
+URL normalization
+deterministic queue ordering
+scope pattern matching
+policy enforcement (blocked domains rejected)
+robots parsing + evidence capture
+I2) Integration tests (local deterministic fixtures)
+Use a local test site (static HTML served by container) with known pages:
+Crawl results should produce identical snapshot hashes run-to-run.
+Offline replay must reproduce extraction outputs byte-for-byte.
+I3) Golden run additions
+Add a ScrapeAllowed golden run:
+Crawl the local fixture site
+Seal capsule
+Offline replay must PASS
+Diff against golden must be empty
+I4) Drift tests (explicit)
+Run “online replay” against a page designed to change and verify drift is classified correctly.
+
+J) Security & “don’t accidentally become malware” guardrails
+ScrapeAllowed must hard-deny by default:
+login attempts
+form submission
+file downloads outside allowlist
+cross-domain jumps not allowed by policy
+attempts to scrape private/internal IP ranges
+scraping with evasion modes unless explicit approval
+Also:
+redact secrets from headers/cookies
+never store raw credentials in receipts/evidence (store vault refs)
+
+K) Practical implementation recommendation (ties to your earlier question)
+If you implement ScrapeAllowed in v2.35, the most robust setup is:
+C#: planner, policy gates, run ledger, receipts, sealing, replay/diff
+Python sidecar: Playwright-based rendering + snapshot capture + extraction helpers
+Determinism: enforced by queue ordering + offline replay using stored artifacts
+That gives you power without contaminating the kernel.
+
+If you want the next step, I can translate this ScrapeAllowed extension into a Copilot Prompt Pack at the granularity you actually need (one prompt per schema, service, endpoint, UI card, and test), but the checklist above is the full “nothing missing” spec-level build plan for ScrapeAllowed.

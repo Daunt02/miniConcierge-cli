@@ -1,0 +1,8 @@
+{
+  "realm": "verifier",
+  "purpose": "High-assurance verification and anchoring",
+  "agents": ["verifier", "oracle_adapter", "auditor"],
+  "governance": { "anchoring": "merkle_or_chain", "multi_sign": true },
+  "scheduling": { "type": "on-demand" },
+  "retention_days": 365
+}

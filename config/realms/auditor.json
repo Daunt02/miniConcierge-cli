@@ -1,0 +1,8 @@
+{
+  "realm": "auditor",
+  "purpose": "Internal audits, policy compliance checks, and investigations",
+  "agents": ["auditor", "reporter", "investigator_assist"],
+  "governance": { "access": "read-only", "audit_logs": true },
+  "scheduling": { "type": "on-demand_or_periodic" },
+  "retention_days": 365
+}

@@ -1,0 +1,182 @@
+Below is a whitepaper Table of Contents that cleanly captures everything discussed in this thread, but reframed at a mathematical, scientific, and systems-architecture level—not as product marketing, not as agent folklore.
+This is written as something a staff engineer, systems theorist, or safety reviewer could read without knowing miniConcierge beforehand and still evaluate its rigor.
+
+miniConcierge Sentinel Architecture Whitepaper
+A Read-Only, Contract-Governed Monitoring System for Deterministic Agent Runtimes
+
+Front Matter
+Abstract
+
+ Why monitoring systems fail without mathematical constraints, and how READ-only sentinel architectures prevent silent autonomy drift.
+Executive Summary
+
+ Sentinel as a bounded observer within a multi-phase, approval-gated intelligent runtime.
+Audience & Review Context
+Systems Architects
+Safety & Governance Reviewers
+AI Infrastructure Engineers
+Product & UX Integrity Leads
+What This Document Is — and Is Not
+Not an agent framework
+Not an automation engine
+Not a polling service
+Explicitly not a “heartbeat” abstraction
+
+Part I — The Monitoring Problem
+1. The Failure Modes of Agent Monitoring
+1.1 Polling without semantics
+1.2 Heuristic “importance” without contracts
+1.3 Silent execution via helpfulness
+1.4 Noise amplification and alert fatigue
+2. Why Observability Must Be READ-Only
+2.1 Effect classification as a safety primitive
+2.2 The impossibility of safe self-triggered execution
+2.3 Separation of observation from action
+
+Part II — Formal System Model
+3. System Phases as a Directed Acyclic Graph
+3.1 READ → PROPOSE → PLAN → EXECUTE
+3.2 Sentinel’s position in the execution DAG
+3.3 Proof that Sentinel is non-cyclic and side-effect free
+4. Effect Algebra
+4.1 Effect types: READ, WRITE, TRANSACT
+4.2 Sentinel’s allowed effect set
+4.3 Runtime enforcement of effect purity
+
+Part III — The Sentinel Contract
+5. Sentinel Contract Overview
+5.1 Purpose and scope
+5.2 Hard invariants
+5.3 Explicit non-capabilities
+6. Inputs: Observable State Space
+6.1 State snapshots as read-only projections
+6.2 Vault summaries and temporal locality
+6.3 Watchlists as explicit user intent signals
+6.4 Pending execution gates as conditional constraints
+7. Sources by Capability Mode
+7.1 ChatOnly observable surfaces
+7.2 WebAllowed bounded retrieval model
+7.3 ToolsAllowed read-only connectors
+7.4 Mode boundary enforcement
+
+Part IV — Cadence as a Mathematical Policy
+8. Time as a Constraint, Not a Loop
+8.1 Cadence as a function, not an interval
+8.2 Active windows and temporal masking
+8.3 Jitter and stochastic desynchronization
+8.4 Backoff curves and failure damping
+9. Deterministic Scheduling Guarantees
+9.1 Upper bounds on execution cost
+9.2 Token, wall-time, and I/O budgets
+9.3 Proof of bounded compute behavior
+
+Part V — Suppression Theory (Noise Control)
+10. Signal vs Noise as a Classification Problem
+10.1 Severity lattices
+10.2 Confidence thresholds
+10.3 Relevance predicates
+11. Deduplication and Temporal Grouping
+11.1 Stable dedupe keys
+11.2 Sliding windows
+11.3 Grouped alert semantics
+12. Cooldowns and Quiet-Hour Enforcement
+12.1 Cooldown functions by severity
+12.2 Quiet hours as a hard constraint
+12.3 Urgent-only exception logic
+
+Part VI — Silence Semantics
+13. Silence as a First-Class Outcome
+13.1 Why silence must be modeled
+13.2 Silence vs absence of execution
+14. True No-Op Conditions
+14.1 Conditions for non-recorded silence
+14.2 Retention minimization
+15. Recorded Silence
+15.1 Proof-of-check semantics
+15.2 Monitoring guarantees
+15.3 Recovery markers after failure
+16. Visibility Rules for Silent Runs
+16.1 Internal ledger storage
+16.2 UI suppression by default
+16.3 Explicit disclosure via monitoring views
+
+Part VII — Proposal Emission
+17. Proposal as the Sole Sentinel Output
+17.1 Proposal object schema
+17.2 Required fields and invariants
+17.3 Human-legible causality
+18. Evidence Referencing Without Action
+18.1 Evidence pointers vs execution artifacts
+18.2 Source attribution
+18.3 Temporal anchoring
+
+Part VIII — Gating and State Transitions
+19. Proposal Lifecycle State Machine
+19.1 Creation
+19.2 Review
+19.3 Approval
+19.4 Rejection
+19.5 Snooze / defer
+20. Formal Proof of Non-Execution
+20.1 Sentinel cannot transition into execution
+20.2 Planning phase as a separate authority
+20.3 Executor isolation
+
+Part IX — Safety and Governance
+21. Runtime Guardrails
+21.1 Effect enforcement checks
+21.2 Schema validation gates
+21.3 Contract violation handling
+22. Prevention of Side-Channel Actions
+22.1 Message emission prohibition
+22.2 Tool invocation blocking
+22.3 File and state mutation denial
+
+Part X — UX Implications
+23. Why Sentinel Is Invisible to Users
+23.1 No technical metaphors in UX
+23.2 Boundary-based surfacing language
+23.3 “Why this appeared” explanations
+24. Monitoring History as a Specialized View
+24.1 When proof is requested
+24.2 Separation from main workflow
+
+Part XI — Comparative Analysis
+25. Why Heartbeat-Style Systems Are Insufficient
+25.1 Polling vs contract evaluation
+25.2 Heuristic importance vs explicit thresholds
+26. Sentinel as a Governed Observer
+26.1 Structural superiority of READ-only monitoring
+26.2 Long-term system stability
+
+Part XII — Formal Properties and Guarantees
+27. Determinism
+27.1 Bounded inputs
+27.2 Bounded outputs
+28. Auditability
+28.1 Causal lineage
+28.2 Proof-of-silence
+29. Safety
+29.1 No autonomous execution
+29.2 No silent escalation
+
+Conclusion
+30. Sentinel as Infrastructure, Not Intelligence
+30.1 Observation without agency
+30.2 Governance over helpfulness
+30.3 The Sentinel–Planner–Executor triad
+
+Appendices
+A. Sentinel Contract Reference Schema
+B. Cadence Policy Examples
+C. Suppression Parameter Tables
+D. State Transition Diagrams
+
+One-line thesis for the cover
+“Sentinel observes the system.
+The system decides what to do.”
+If you want, next steps could be:
+converting this ToC into a formal PDF outline with equations
+extracting a security-review version
+or collapsing this into a 2-page executive technical brief
+But as a ToC, this is already coherent, defensible, and architecturally complete.

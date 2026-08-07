@@ -1,0 +1,612 @@
+# miniConcierge:Veo3 v1.0 System Specification
+
+## Protocol Identity
+
+```json
+{
+  "protocol_id": "MINICONCIERGE.VEO3.RUNTIME",
+  "protocol_version": "1.0.0",
+  "sigil": "MC:V3",
+  "base_protocol": "MINICONCIERGE.RUNTIME.RUNDAG v2.0",
+  "specialized_for": "video_generation_workflows",
+  "target_platform": "Google Veo3",
+  "release_date": "2026-01-04",
+  "timezone": "America/Chicago"
+}
+```
+
+## Executive Summary
+
+miniConcierge:Veo3 extends the standard miniConcierge protocol to handle video production workflows at scale. While standard miniConcierge handles text documents, code, and research briefs with 8-node DAGs, Veo3 workflows require expanded node budgets, video-specific artifact types, asset continuity tracking, and production pipeline management.[1][2][3]
+
+## Core System Adjustments
+
+### 1. Node Budget Expansion
+
+**Standard miniConcierge**:[2]
+```json
+{
+  "max_nodes": 8,
+  "max_checkpoints": 3,
+  "typical_spine": "N0-N7"
+}
+```
+
+**miniConcierge:Veo3** (REQUIRED):
+```json
+{
+  "max_nodes": 24,
+  "max_checkpoints": 4,
+  "extended_spine": "N0-N23",
+  "checkpoint_map": {
+    "CP0": "Pre-execution validation (optional)",
+    "CP1": "Prompt pack approved",
+    "CP2": "Shotlist + storyboard verified",
+    "CP3": "Video generation complete",
+    "CP4": "Post-production + QC sealed"
+  }
+}
+```
+
+**Justification**: Complex video jobs (VEO3-007 45s keynote, VEO3-015 60s investor sizzle, VEO3-031 60s tutorial) require shotlist generation (3-5 nodes), prompt pack authoring (4-6 nodes), generation coordination (2-4 nodes), and post-production (3-5 nodes).[1]
+
+### 2. Constraint Schema Extensions
+
+**Standard Constraints**:[4]
+```json
+{
+  "allow_web": false,
+  "allow_tools": false,
+  "max_tokens": 60000,
+  "evidence_scope": "this_chat_only",
+  "deterministic_policy": "seeded"
+}
+```
+
+**Veo3-Specific Additions** (NEW):
+```json
+{
+  "veo3_constraints": {
+    "duration_seconds": 15,
+    "aspect_ratio": "16:9",
+    "style": "cinematic sci-fi minimalism",
+    "frame_rate": 24,
+    "resolution": "1080p",
+    "seed_policy": "deterministic_seeded",
+    "negative_prompts": [],
+    "continuity_references": []
+  },
+  "brand_constraints": {
+    "palette": ["deep black", "neon cyan"],
+    "tone": "confident, lucid, technical",
+    "must_avoid": ["copyrighted characters", "brand logos not owned"]
+  },
+  "production_constraints": {
+    "max_shot_count": 12,
+    "min_shot_duration_sec": 1.5,
+    "transition_budget": "hard cuts only"
+  }
+}
+```
+
+### 3. Deliverables Manifest
+
+**Standard Deliverables**:[4]
+```json
+{
+  "required_artifacts": [
+    "INPUTS_NORMALIZED.json",
+    "DAG.json",
+    "RUNDAG_EXECUTION_LOG.txt",
+    "SEALED_CAPSULE.json",
+    "VAULT_INDEX_LINE.txt"
+  ],
+  "optional_artifacts": [
+    "PRD.md",
+    "FRD.md",
+    "TRD.md"
+  ]
+}
+```
+
+**Veo3 Deliverables** (EXTENDED):
+```json
+{
+  "required_artifacts": [
+    "INPUTS_NORMALIZED.json",
+    "DAG.json",
+    "RUNDAG_EXECUTION_LOG.txt",
+    "SEALED_CAPSULE.json",
+    "VAULT_INDEX_LINE.txt",
+    "veo3_prompt_pack.md",
+    "shotlist.json",
+    "manifest.json"
+  ],
+  "conditional_artifacts": {
+    "when_edit_required": ["edit_notes.md", "timing_beats.json"],
+    "when_character_used": ["character_continuity.json"],
+    "when_compliance_check": ["legal_distinctness_check.md", "brand_safety_report.md"],
+    "when_educational": ["lesson_script.md", "educational_flow.md"]
+  },
+  "video_outputs": {
+    "primary_render": "final_video.mp4",
+    "thumbnail": "thumbnail_frame.png",
+    "storyboard": "storyboard_grid.pdf",
+    "caption_file": "captions.srt"
+  }
+}
+```
+
+### 4. TUB Registry Extensions
+
+**Standard TUB Types**:[1]
+- `TUB.DOC.SECTION.WRITE.001`
+- `TUB.DAG.BUILD.001`
+- `TUB.CAPSULE.CHECKPOINT.COMMIT.001`
+
+**Veo3-Specific TUBs** (NEW):
+```
+TUB.VEO3.PROMPT.GENERATE.001       # Generate structured Veo3 prompts
+TUB.VEO3.SHOTLIST.BUILD.001        # Create shot-by-shot breakdown
+TUB.VEO3.TIMING.CALCULATE.001      # Calculate beats and transitions
+TUB.VEO3.CONTINUITY.CHECK.001      # Validate character/scene consistency
+TUB.VEO3.NEGATIVE.COMPILE.001      # Build negative prompt list
+TUB.VEO3.STYLE.TRANSFER.001        # Apply style guide to prompts
+TUB.VEO3.GENERATION.COORDINATE.001 # Interface with Veo3 API
+TUB.VEO3.QC.REVIEW.001             # Quality check rendered video
+TUB.VEO3.CAPTION.GENERATE.001      # Auto-generate captions
+TUB.VEO3.THUMBNAIL.EXTRACT.001     # Extract optimal thumbnail frame
+```
+
+### 5. Actor Role Adjustments
+
+**Lumen Provenance**  - ENHANCED:[2]
+- **Standard**: Tag claims as SOURCED/COMPUTED/INFERRED/ASSUMED
+- **Veo3**: Track visual reference sources, style guide citations, character design lineage, brand guideline compliance
+
+**Null Adversarial**  - ENHANCED:[2]
+- **Standard**: Hunt for ambiguous definitions, missing gates, security risks
+- **Veo3**: Copyright violation detection, brand safety scanning, visual continuity breaks, audio licensing gaps
+
+**Forge Packaging**  - SIGNIFICANTLY EXPANDED:[2]
+- **Standard**: Assemble PRD/FRD/TRD bundles with hashes
+- **Veo3**:
+  - Bundle video renders with metadata
+  - Generate platform-specific export variants (YouTube, TikTok, Instagram)
+  - Create asset libraries (B-roll, character sheets, style guides)
+  - Package shotlists with timecode mappings
+  - Export production-ready delivery packages
+
+**Mnemos Memory**  - ASSET VAULT:[2]
+- **Standard**: Store capsules with hash chains
+- **Veo3**:
+  - Character design registry (consistency across videos)
+  - B-roll asset library with semantic tags
+  - Prompt template versioning
+  - Style guide evolution tracking
+  - Cross-video continuity graph
+
+### 6. Checkpoint Protocol Refinement
+
+**CP1: Prompt Pack Approved** (REPLACES "Plan Approved"):
+```json
+{
+  "checkpoint_id": "CP1",
+  "purpose": "Lock creative direction before generation",
+  "required_inputs": [
+    "normalized_intake",
+    "veo3_prompt_pack.md",
+    "style_guide_applied",
+    "negative_prompts_compiled",
+    "brand_safety_initial_scan"
+  ],
+  "gates": [
+    "PROMPT_STRUCTURE_VALID",
+    "STYLE_CONSISTENCY_CHECK",
+    "DURATION_BUDGET_FEASIBLE",
+    "COPYRIGHT_PRECHECK"
+  ],
+  "pass_criteria": {
+    "all_prompts_structured": true,
+    "style_guide_compliance": ">= 95%",
+    "duration_calculated": true,
+    "no_copyright_flags": true
+  }
+}
+```
+
+**CP2: Shotlist + Storyboard Verified** (NEW):
+```json
+{
+  "checkpoint_id": "CP2",
+  "purpose": "Validate production blueprint before expensive generation",
+  "required_inputs": [
+    "shotlist.json",
+    "timing_beats.json",
+    "character_continuity_check",
+    "transition_map"
+  ],
+  "gates": [
+    "SHOT_COUNT_WITHIN_BUDGET",
+    "TIMING_ADDS_TO_TARGET_DURATION",
+    "CONTINUITY_VERIFIED",
+    "STORYBOARD_COHERENT"
+  ],
+  "pass_criteria": {
+    "total_duration_match": "+/- 2 seconds",
+    "shot_transitions_defined": true,
+    "character_consistency_score": ">= 90%",
+    "no_unresolved_dependencies": true
+  }
+}
+```
+
+**CP3: Video Generation Complete** (REPLACES "Verified Outputs"):
+```json
+{
+  "checkpoint_id": "CP3",
+  "purpose": "Verify rendered video meets specifications",
+  "required_inputs": [
+    "final_video.mp4",
+    "generation_log.jsonl",
+    "render_metadata.json"
+  ],
+  "gates": [
+    "VIDEO_DURATION_CHECK",
+    "ASPECT_RATIO_VERIFY",
+    "QUALITY_THRESHOLD_MET",
+    "AUDIO_LEVELS_NORMALIZED"
+  ],
+  "pass_criteria": {
+    "duration_tolerance": "+/- 0.5 seconds",
+    "resolution_matches_spec": true,
+    "no_visual_artifacts": true,
+    "audio_present_if_required": true
+  }
+}
+```
+
+**CP4: Post-Production + QC Sealed** (NEW):
+```json
+{
+  "checkpoint_id": "CP4",
+  "purpose": "Final quality control and delivery package creation",
+  "required_inputs": [
+    "qc_checklist.md",
+    "platform_exports/",
+    "captions.srt",
+    "thumbnail.png",
+    "delivery_manifest.json"
+  ],
+  "gates": [
+    "QC_CHECKLIST_COMPLETE",
+    "ALL_PLATFORM_VARIANTS_GENERATED",
+    "LEGAL_COMPLIANCE_VERIFIED",
+    "BRAND_SAFETY_FINAL_PASS"
+  ],
+  "pass_criteria": {
+    "all_qc_items_pass": true,
+    "platform_exports_validated": ["16:9", "9:16", "1:1"],
+    "legal_clearance": true,
+    "brand_safety_score": "GREEN"
+  }
+}
+```
+
+### 7. Quality Gates - Video-Specific
+
+**Standard Gates**:[5]
+- `NOPLACEHOLDERS` (RED)
+- `SCHEMALOCK` (RED)
+- `BUILDVERIFY` (code only)
+- `TESTVERIFY` (code only)
+
+**Veo3 Gates** (NEW):
+```
+PROMPT_STRUCTURE_VALID (RED)
+  - All prompts follow Veo3 schema
+  - Subject/Scene/Camera/Lighting/Motion/Constraints present
+  - Negative prompts properly formatted
+
+DURATION_BUDGET_CHECK (RED)
+  - Sum of shot durations = target +/- tolerance
+  - No shots < minimum duration threshold
+  - Transition timing accounted for
+
+CONTINUITY_VERIFY (AMBER)
+  - Character designs match previous videos (if applicable)
+  - Scene settings consistent across shots
+  - Visual style guide compliance
+
+COPYRIGHT_SAFETY (RED)
+  - No copyrighted character likenesses
+  - No trademarked logos/brands (unless owned)
+  - Audio tracks licensed or royalty-free
+
+BRAND_SAFETY_SCAN (RED)
+  - No prohibited imagery per brand guidelines
+  - Tone matches brand requirements
+  - Must-include elements present
+
+PLATFORM_COMPLIANCE (AMBER)
+  - Aspect ratio matches target platform
+  - Duration within platform limits (TikTok 3min, etc.)
+  - File size under platform caps
+
+RENDER_QUALITY_CHECK (AMBER)
+  - Resolution meets minimum threshold
+  - No visual glitches/artifacts
+  - Audio levels normalized (-14 LUFS for broadcast)
+```
+
+### 8. Capsule Schema Extensions
+
+**Standard Capsule**:[4]
+```json
+{
+  "capsule_id": "CAPSULE.MINICONCIERGE.RUNTIME.RUNDAG.20260103.0001",
+  "transigil": "MC•RUNDAG•NEWRUN•20260103•CHI•4F2B9D",
+  "dag_id": "MINICONCIERGE.RUNTIME.RUNDAG",
+  "dag_version": "1.0.0",
+  "constraints": { "max_nodes": 8 },
+  "artifacts": { "PRD.md": "sha256..." }
+}
+```
+
+**Veo3 Capsule** (EXTENDED):
+```json
+{
+  "capsule_id": "CAPSULE.MINICONCIERGE.VEO3.RUNTIME.20260104.0001",
+  "transigil": "MC:V3•GENVIDEO•NEWRUN•20260104•CHI•A7D3E1",
+  "dag_id": "MINICONCIERGE.VEO3.RUNTIME",
+  "dag_version": "1.0.0",
+  "constraints": {
+    "max_nodes": 24,
+    "max_checkpoints": 4,
+    "veo3_duration_seconds": 15,
+    "veo3_aspect_ratio": "16:9",
+    "veo3_style": "cinematic sci-fi minimalism"
+  },
+  "video_metadata": {
+    "final_duration_actual": 15.2,
+    "resolution": "1920x1080",
+    "frame_rate": 24,
+    "codec": "H.264",
+    "file_size_mb": 87.3,
+    "render_time_seconds": 143
+  },
+  "artifacts": {
+    "veo3_prompt_pack.md": "sha256...",
+    "shotlist.json": "sha256...",
+    "final_video.mp4": "sha256...",
+    "thumbnail.png": "sha256...",
+    "captions.srt": "sha256..."
+  },
+  "asset_references": {
+    "character_designs": ["CHAR.NULL.v1", "CHAR.LUMENS.v1"],
+    "b_roll_used": ["BROLL.HASH_CHAIN.001"],
+    "style_guide_version": "BRAND.MINICONCIERGE.v2.3"
+  },
+  "platform_exports": [
+    { "platform": "YouTube", "aspect": "16:9", "file": "export_youtube.mp4" },
+    { "platform": "TikTok", "aspect": "9:16", "file": "export_tiktok.mp4" },
+    { "platform": "Instagram", "aspect": "1:1", "file": "export_ig.mp4" }
+  ]
+}
+```
+
+### 9. DAG Template: TEMPLATE.VEO3.STANDARD
+
+**Standard 8-Node Spine**:[2]
+```
+N0: INTAKE_NORMALIZE
+N1: SCOPE_DAG_DEFINE
+N2: SCHEMA_INTEGRITY_PLAN
+[CP1]
+N3: RUNNER_MAPPING
+N4-N5: WORK_NODES
+N6: PACKAGE_ARTIFACTS
+N7: CAPSULE_SEAL
+[CP3]
+```
+
+**Veo3 24-Node Extended Spine** (NEW):
+```
+N0: INTAKE_NORMALIZE
+N1: VEO3_CONSTRAINTS_VALIDATE
+N2: BRAND_STYLE_LOAD
+N3: CREATIVE_DIRECTION_DEFINE
+[CP1: Prompt Pack Approved]
+
+N4: SHOT_BREAKDOWN_GENERATE
+N5: TIMING_BEATS_CALCULATE
+N6: PROMPT_STRUCTURE_BUILD
+N7: NEGATIVE_PROMPTS_COMPILE
+N8: CHARACTER_CONTINUITY_CHECK
+N9: STORYBOARD_ASSEMBLE
+[CP2: Shotlist Verified]
+
+N10: VEO3_GENERATION_COORDINATE
+N11: RENDER_MONITOR
+N12: VIDEO_QC_INITIAL
+[CP3: Generation Complete]
+
+N13: CAPTION_GENERATE
+N14: THUMBNAIL_EXTRACT
+N15: PLATFORM_EXPORTS_CREATE
+N16: BRAND_SAFETY_FINAL_SCAN
+N17: LEGAL_COMPLIANCE_CHECK
+N18: QC_CHECKLIST_EXECUTE
+N19: DELIVERY_PACKAGE_ASSEMBLE
+N20: ASSET_LIBRARY_UPDATE
+N21: CAPSULE_SEAL
+N22: VAULT_INDEX
+N23: PRODUCTION_REPORT_GENERATE
+[CP4: Sealed for Delivery]
+```
+
+### 10. Budget & Resource Scaling
+
+**Standard Budget**:[1]
+```json
+{
+  "max_tokens": 60000,
+  "max_steps": 50,
+  "estimated_duration_minutes": 5
+}
+```
+
+**Veo3 Budget** (INCREASED):
+```json
+{
+  "max_tokens": 150000,
+  "max_steps": 120,
+  "estimated_duration_minutes": 30,
+  "veo3_specific": {
+    "max_generation_attempts": 3,
+    "max_concurrent_renders": 2,
+    "storage_budget_gb": 5,
+    "api_quota_units": 100
+  }
+}
+```
+
+### 11. Error Codes - Veo3-Specific
+
+**Standard Errors**:[1]
+```
+ERR.CONTRACT.INPUT_INVALID
+ERR.BUDGET.EXCEEDED
+ERR.EVIDENCE.MISSING
+ERR.QUORUM.REQUIRED
+```
+
+**Veo3 Errors** (NEW):
+```
+ERR.VEO3.DURATION_MISMATCH       # Generated video ≠ target duration
+ERR.VEO3.ASPECT_RATIO_INVALID    # Wrong aspect ratio rendered
+ERR.VEO3.RENDER_FAILED           # Veo3 generation error
+ERR.VEO3.CONTINUITY_BREAK        # Character/scene inconsistency
+ERR.VEO3.COPYRIGHT_VIOLATION     # Detected copyrighted content
+ERR.VEO3.BRAND_SAFETY_FAIL       # Brand guidelines violated
+ERR.VEO3.PLATFORM_INVALID        # Export doesn't meet platform specs
+ERR.VEO3.QUALITY_THRESHOLD       # Video quality below minimum
+ERR.VEO3.AUDIO_MISSING           # Required audio track absent
+ERR.VEO3.CAPTION_SYNC_FAIL       # Captions out of sync with video
+```
+
+### 12. Storage & Retrieval Adjustments
+
+**Standard Layout**:[4]
+```
+runs/
+  20260103/
+    MC-RUNDAG-NEWRUN-20260103-CHI-4F2B9D/
+      INPUTS_NORMALIZED.json
+      DAG.json
+      artifacts/
+        PRD.md
+```
+
+**Veo3 Layout** (EXPANDED):
+```
+runs/
+  20260104/
+    MC-V3-GENVIDEO-NEWRUN-20260104-CHI-A7D3E1/
+      INPUTS_NORMALIZED.json
+      DAG.json
+      veo3_prompt_pack.md
+      shotlist.json
+      artifacts/
+        renders/
+          final_video.mp4
+          thumbnail.png
+        exports/
+          youtube_16x9.mp4
+          tiktok_9x16.mp4
+          instagram_1x1.mp4
+        production/
+          storyboard.pdf
+          timing_beats.json
+          edit_notes.md
+        compliance/
+          qc_checklist.md
+          brand_safety_report.md
+          legal_clearance.md
+        metadata/
+          render_log.jsonl
+          generation_params.json
+      evidence/
+        character_refs/
+        style_guide_v2.3.pdf
+        b_roll_manifest.json
+```
+
+### 13. Determinism Policy for Veo3
+
+**Standard Determinism**:[3]
+- Operational deterministic: same DAG path, same structure, content may vary
+
+**Veo3 Determinism** (ADJUSTED):
+```json
+{
+  "determinism_level": "controlled_creative_variance",
+  "deterministic_elements": [
+    "prompt_structure",
+    "shot_sequence",
+    "timing_beats",
+    "aspect_ratio",
+    "duration_target",
+    "checkpoint_decisions"
+  ],
+  "variance_allowed": [
+    "exact_visual_content (seeded for repeatability)",
+    "render_quality_minor_variations",
+    "file_size_within_tolerance"
+  ],
+  "seed_policy": {
+    "veo3_seed": "deterministic",
+    "seed_source": "SHA256(transigil + shot_index)",
+    "replay_guarantee": "same_seed_same_visual_output"
+  }
+}
+```
+
+## Implementation Checklist
+
+- [ ] **Week 1**: Extend constraint schema with veo3_constraints
+- [ ] **Week 1**: Create 15 new TUB modules for Veo3 operations
+- [ ] **Week 2**: Build CP2 (Shotlist) and CP4 (Post-Production) checkpoint handlers
+- [ ] **Week 2**: Implement TEMPLATE.VEO3.STANDARD 24-node spine
+- [ ] **Week 3**: Add 10 Veo3-specific quality gates
+- [ ] **Week 3**: Enhance Forge for multi-platform export
+- [ ] **Week 4**: Build Mnemos asset vault (character registry, B-roll library)
+- [ ] **Week 4**: Deploy end-to-end compliance tests with golden fixtures
+
+## Migration Path from Standard miniConcierge
+
+Existing miniConcierge installations can adopt Veo3 extensions without breaking changes:[3]
+
+1. **Opt-in via intake_type**: `"intake_type": "veo3_video_job"` triggers Veo3 spine
+2. **Backward compatibility**: Standard `RUNDAG` commands still use 8-node spine
+3. **Gradual rollout**: Deploy TUBs incrementally, gate by capability flag
+4. **Schema versioning**: `"protocol_version": "2.0"` in intake signals Veo3-aware parser
+
+***
+
+**Document Identity**:
+- **Sigil**: `MC:V3-SPEC`
+- **Version**: 1.0.0
+- **Date**: 2026-01-04
+- **Authors**: miniConcierge Core Team
+- **Status**: DRAFT → REVIEW → APPROVED-FOR-IMPLEMENTATION
+
+Sources
+[1] MiniConcierge-API.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/9304a005-3cee-42a5-9f0a-a481b6fae037/MiniConcierge-API.pdf
+[2] complete-John-Wick-Concierge-Comparison-Reference-Bible.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/3adc9874-cc05-43bf-8856-68694113b0fd/complete-John-Wick-Concierge-Comparison-Reference-Bible.pdf
+[3] MiniConcierge-v2-mitigations.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/eb821e87-36dd-4140-90d2-31b5f4d28506/MiniConcierge-v2-mitigations.pdf
+[4] Whitepaper.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/3cc2c716-aff2-4c11-8b72-2f8c720d6b16/Whitepaper.pdf
+[5] CabDriver_Overview.md https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/49dcaba6-17a9-4663-b43b-21901f5089e8/CabDriver_Overview.md
+[6] BusDriver.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/2bef6f5a-9984-457f-9c34-3054c02a27df/BusDriver.pdf
+[7] MiniConcierge-miniConverge.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/37b1b62c-757a-47c1-ab8b-3a88d023e816/MiniConcierge-miniConverge.pdf
+[8] MiniConcierge-Naming-Conventions-bible.pdf https://ppl-ai-file-upload.s3.amazonaws.com/web/direct-files/attachments/5457373/411a7ce9-7a28-4ec9-af8b-2462cd715514/MiniConcierge-Naming-Conventions-bible.pdf

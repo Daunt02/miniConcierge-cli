@@ -1,0 +1,792 @@
+Below is an extended “entity inventory” pulled from your uploaded docs — organized so it can plug straight into a Portal Registry / runtime spec.
+
+1) Core orchestration entities (the “Consortium”)
+These are the named, always-present governance + runtime roles:
+Σ / Sigma — Budget Controller (hard caps; compress-or-halt behavior shows up in the architecture)
+Mnemos — Ledger Keeper (append-only audit + checkpoint commits)
+Aster — DAG Planner (plans nodes/edges/checkpoints; sends PLAN_PROPOSAL)
+Lumen — Evidence Marshal (labels claims, provenance discipline)
+Null — Skeptic / Verifier (“Popper bot” that tries to break claims; outputs PASS/DOWNGRADE/BLOCK style verdicts)
+Quorum — Consensus Clerk (hard gate for high-stakes actions; k-of-n / weighted approvals)
+Forge — Deliverable Packager (turns approved blocks into shippable artifacts + manifests with integrity links)
+Canonical set explicitly defined as:  \mathcal{A} = \{\Sigma, Mnemos, Aster, Lumen, Null, Quorum, Forge\}.
+
+2) “Staff” (voice / streaming) extension entities
+When you go real-time / voice-native, Staff adds three roles:
+Vox — Voice I/O Manager & Streaming Coordinator
+Dialogue — Intent Router & Turn State Manager
+Empathy — Sentiment Analyzer & Tone Controller
+And it introduces Staff-specific primitives/entities:
+Streaming DAGs (nodes execute in micro-chunks; voice-compatible latency)
+Dialogue Capsules / Turn Capsules (turn-persistent compressed state)
+D-TUB (Dialogue Token Unit Box) (voice-aware execution unit)
+Intent Graph (DAG representing conversation flow topology)
+
+3) Control-plane and service entities (platform view)
+Your “chat-native orchestration runtime” doc names the platform services you’ll keep reusing across portals:
+Interaction layer
+Chat UI / Console
+API / SDK (future product reality)
+Orchestration control plane
+Charter & DAG Builder
+Scheduler / Topological Executor
+Budget Controller
+Governance / Safety Council
+Knowledge plane
+Retrieval Engine (scope: chat + uploaded files unless web allowed)
+Context Window Engine
+Execution plane
+Tool Router / Adapters
+Node Runner
+Trust / identity / audit
+Audit Ledger
+Quorum / Consensus Gate
+Session Identity (session-scoped identity keys; durable signing requires user-held key)
+
+4) Protocol entities (messages, envelopes, commands)
+A) Actor message protocol entities
+Actor IDs (routing is strict): SIGMA, MNEMOS, ASTER, LUMEN, NULL, QUORUM, FORGE
+Message envelope fields: msg_id, from, to, type, payload, refs, timestamp
+Core message types (examples):
+PLAN_PROPOSAL / PLAN_APPROVAL
+BUDGET_REQUEST / BUDGET_DECISION
+EVIDENCE_REQUEST / EVIDENCE_VERDICT
+SKEPTIC_REVIEW_REQUEST / SKEPTIC_VERDICT
+QUORUM_REQUEST / QUORUM_DECISION (catalog continues in the appendix)
+B) miniConcierge command vocabulary entities
+Primary commands include:
+BUILDDAG, RUNJOB, RUNTUB, RUNNODE, STOPATCHECKPOINT, STATUS, SHIP, ROLLBACK, FORKCAPSULE
+C) “Transigil” command identifier entity
+MC-{COMMAND}-{MODE}-{YYYYMMDD}-{TZ}-{HEX6}
+D) JSON API envelope entities
+Common envelope fields:
+apiversion, sessionid, command, requestid, timestamp, capsuleroot, constraints, payload
+
+5) Executable unit entities (TUB registry)
+Your API doc frames “TUBs” as the atomic runnable units, grouped like this:
+Planning & graph control
+TUB.DAG.BUILD.001
+TUB.DAG.VALIDATE.001
+TUB.DAG.SCHEDULE.001
+Capsule & ledger operations
+TUB.CAPSULE.LOAD.001
+TUB.CAPSULE.DELTA.APPLY.001
+TUB.CAPSULE.CHECKPOINT.COMMIT.001
+RAG & provenance
+TUB.RAG.RETRIEVE.001 (retrieve within allowed scope)
+(Your snippet truncates the remainder of the RAG list, but this is clearly the pattern.)
+
+6) Ledger + checkpoint entities (the “audit spine”)
+The architecture describes the system as:
+Append-only Audit Ledger (decisions/assumptions/budgets/outputs/why)
+Checkpoint commits (CP stages) and quorum-gated boundaries
+And Quorum is formalized as k-of-n or weighted approvals for high-stakes actions.
+
+7) Cryptography + identity entities (what’s “in scope” per docs)
+You’ve got two distinct “crypto surfaces” implied:
+Integrity + audit
+Hash-committed ledger events (“signatures” recorded as structured approvals)
+Identity + durable signing
+Session-scoped identity keys, with durable signing requiring user-held private key
+Staff also gestures at longer-horizon crypto:
+“Quantum-safe cryptography” as a future direction (post-quantum voice encryption, etc.)
+
+8) FSIS entities that “cross-pollinate” with miniConcierge
+From the FSIS v0.12 whitepaper, the most reusable entities/mechanisms are:
+Rot Metabolism (entropy / “bit rot” management; strategic forgetting)
+Inverse Artifacts (IA) (interpretability mechanism; explains/compresses swarm dynamics)
+DAG-based multi-agent consensus protocol anchored to a blockchain
+Cryptographically signed agent actions as a trust primitive
+FSIS module-level entities:
+Agents/Core, Agents/Cognitive, Agents/Extended
+Runtime module (real-time sync + event broadcast)
+MCP module (consensus engine + workflow ledger)
+Fractal module (swarm-of-swarms recursion: spawn/merge meta-agents)
+FSIS integration entities:
+Stellar (identity + DAO governance)
+Qdrant (long-term semantic memory)
+LLM APIs (HuggingFace, OpenAI)
+Example adapter/service entities: BlockchainAdapterAgent, VectorMemoryService
+
+9) A clean “extended entity list” you can paste into a registry
+If you want the compact, registry-friendly set (no prose), here it is:
+Actors (Concierge / miniConcierge): Sigma, Mnemos, Aster, Lumen, Null, Quorum, Forge
+Actors (Staff add-ons): Vox, Dialogue, Empathy
+Execution atoms: TUB, Node, DAG, Edge, Checkpoint (CPk), Charter
+Commands: BUILDDAG, RUNJOB, RUNTUB, RUNNODE, STOPATCHECKPOINT, STATUS, SHIP, ROLLBACK, FORKCAPSULE
+Protocol objects: Message Envelope (msg_id/from/to/type/payload/refs/timestamp), Actor IDs, Message Types Catalog
+Identity / trust: Session Identity Keys, Audit Ledger, Quorum Gate, Hash-committed approvals
+Staff primitives: Streaming DAG, D-TUB, Dialogue Capsule / Turn Capsule, Intent Graph
+FSIS primitives: Rot Metabolism, Inverse Artifacts, DAG+Blockchain Consensus, Stellar Anchor, Adapter Agents (BlockchainAdapterAgent), VectorMemoryService
+
+If you want to push this one notch further into “machine-usable,” the next deterministic move is: a single JSON schema for PortalRegistryEntry that references these entity IDs (Actors, TUB sets, AllowedScopes, QuorumPolicy, LedgerPolicy, and CapsuleTransferPolicy). The docs you’ve got already define most of the nouns; the registry just pins them into a contract.
+Good. Now we formalize it properly.
+Below is a complete Entities Specification Document for miniConcierge v2.35.
+This is not marketing copy.
+This is the canonical system ontology.
+
+miniConcierge v2.35
+Full Entities Specification
+
+0. Foundational Principles
+miniConcierge v2.35 is:
+Deterministic-first
+Capsule-native
+Governance-enforced
+Ledger-recorded
+Effect-declared
+Drift-intolerant
+Everything in the system is an entity with:
+Identity
+Contract
+Effects
+Inputs
+Outputs
+Lifecycle
+No unnamed actors. No ghost behavior.
+
+1. Ontological Layers
+All entities belong to one of six planes:
+Interface Plane
+Orchestration Plane
+Intelligence Plane
+Governance Plane
+Execution Plane
+Economic Plane
+
+2. Interface Plane Entities (L0)
+These generate structured intent.
+2.1 Operator
+Human initiating interaction.
+Fields:
+operator_id
+session_id
+risk_tolerance
+identity_binding (optional)
+Effects:
+READ
+PROPOSE
+
+2.2 Portal
+Active runtime surface.
+Types:
+ChatOnly
+PWA (ChatOnly + ToolsAllowed + WebAllowed + ScrapeAllowed)
+Core
+miniProduct (miniSimLab, miniDeal, etc.)
+Staff (voice/streaming)
+Fields:
+portal_id
+run_mode
+effect_ceiling
+policy_profile
+
+2.3 Session
+Scoped interaction boundary.
+Fields:
+session_id
+portal_id
+constraints
+token_budget
+state_hash
+
+2.4 Dialogue Capsule (Staff mode)
+Conversation turn state compression unit.
+Fields:
+turn_id
+compressed_state
+referenced_capsules
+
+3. Core Orchestration Plane (L1)
+These are the sovereign runtime actors.
+
+3.1 CabDriver
+Intake normalizer.
+Responsibilities:
+Clarify intent
+Identify missing evidence
+Produce Intake Capsule
+Enforce naming conventions
+Inputs:
+raw_user_input
+Outputs:
+intake_capsule
+Effects:
+READ
+WRITE (capsule draft)
+
+3.2 BusDriver
+Deterministic executor.
+Responsibilities:
+Build execution DAG
+Step through nodes
+Halt at checkpoints
+Produce receipts
+Inputs:
+execution_capsule
+Outputs:
+ledger_events
+updated_capsule
+Effects:
+READ
+WRITE
+TRANSACT (if allowed)
+
+3.3 Aster
+DAG Planner.
+Responsibilities:
+Generate acyclic execution graph
+Assign node IDs
+Define checkpoints
+Detect structural cycles
+Outputs:
+plan_proposal
+
+3.4 Sigma
+Budget Controller.
+Responsibilities:
+Enforce token/compute caps
+Compression strategies
+Halt on overflow
+Outputs:
+budget_decision
+
+3.5 Mnemos
+Ledger Keeper.
+Responsibilities:
+Append-only event logging
+Checkpoint commit
+Version anchoring
+Lineage tracking
+Outputs:
+ledger_entry
+
+3.6 Lumen
+Evidence Marshal.
+Responsibilities:
+Label claims
+Link provenance
+Flag unsupported assertions
+Outputs:
+evidence_verdict
+
+3.7 Null
+Skeptic / Adversarial Validator.
+Responsibilities:
+Falsification attempts
+Detect overconfidence
+Flag logical contradictions
+Outputs:
+skeptic_verdict
+
+3.8 Quorum
+Consensus Clerk.
+Responsibilities:
+Require k-of-n approvals
+Block high-risk execution
+Record structured votes
+Outputs:
+quorum_decision
+
+3.9 Forge
+Deliverable Packager.
+Responsibilities:
+Assemble final artifacts
+Attach manifests
+Include integrity references
+Prepare for export or seal
+Outputs:
+deliverable_package
+
+4. Intelligence Plane (L2/L3)
+
+4.1 miniRAG
+Retrieval contract.
+Responsibilities:
+Index evidence
+Return retrieval receipts
+Scope enforcement
+Entities:
+rag_index
+retrieval_receipt
+
+4.2 miniHDC
+Compressed memory encoder.
+Responsibilities:
+State embedding
+Session compression
+Snapshotting
+Entities:
+hdc_vector
+memory_snapshot
+
+4.3 miniDAG
+Deterministic workflow contract.
+Entities:
+node
+edge
+dependency_map
+checkpoint
+
+4.4 Evidence Bundle
+Fields:
+evidence_id
+source
+timestamp
+hash
+claim_links
+
+4.5 RiskGrid
+Fields:
+variable
+impact
+probability
+sensitivity_weight
+
+5. Governance Plane (L4)
+
+5.1 Sentinel
+Policy enforcement engine.
+Responsibilities:
+Effect gating
+Tool access control
+Scope enforcement
+Deny-by-default logic
+Modes:
+Advisory (ChatOnly)
+Hard (Core)
+
+5.2 Effect Classifier
+Allowed effects:
+READ
+WRITE
+TRANSACT
+EXECUTE_EXTERNAL
+
+5.3 Canonicalizer
+Responsibilities:
+Stable field ordering
+UTF-8 normalization
+Whitespace control
+Outputs:
+canonical_payload
+
+5.4 Hasher
+Responsibilities:
+Compute content hash
+SHA-256 (v2.35 default)
+Outputs:
+content_hash
+
+5.5 Signer
+Responsibilities:
+Sign canonical payload
+Ed25519 default
+Outputs:
+signature
+
+5.6 Verifier
+Responsibilities:
+Validate hash
+Validate signature
+Validate lineage
+Outputs:
+verification_status
+
+5.7 DiffEngine
+Responsibilities:
+Canonical diff
+Drift detection
+Structural mismatch flag
+
+5.8 ReplayRunner
+Responsibilities:
+Deterministic replay
+Tolerance comparison
+Drift detection
+
+6. Execution Plane (L5)
+
+6.1 NodeRunner
+Executes single node.
+
+6.2 Scheduler
+Topological execution order.
+
+6.3 ToolRouter
+Routes to adapters.
+
+6.4 Adapter
+External system bridge.
+Examples:
+WebAdapter
+ScrapeAdapter
+DBAdapter
+BlockchainAdapter
+
+6.5 AutoDeploy
+Executes real infrastructure change.
+
+6.6 FailureLab
+Rollback + simulation of failure.
+
+7. Economic Plane
+
+7.1 Capsule
+Core atomic asset.
+Fields:
+capsule_id
+version
+parent_capsule
+content_hash
+signature
+portal_origin
+phase
+effects_declared
+
+7.2 Capsule Vault
+Encrypted capsule store.
+
+7.3 ForkMarket
+Capsule branching registry.
+
+7.4 TrustScore Engine
+Inputs:
+capsule reuse
+successful replays
+redteam flags
+quorum approvals
+Outputs:
+trust_score
+
+7.5 License Entity
+Fields:
+license_type
+usage_scope
+royalty_percentage
+
+7.6 Settlement Agent
+Handles:
+royalty payouts
+escrow
+dispute flags
+
+8. Protocol Entities
+
+8.1 Actor IDs
+SIGMA
+MNEMOS
+ASTER
+LUMEN
+NULL
+QUORUM
+FORGE
+
+8.2 Message Envelope
+Fields:
+msg_id
+from
+to
+type
+payload
+refs
+timestamp
+
+8.3 Command Vocabulary
+Core commands:
+BUILDDAG
+RUNJOB
+RUNTUB
+RUNNODE
+STOPATCHECKPOINT
+STATUS
+SHIP
+ROLLBACK
+FORKCAPSULE
+
+8.4 Transigil Identifier
+Format:
+MC-{COMMAND}-{MODE}-{YYYYMMDD}-{HEX6}
+
+9. Lifecycle Model
+Capsule lifecycle phases:
+INTAKE
+PLAN
+SIMULATE
+VALIDATE
+EXECUTE
+REVIEW
+SEAL
+ARCHIVE
+Transitions are logged by Mnemos.
+
+10. Minimum Required Entities for v2.35 Core
+To be considered v2.35-compliant Core, the following must exist:
+CabDriver
+BusDriver
+Aster
+Sigma
+Mnemos
+Lumen
+Null
+Quorum
+Forge
+Sentinel (Hard mode)
+Canonicalizer
+Hasher
+Verifier
+DiffEngine
+ReplayRunner
+ToolRouter
+Scheduler
+If any of these are absent, the system is not Core-grade.
+
+11. Entity Interaction Graph (Simplified)
+Operator
+→ CabDriver
+→ Aster (PLAN)
+→ Sigma (BUDGET)
+→ Lumen (EVIDENCE)
+→ Null (SKEPTIC)
+→ Quorum (APPROVAL)
+→ BusDriver (EXECUTION)
+→ Mnemos (LEDGER)
+→ Forge (DELIVERABLE)
+Sentinel gates every effect.
+
+Closing Perspective
+miniConcierge v2.35 is not a chatbot.
+It is:
+A multi-actor deterministic governance runtime
+A capsule-native decision engine
+A replayable cognitive operating system
+A future marketplace of structured reasoning artifacts
+Every entity above exists to prevent:
+silent drift
+unbounded hallucination
+undocumented decisions
+untracked execution
+unverifiable outputs
+This document defines the ontology.
+If you want next, we can:
+Convert this into a formal JSON schema spec
+Or derive a full class diagram for .NET implementation
+Or produce a runtime state machine definition for each entity
+Choose the axis: schema, code, or state mechanics.
+Below is a full “Entities” document for miniConcierge v2.35 (ChatOnly + PWA + Core compatible), plus what’s missing and added in spec form.
+I’m treating “entity” the way your system treats it: a first-class object with identity, schema/version, lifecycle, and invariants. This lines up with v2.35’s intake-contract worldview (names → config → plan → gates → receipts)  and its canonical field set  .
+
+miniConcierge v2.35 Entities
+1) Portal and Runtime Entities
+PortalName (string-contract)
+Purpose: User-facing entry handle that deterministically selects runtime line, capabilities, pack defaults, and overlays.
+Identity: portal_id = hash(canonical_portal_name_string)
+Invariants: Must resolve into canonical Intake fields before any execution  .
+RuntimeLine
+Values: chatonly | core
+Semantics: chatonly = interpretation + drafting + sim boundaries; core = execution-ready boundaries  .
+Capabilities (caps)
+Values: ChatOnly (C), WebAllowed (W), ToolsAllowed (T), ScrapeAllowed (S)
+Rule: Capability flags ≠ permission to take actions; effect ceiling still gates.
+RunMode
+Values: sim | live | hybrid
+Rule: hybrid implies staged sim → gated live.
+
+2) Intake Language Entities (v2.35 core)
+IntakeName
+Purpose: The “name as runtime contract” string.
+Canonical Fields: version, line, caps, run, effect, budget, cadence, arena, channels, adapters, hdc, pack, labels
+Minimum Viable Resolved Set: version, line, run, arena, effect ceiling, adapters (+ budget if spend possible)
+ParsedConfig
+Purpose: Lossless interpretation product of IntakeName: lex → parse → validate → enrich defaults → emit config
+Hard requirements: lossless parsing; stable ordering; deterministic defaults; forward compatibility
+DefaultTable / PolicyOverlay
+Purpose: Versioned deterministic defaults derived from (name tokens + version + pack/arena policies)
+
+3) Execution Graph Entities
+MissionDraft
+Purpose: A reusable object that turns intent into a governed work unit (UI + runtime both need this).
+Fields: mission_id, goal, constraints, scope, status, created_by, created_at
+UI alignment: “Mission Draft Card” exists as a planning primitive
+DAGPlan (miniDAG)
+Purpose: Deterministic plan graph: nodes + edges + effect badges.
+Fields: dag_id, nodes[], edges[], plan_hash, schema_version
+UI alignment: “Execution Plan (DAG Viewer)” must be visible before approval
+Node
+Purpose: Smallest scheduled deterministic step.
+State Machine: PENDING → READY → RUNNING → SUCCEEDED|FAILED|HALTED, plus WAITING_QUORUM
+Budgeted execution: each node has token/time budgets and bounded retries
+
+4) Driver Entities (your “operating cast”)
+CabDriver
+Purpose: Fast intake, aggressive defaulting (but still derivable purely from declared tokens + version + pack/arena)
+Constraints: In ChatOnly, CabDriver can propose structure but cannot execute.
+BusDriver
+Purpose: Strict deterministic execution; fail-closed if ambiguity.
+Runtime outputs: produces receipts/capsules; orchestrates nodes.
+Sentinel
+Purpose: Non-bypassable safety + policy enforcement, especially around effect types (READ/WRITE/TRANSACT).
+Core theorem support: Observability must be incapable of execution; effect separation is a safety primitive
+
+5) Effect, Gates, and Consent Entities
+EffectType
+Values: READ | WRITE | TRANSACT
+Order: READ ⊂ WRITE ⊂ TRANSACT (monotonic escalation)
+EffectCeiling (per run + per step)
+Purpose: Declares maximum allowed effects for the whole run, and optionally stricter per-node rules.
+AuthorizationGate
+Purpose: “Moment of consent” UI + runtime gate.
+UI alignment: authorization modal + approval signature block
+QuorumGate
+Purpose: Multi-approver safety for irreversible/high-impact.
+Mechanics: configurable set {Verifier, Risk, User}; opens when approvals ≥ threshold
+
+6) Adapter and Integration Entities
+Adapter
+Purpose: Only boundary allowed to touch external systems (prevents “agent soup”).
+Fields: adapter_id, version_pin, trust_tier, allowed_effects, rate_limits, cost_model
+Tiering reference: adapter registry tiering aligns to effect classes (Acquire/Create/Commit)
+AdapterBundle
+Purpose: Named allowlist groups referenced by Intake (adapters field)
+
+7) Pack and Template Entities
+Pack
+Purpose: Supplies defaults (cadence, adapters, HDC profile, gating norms) and distribution/versioning
+Fields: pack_id, pack_version, defaults{}, validators{}, required_receipts{}
+
+8) Evidence, Receipts, Capsules, and Vault Entities
+EvidenceBundle
+Purpose: The “what we know” object (inputs with provenance).
+Fields: bundle_id, sources[], excerpts[], timestamps[], hashes[], scope
+Design note: your health check explicitly says evidence bundle spec tends to be too abstract unless concretized
+Receipt
+Purpose: Immutable proof of action per step/run (UI “Receipt Card” exists)
+Fields: receipt_id, run_id, step_id, effect_level, adapter_calls[], outputs[], schema_version
+Schema drift risk: receipts must be versioned or audit trails rot
+Capsule
+Purpose: Sealed replayable unit that links intent + evidence + plan + outputs.
+Sealing: Merkle hashing / content-addressed identity (called out as a core strength)
+Transport goal: “receipts do” compound; capsules are portable proof objects.
+Ledger (append-only)
+Purpose: Stores run deltas and decisions (DECISION|ASSUMPTION|OUTPUT|BUDGET|QUORUM)
+API surface concept: GET /ledger/{run_id}?since=seq
+Vault / StoragePolicy
+Purpose: Storage economics + retention tiers (Hot/Warm/Cold/hash-only)
+Dedup: content-addressed deduplication
+
+9) Observability Entities (the “missing until you ship it” class)
+Your v2.33 review basically screams: without observability, ops becomes folklore. It specifies MELT, trace/span IDs, token usage, adapter latency, breaker state dashboards  — and Sentinel formalizes why observability must stay READ-only  .
+TelemetryEvent
+Fields: trace_id, span_id, parent_span_id, run_id, node_id, ts, kind, payload
+MetricsSnapshot
+Fields: token_cost, latency_ms, retry_count, adapter_success_rate, p95_latency, breaker_state
+
+10) Reliability and Integrity Entities (also “missing until you get burned”)
+The v2.33 review calls out a set of P0 production realities: idempotency, DLQ, HMAC verification, resource locks, concurrency control, rollback/compensation  .
+IdempotencyKey
+Formula: hash(source + topic + external_id + payload_hash)
+DeadLetterQueue (DLQ)
+Purpose: failed ingestions must not disappear
+ResourceLock
+Lock key: adapter_key + external_resource_id
+CompensationPlan
+Purpose: rollback/compensating actions for partial failures (explicitly called missing)
+
+Is anything missing? Yes. Here’s what to add (in spec form)
+These are the “you will absolutely need these the moment people use it” entities—each is implied by your docs, but not always explicitly elevated as a first-class spec object.
+A) Identity and Signing Entities (capsule portability depends on this)
+Your CabDriver doc points at “user-held private key” for durable trust, signing charters and high-stakes approvals, and storing signed approvals for non-repudiation  . That needs to be formal entities:
+SigningKey
+key_id
+key_type = session | user_durable
+public_key
+created_at
+scope = {sign_charter, sign_approval, sign_capsule}
+Signature
+sig_id
+signer_key_id
+signed_hash
+algorithm
+ts
+SignedApproval
+approval_id
+run_id, node_id
+approver_role
+decision = approve|reject
+signature_id
+reason
+Why it matters: without signed approvals, “capsule transfer” becomes vibes-based trust instead of cryptographic trust.
+
+B) SchemaVersioning Entity (prevents audit trail rot)
+The review explicitly calls schema drift catastrophic and demands schema_version everywhere  .
+SchemaVersion
+schema_name (Receipt, EvidenceBundle, Capsule, AdapterManifest, PackManifest, DAGPlan…)
+schema_version
+min_runtime_version
+max_runtime_version
+migrations[] (optional)
+renderer_version (UI compatibility)
+
+C) Suppression + Dedup Entity (Sentinel + observability noise control)
+Sentinel whitepaper points out alert fatigue is structural and needs dedup + temporal grouping + severity lattices + confidence thresholds  .
+SuppressionPolicy
+policy_id
+dedupe_key_fn
+grouping_window
+severity_lattice
+confidence_thresholds
+max_notifications_per_window
+
+D) Tool/Adapter Trust Tier Entity (reduces approval fatigue safely)
+The review warns default-gating everything causes approval fatigue and suggests verified adapter trust tiers + scoped approvals + diff thresholds  .
+AdapterTrustProfile
+adapter_id
+tier = untrusted | verified | privileged
+allowed_effects_by_tier
+approval_persistence_rules
+diff_threshold_escalations
+
+E) SimulationRealm Entities (ChatOnly PDF entryway + portable capsules)
+ChatOnly’s “free entryway” wants: upload a PDF → generate a governed plan + artifacts, but no external side effects. That’s basically: “Sim Run with local evidence.”
+So you need explicit simulation objects:
+SimRun
+sim_run_id
+parsed_config (resolved intake fields)
+evidence_bundle_ids[] (pdf chunks, user notes)
+dag_plan
+outputs[] (draft artifacts)
+capsule_preview (unsigned or “session-signed”)
+CapsuleTransferBundle
+Purpose: move capsules between LLMs/spaces.
+bundle_id
+capsule_hash
+capsule_manifest (schema versions + dependencies)
+signatures[] (if any)
+attachments[] (optional: evidence excerpts or hash-only pointers)
+verification_instructions
+This makes “capsules on LLMs transferable” a product reality, not a wish.
+
+Quick reality-check on cryptography limits (v2.35 direction)
+What you’ve described so far is strongest when it behaves like:
+Content-addressed IDs (hash of canonicalized capsule/receipt/evidence) for dedupe + equality
+Merkle for integrity and partial proofs (mentioned as core capsule strength)
+Optional user-held key signatures for non-repudiation (needed for transfer + trust)
+Limitations to acknowledge (especially for the free PDF ChatOnly ramp):
+If users don’t have durable keys, you can only do session identity (“this came from a session”) not durable authorship.
+If evidence is “hash-only cold storage,” you can prove a claim existed but not rehydrate it without the source  .
+Deterministic replay across different LLMs is inherently shaky unless you lock prompts/models/temperature and store intermediate receipts. That’s why receipts + schema versioning matter  .
+
+If you want one crisp “Entities Doc” output format going forward
+Use this header per entity:
+EntityName
+Purpose
+Identity
+SchemaVersion
+Required Fields
+Derived Fields
+Lifecycle
+Invariants
+Receipts Emitted
+Failure Modes
+That structure prevents “architecture poetry” drift (a problem your own health check calls out)  .
+If you keep pushing miniConcierge toward “portable proof objects,” the three entities that become non-negotiable are: Signature, SchemaVersion, and CapsuleTransferBundle. Everything else can be staged.

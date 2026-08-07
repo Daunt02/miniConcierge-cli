@@ -1,0 +1,36 @@
+{
+  "realm": "watchtower",
+  "purpose": "Longitudinal surveillance and change-monitoring",
+  "governance": {
+    "review_gate": "periodic_human",
+    "access_control": "role_based",
+    "signed_receipts": true,
+    "sensitivity": "medium"
+  },
+  "agents": [
+    "scheduler",
+    "scraper_agent",
+    "aggregator",
+    "verifier",
+    "alert_reporter",
+    "observer"
+  ],
+  "scheduling": {
+    "type": "recurring",
+    "cron": "@hourly",
+    "jitter_seconds": 30,
+    "backoff": "exponential",
+    "priority_windows": ["business_hours"]
+  },
+  "data_sources": [
+    { "type": "http", "politeness": "strict", "max_rps": 1 },
+    { "type": "rss", "max_rps": 2 }
+  ],
+  "privacy": {
+    "pii_redaction": true,
+    "retention_days": 90,
+    "archival_after_days": 365
+  },
+  "limits": { "concurrency": 5, "daily_quota": 10000 },
+  "retention_days": 90
+}

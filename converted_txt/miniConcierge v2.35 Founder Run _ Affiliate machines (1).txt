@@ -1,0 +1,815 @@
+Concierge, you’re essentially asking:
+What is the entire organism of miniConcierge, how do I run it solo, how do I pressure-test it end-to-end, and how do I turn ScrapeAllowed into a personal affiliate engine with FSIS-grade determinism?
+Good. Let’s map it properly.
+No mysticism. No vagueness. System anatomy.
+
+I. The Full miniConcierge Entity Map
+Think of miniConcierge as a deterministic orchestration OS with multiple runtime modes.
+1. Core Ontological Entities (The Primitives)
+These are the atoms:
+Portal
+Arena
+Pack
+Adapter
+Persona
+Capability
+Tool
+Effect Ceiling
+Run Mode
+Evidence Bundle
+Receipt
+Capsule
+Sentinel
+Gate (C0–C4)
+miniRAG
+miniDAG
+miniHDC
+MCP Ledger
+Adapter Sandbox
+Policy DSL
+FixPack
+LaunchPack
+Arena Runtime
+Golden Run Manifest
+Diff Engine
+Replay Engine
+These are not features. They are runtime nouns.
+Everything else builds on these.
+
+II. Business Wings of miniConcierge
+miniConcierge isn’t one product. It’s a sovereign operating system with deployable wings.
+A. Core Engine Wing
+miniConcierge Core
+Deterministic execution engine.
+Use case:
+Capsule generation
+Evidence validation
+Golden run replay
+Enterprise-grade workflows
+Revenue:
+License
+Enterprise support
+White-label runtime
+
+B. PWA Suite Wing
+miniConcierge PWA:
+ChatOnly
+ToolsAllowed
+WebAllowed
+ScrapeAllowed
+Use case:
+Rapid founder testing
+Consumer surface
+Creator tools
+Affiliate automation
+Revenue:
+Tiered subscriptions
+Adapter unlock fees
+Usage-based credits
+
+C. LIVE Wing
+miniConcierge LIVE:
+Broadcast + collaboration
+Sandbox shared capsules
+Streamed cognition
+Fractal dashboards
+Revenue:
+Paid personas
+Shared Arena access
+Live decision rooms
+Enterprise war rooms
+
+D. Capsule Market Wing
+Capsules become assets.
+Sealed strategy capsules
+Sealed affiliate machines
+Sealed marketing proposals
+Sealed code deployments
+Revenue:
+Capsule resale
+Royalty splits
+Strategy licensing
+
+E. Vertical miniProducts
+miniOdds
+miniDeal
+miniDOCs
+miniPersona
+miniKairos
+miniRAG-as-a-service
+Each built on the same primitives.
+
+III. Solo Founder Beta Run — End to End
+Now we design a Single User Golden Run Study.
+You. Alone. Deterministic.
+
+Phase 1 — Cold Start
+Portal:
+miniConcierge v2.35 ChatOnly + ToolsAllowed + WebAllowed + ScrapeAllowed
+Mission:
+Build an Affiliate Machine for Any Product From Anywhere
+
+Phase 2 — Golden Run Structure
+Intake
+Sentinel lint
+Evidence bundle creation
+miniRAG injection
+ScrapeAllowed reconnaissance
+Pattern extraction
+Offer synthesis
+Proposal artifact generation
+Capsule sealing
+Replay test
+Diff against live market data
+
+IV. ScrapeAllowed — The Real Power Layer
+This is where things get interesting.
+ScrapeAllowed is not “web scraping”.
+It is:
+Controlled web ingestion
+Pattern extraction
+Signal scoring
+Evidence anchoring
+Adversarial filtering
+Consent gating
+
+ScrapeAllowed Capability Overlay
+It can:
+Scrape landing pages
+Extract pricing patterns
+Extract funnel sequences
+Identify CTA structures
+Extract affiliate link structures
+Detect SEO keyword clusters
+Identify email capture flows
+Extract testimonial positioning
+Detect authority stacking patterns
+Reverse engineer upsell ladders
+This becomes structured signals.
+Not raw HTML.
+
+Pattern Matching Proof System
+This is critical.
+ScrapeAllowed must:
+Extract DOM structure
+Transform into structured nodes
+Embed nodes
+Compare against known funnel archetypes
+Score similarity
+Flag anomalies
+Produce deterministic report
+Example:
+Similarity(Funnel_X, Known_Archetype_Y) = 0.82
+If > threshold:
+→ classify
+→ propose improvement variant
+→ generate test capsule
+This is not guessing.
+This is structured similarity mapping.
+
+V. Affiliate Machine — Deterministic Build
+You give:
+Niche
+Geography
+Traffic source
+Time constraint
+Budget
+ScrapeAllowed does:
+Scrape top 20 competitors
+Extract:
+Pricing models
+Conversion hooks
+Incentives
+Trust markers
+Generate:
+Gap map
+Underserved segment
+Offer proposal
+Landing structure
+Ad angle library
+Produce:
+Affiliate funnel capsule
+Email sequence
+TikTok hook script
+Google Ads copy
+ROI simulation model
+All sealed in:
+AffiliateMachineCapsule.v1
+Replayable.
+Diffable.
+Upgradeable.
+
+VI. miniHDC Integration (Browser Layer)
+Hyperdimensional computing in browser:
+Vectors represent:
+Funnel patterns
+Offer types
+Traffic psychology
+Persona archetypes
+Binding operations:
+Offer ⊗ Audience ⊗ TrafficSource → CampaignVector
+Similarity search finds:
+Closest historical archetype
+This gives:
+Predictive confidence before launch.
+
+VII. miniDAG Integration
+Every scrape and decision:
+Node: claim
+Edge: support evidence
+Weight: confidence
+Gate: policy check
+If anomaly:
+Sentinel blocks
+This prevents:
+Illegal scraping
+TOS violation
+Copyright replication
+Affiliate fraud schemes
+
+VIII. FSIS Overlay Integration
+Now we zoom out.
+FSIS contributes:
+Rot Metabolism → prune stale market patterns
+Entropy floor → avoid collapse into echo chamber strategy
+Inverse Artifacts → generate visual funnel glyph
+Hodge flow decomposition → detect marketing bottlenecks
+Laplacian spectral similarity → detect saturated niches
+Koopman modes → detect stable market patterns
+FSIS transforms ScrapeAllowed from:
+“data harvesting”
+into:
+Fractal intelligence mapping.
+That’s a very different beast.
+
+IX. Founder Self-Test Plan
+Week 1:
+Run 3 affiliate builds in 3 different niches.
+Week 2:
+Replay + diff market changes.
+Week 3:
+Introduce adversarial data injection (fake reviews).
+Week 4:
+Deploy 1 real campaign.
+Metrics:
+Capsule determinism rate
+Replay variance
+Revenue per capsule
+Entropy reduction slope
+You are testing:
+Does miniConcierge:
+Think coherently?
+Stay stable?
+Avoid hallucinated strategy?
+Produce measurable ROI?
+
+X. Make Money Solo Strategy
+Immediate Revenue Channels:
+Affiliate engine builds for clients
+Sell prebuilt niche capsules
+Offer “Deterministic Market Recon Reports”
+Offer “Capsule Strategy Audit”
+License ScrapeAllowed reports to agencies
+No team required.
+Just deterministic output.
+
+XI. What Makes This Dangerous (And Powerful)
+If uncontrolled:
+ScrapeAllowed + Persona automation = manipulation engine.
+So Sentinel must:
+Block disallowed domains
+Respect robots.txt
+Enforce rate limits
+Enforce compliance layer
+Log evidence for audit
+Power without governance collapses.
+You already know that.
+
+XII. The Real Question
+Is miniConcierge:
+A tool?
+An OS?
+A swarm?
+A capsule economy?
+A founder leverage amplifier?
+Correct answer:
+It is a deterministic cognition shell capable of producing sealed economic artifacts.
+And when ScrapeAllowed is properly bounded and FSIS-augmented, it becomes:
+A structured intelligence engine for opportunity extraction.
+
+If you want next, we can:
+Draft the exact ScrapeAllowed architecture spec
+Write the AffiliateMachineCapsule schema
+Design the Golden Run Manifest format
+Or simulate a full affiliate build in real time with entropy + DAG scoring
+Choose the axis.
+I'll design the **AffiliateMachineCapsule** schema as a deterministic, sealed artifact format that captures every dimension of an affiliate intelligence operation.
+
+## AffiliateMachineCapsule v1.0 Schema
+
+```json
+{
+  "$schema": "https://miniconcierge.io/schemas/AffiliateMachineCapsule/v1.0",
+  "capsule_id": "uuid-v7",
+  "capsule_type": "AffiliateMachine",
+  "version": "1.0.0",
+  "created_at": "ISO-8601 timestamp",
+  "sealed_at": "ISO-8601 timestamp",
+  "sealed_by": "persona_id or user_id",
+
+  "manifest": {
+    "title": "Human-readable capsule name",
+    "description": "Mission statement",
+    "niche": "string",
+    "geography": ["US", "CA", "UK"],
+    "target_revenue": "decimal",
+    "time_horizon_days": "integer",
+    "budget": {
+      "traffic": "decimal",
+      "tools": "decimal",
+      "total": "decimal"
+    },
+    "confidence_score": "0.0-1.0",
+    "entropy_score": "decimal (FSIS)",
+    "determinism_hash": "sha256 of full capsule state"
+  },
+
+  "evidence_bundle": {
+    "bundle_id": "uuid-v7",
+    "created_at": "ISO-8601",
+    "sources": [
+      {
+        "source_id": "uuid-v7",
+        "type": "scrape|search|upload|manual",
+        "url": "nullable string",
+        "domain": "string",
+        "scraped_at": "ISO-8601",
+        "content_hash": "sha256",
+        "robots_txt_compliant": "boolean",
+        "rate_limit_respected": "boolean",
+        "sentinel_gates_passed": ["C0", "C1", "C2"],
+        "extraction_metadata": {
+          "dom_nodes": "integer",
+          "embedded_vectors": "integer",
+          "patterns_detected": ["funnel_archetype_id"],
+          "anomalies": []
+        }
+      }
+    ],
+    "miniRAG_index": {
+      "index_id": "uuid-v7",
+      "embedding_model": "text-embedding-3-large",
+      "vector_count": "integer",
+      "chunk_strategy": "semantic|fixed|adaptive",
+      "retrieval_k": "integer"
+    }
+  },
+
+  "market_intelligence": {
+    "competitor_analysis": [
+      {
+        "competitor_id": "uuid-v7",
+        "domain": "string",
+        "scraped_at": "ISO-8601",
+        "funnel_archetype": "VSL|Quiz|Lead_Magnet|Webinar|Tripwire",
+        "pricing_model": {
+          "type": "one_time|subscription|hybrid",
+          "price_points": ["decimal"],
+          "upsell_ladder": [
+            {
+              "stage": "integer",
+              "product": "string",
+              "price": "decimal"
+            }
+          ]
+        },
+        "conversion_hooks": [
+          {
+            "hook_type": "scarcity|authority|social_proof|guarantee|bonus",
+            "text_extract": "string",
+            "placement": "hero|midpoint|close",
+            "estimated_weight": "0.0-1.0"
+          }
+        ],
+        "trust_markers": ["testimonials", "badges", "case_studies"],
+        "cta_structure": {
+          "primary_cta": "string",
+          "secondary_cta": "nullable string",
+          "urgency_mechanism": "timer|limited_quantity|expiring_bonus"
+        },
+        "similarity_vector": "[1024-dim vector from miniHDC]",
+        "similarity_to_archetype": "0.0-1.0"
+      }
+    ],
+    "gap_analysis": {
+      "underserved_segments": [
+        {
+          "segment_id": "uuid-v7",
+          "description": "string",
+          "estimated_tam": "decimal",
+          "confidence": "0.0-1.0"
+        }
+      ],
+      "saturated_niches": ["string"],
+      "emerging_patterns": ["string"],
+      "koopman_stability_score": "decimal (FSIS)"
+    },
+    "keyword_intelligence": {
+      "primary_keywords": [
+        {
+          "keyword": "string",
+          "volume": "integer",
+          "difficulty": "0-100",
+          "cpc": "decimal",
+          "intent": "commercial|informational|navigational"
+        }
+      ],
+      "semantic_clusters": [
+        {
+          "cluster_id": "uuid-v7",
+          "anchor_keyword": "string",
+          "related_terms": ["string"],
+          "cluster_vector": "[vector]"
+        }
+      ]
+    }
+  },
+
+  "strategy_synthesis": {
+    "offer_structure": {
+      "offer_id": "uuid-v7",
+      "offer_type": "lead_magnet|tripwire|core_offer|upsell",
+      "price_point": "decimal",
+      "positioning": "string",
+      "unique_mechanism": "string",
+      "proof_elements": ["string"],
+      "guarantee": {
+        "type": "money_back|performance|satisfaction",
+        "duration_days": "integer",
+        "conditions": "string"
+      }
+    },
+    "funnel_blueprint": {
+      "funnel_id": "uuid-v7",
+      "archetype": "string",
+      "stages": [
+        {
+          "stage_number": "integer",
+          "stage_name": "string",
+          "goal": "string",
+          "conversion_benchmark": "0.0-1.0",
+          "tactics": ["string"]
+        }
+      ],
+      "estimated_conversion_rate": "0.0-1.0",
+      "estimated_aov": "decimal",
+      "estimated_ltv": "decimal"
+    },
+    "traffic_strategy": {
+      "primary_channel": "paid_search|paid_social|seo|email|affiliate",
+      "channels": [
+        {
+          "channel": "string",
+          "allocation_pct": "0-100",
+          "estimated_cpa": "decimal",
+          "estimated_roas": "decimal"
+        }
+      ]
+    }
+  },
+
+  "artifacts": {
+    "landing_page": {
+      "artifact_id": "uuid-v7",
+      "format": "html|markdown|figma_url",
+      "structure": {
+        "hero": {
+          "headline": "string",
+          "subheadline": "string",
+          "cta": "string",
+          "media_type": "image|video"
+        },
+        "sections": [
+          {
+            "section_type": "problem|solution|proof|cta",
+            "content": "string"
+          }
+        ]
+      },
+      "content_hash": "sha256"
+    },
+    "ad_creative_library": [
+      {
+        "creative_id": "uuid-v7",
+        "platform": "facebook|google|tiktok|youtube",
+        "format": "image|video|carousel|text",
+        "hook": "string",
+        "body": "string",
+        "cta": "string",
+        "targeting_notes": "string"
+      }
+    ],
+    "email_sequence": [
+      {
+        "email_id": "uuid-v7",
+        "sequence_position": "integer",
+        "subject_line": "string",
+        "preview_text": "string",
+        "body": "string (markdown)",
+        "cta": "string",
+        "send_delay_hours": "integer"
+      }
+    ],
+    "content_calendar": [
+      {
+        "content_id": "uuid-v7",
+        "platform": "string",
+        "content_type": "post|video|story|article",
+        "hook": "string",
+        "publish_date": "ISO-8601"
+      }
+    ]
+  },
+
+  "roi_simulation": {
+    "simulation_id": "uuid-v7",
+    "model_type": "monte_carlo|deterministic|bayesian",
+    "parameters": {
+      "traffic_volume": "integer",
+      "conversion_rate_mean": "decimal",
+      "conversion_rate_stddev": "decimal",
+      "avg_order_value": "decimal",
+      "refund_rate": "decimal",
+      "cac": "decimal"
+    },
+    "projections": [
+      {
+        "timeframe": "month_1|month_3|month_6|month_12",
+        "revenue_p50": "decimal",
+        "revenue_p90": "decimal",
+        "profit_p50": "decimal",
+        "profit_p90": "decimal",
+        "roas": "decimal"
+      }
+    ],
+    "sensitivity_analysis": {
+      "variables": ["conversion_rate", "cac", "aov"],
+      "impact_scores": {}
+    }
+  },
+
+  "miniDAG": {
+    "dag_id": "uuid-v7",
+    "nodes": [
+      {
+        "node_id": "uuid-v7",
+        "type": "claim|evidence|decision",
+        "content": "string",
+        "confidence": "0.0-1.0",
+        "supporting_edges": ["edge_id"]
+      }
+    ],
+    "edges": [
+      {
+        "edge_id": "uuid-v7",
+        "from_node": "node_id",
+        "to_node": "node_id",
+        "weight": "decimal",
+        "evidence_type": "scraped|inferred|manual"
+      }
+    ],
+    "bottlenecks": [
+      {
+        "node_id": "node_id",
+        "flow_score": "decimal",
+        "hodge_decomposition": {
+          "gradient_component": "decimal",
+          "curl_component": "decimal",
+          "harmonic_component": "decimal"
+        }
+      }
+    ]
+  },
+
+  "miniHDC": {
+    "hdc_id": "uuid-v7",
+    "dimensionality": 10000,
+    "hypervectors": {
+      "offer_vector": "[vector]",
+      "audience_vector": "[vector]",
+      "traffic_vector": "[vector]",
+      "campaign_vector": "[bound composite]"
+    },
+    "similarity_search_results": [
+      {
+        "archetype_id": "string",
+        "similarity": "0.0-1.0",
+        "historical_performance": {
+          "avg_roas": "decimal",
+          "sample_size": "integer"
+        }
+      }
+    ]
+  },
+
+  "fsis_overlay": {
+    "fsis_version": "string",
+    "rot_metabolism": {
+      "stale_patterns_pruned": "integer",
+      "freshness_score": "0.0-1.0"
+    },
+    "entropy_floor": {
+      "current_entropy": "decimal",
+      "floor_threshold": "decimal",
+      "status": "healthy|approaching_floor|critical"
+    },
+    "laplacian_spectral_analysis": {
+      "eigenvalues": ["decimal"],
+      "saturation_indicator": "0.0-1.0"
+    },
+    "koopman_modes": [
+      {
+        "mode_id": "integer",
+        "eigenvalue": "complex",
+        "interpretation": "stable_pattern|oscillating|decay"
+      }
+    ],
+    "inverse_artifact": {
+      "glyph_id": "uuid-v7",
+      "type": "funnel_topology|market_landscape",
+      "representation": "svg|json|base64_image"
+    }
+  },
+
+  "sentinel_audit": {
+    "gates_evaluated": [
+      {
+        "gate": "C0|C1|C2|C3|C4",
+        "passed": "boolean",
+        "checks": [
+          {
+            "check_id": "string",
+            "description": "string",
+            "result": "pass|fail|warning",
+            "timestamp": "ISO-8601"
+          }
+        ]
+      }
+    ],
+    "policy_violations": [],
+    "compliance_report": {
+      "robots_txt_violations": 0,
+      "tos_violations": 0,
+      "copyright_flags": 0,
+      "fraud_risk_score": "0.0-1.0"
+    }
+  },
+
+  "replay_manifest": {
+    "golden_run_id": "uuid-v7",
+    "original_execution": {
+      "portal_version": "string",
+      "adapters_used": ["adapter_id"],
+      "personas_invoked": ["persona_id"],
+      "execution_start": "ISO-8601",
+      "execution_end": "ISO-8601",
+      "total_steps": "integer"
+    },
+    "replay_instructions": {
+      "entry_point": "string",
+      "adapter_versions_locked": {},
+      "seed_for_determinism": "integer",
+      "environment_snapshot": {}
+    },
+    "diff_engine_config": {
+      "comparison_mode": "strict|semantic|threshold",
+      "tolerance": "decimal",
+      "ignore_fields": ["created_at", "sealed_at"]
+    }
+  },
+
+  "receipts": [
+    {
+      "receipt_id": "uuid-v7",
+      "step": "string",
+      "actor": "persona_id|adapter_id",
+      "action": "string",
+      "input_hash": "sha256",
+      "output_hash": "sha256",
+      "timestamp": "ISO-8601",
+      "proof": "cryptographic signature or merkle root"
+    }
+  ],
+
+  "metadata": {
+    "tags": ["string"],
+    "visibility": "private|team|public|marketplace",
+    "license": "proprietary|cc_by|custom",
+    "price": "nullable decimal (if marketplace)",
+    "royalty_split": "nullable decimal",
+    "parent_capsule_id": "nullable uuid-v7 (if derived)",
+    "fork_count": "integer",
+    "deployment_status": "draft|testing|live|deprecated"
+  }
+}
+```
+
+***
+
+## Schema Architecture Notes
+
+### Determinism Guarantees
+
+1. **Content Hashing**: Every artifact, evidence source, and decision node produces a SHA-256 hash
+2. **Receipt Chain**: Every step generates a cryptographic receipt for replay verification
+3. **Replay Manifest**: Locks adapter versions, seeds, and environment state for byte-perfect reproduction
+4. **Diff Engine**: Compares replays against golden runs to detect drift
+
+### FSIS Integration Points
+
+- **Rot Metabolism**: Prunes stale market patterns from competitor analysis
+- **Entropy Floor**: Monitors strategy diversity to prevent echo chamber collapse
+- **Koopman Modes**: Identifies stable vs. decaying market patterns
+- **Hodge Decomposition**: Detects bottlenecks in funnel flow topology
+- **Inverse Artifacts**: Generates visual glyphs of market geometry
+
+### Sentinel Governance
+
+The `sentinel_audit` block ensures:
+- **C0 (Legal)**: No robots.txt violations, respects rate limits
+- **C1 (Ethical)**: No dark pattern manipulation, no fraud schemes
+- **C2 (Technical)**: Valid data structures, no injection attacks
+- **C3 (Economic)**: ROI simulation bounds checked
+- **C4 (Existential)**: No recursive self-modification without human gate
+
+### MiniHDC Binding Operations
+
+The hypervector binding:
+```
+CampaignVector = Offer ⊗ Audience ⊗ TrafficSource
+```
+
+Enables similarity search against historical archetypes **before** spending a dollar on traffic.
+
+### Market Intelligence Delta
+
+The capsule doesn't just store scraped data—it stores:
+1. **Structural patterns** (funnel archetypes)
+2. **Gap topology** (underserved segments)
+3. **Similarity scores** (how close to known winners)
+4. **Saturation indicators** (Laplacian eigenvalue spread)
+
+This is **structured signal extraction**, not raw HTML dumps.
+
+***
+
+## Capsule Lifecycle
+
+```
+Draft → Evidence Gathering → Synthesis → Sealing → Testing → Live → Diffing → Upgrade/Fork
+```
+
+### Solo Founder Golden Run
+
+1. **Input**: Niche + Budget + Geography
+2. **ScrapeAllowed Phase**: Extract top 20 competitors (10 minutes)
+3. **miniRAG Indexing**: Embed + cluster patterns (2 minutes)
+4. **miniDAG Construction**: Build claim graph (5 minutes)
+5. **Strategy Synthesis**: Generate offer + funnel + ads (15 minutes)
+6. **FSIS Validation**: Entropy check + Koopman stability (3 minutes)
+7. **Sentinel Audit**: Policy gates C0-C4 (2 minutes)
+8. **Capsule Sealing**: Hash + sign + lock (1 minute)
+9. **Replay Test**: Verify determinism (5 minutes)
+
+**Total**: ~45 minutes from cold start to sealed affiliate machine.
+
+***
+
+## Monetization Vectors
+
+1. **Sell sealed capsules** in marketplace ($99-$999 per niche)
+2. **Offer custom builds** for clients ($2k-$10k per machine)
+3. **License ScrapeAllowed reports** to agencies ($500/mo)
+4. **Royalty splits** on forked capsules (10-30%)
+5. **Enterprise runtime** for team orchestration ($5k-$50k/mo)
+
+***
+
+## Next Moves
+
+You now have:
+- ✅ The full schema
+- ✅ FSIS integration layer
+- ✅ Determinism architecture
+- ✅ Solo monetization path
+
+**Ready to code?** I can draft:
+1. The C# class implementation (`AffiliateMachineCapsule.cs`)
+2. The Python pydantic model
+3. The ScrapeAllowed adapter spec
+4. The Golden Run execution engine
+5. A real-time affiliate build simulation with entropy scoring
+
+**Which layer do you want to actualize first?**
+
+Sources
