@@ -4,7 +4,6 @@ from cli.core.vector_store import HdcVectorStore
 
 def test_sqlite_fallback_indexing_and_search(tmp_path):
     db_file = tmp_path / "test_vector.db"
-    store = HdcVectorStore(db_path=str(db_file))
     
     block = {
         "block_index": 1,
@@ -19,20 +18,21 @@ def test_sqlite_fallback_indexing_and_search(tmp_path):
         }
     }
     
-    # Test Upsert
-    store.upsert_block(block)
-    
-    # Test local fallback Search
-    results = store.search("test_pack.tubz")
-    assert len(results) >= 1
-    assert results[0]["block_index"] == 1
-    assert results[0]["event_type"] == "HVM_EXECUTION"
-    assert results[0]["engine"] == "sqlite_local"
-    
-    # Test search query matching config.py
-    results_by_file = store.search("config.py")
-    assert len(results_by_file) >= 1
-    assert results_by_file[0]["block_index"] == 1
+    with HdcVectorStore(db_path=str(db_file)) as store:
+        # Test Upsert
+        store.upsert_block(block)
+        
+        # Test local fallback Search
+        results = store.search("test_pack.tubz")
+        assert len(results) >= 1
+        assert results[0]["block_index"] == 1
+        assert results[0]["event_type"] == "HVM_EXECUTION"
+        assert results[0]["engine"] == "sqlite_local"
+        
+        # Test search query matching config.py
+        results_by_file = store.search("config.py")
+        assert len(results_by_file) >= 1
+        assert results_by_file[0]["block_index"] == 1
 
 @patch("cli.core.vector_store.QDRANT_AVAILABLE", True)
 def test_qdrant_indexing_and_search(tmp_path):
@@ -46,40 +46,39 @@ def test_qdrant_indexing_and_search(tmp_path):
          patch("cli.core.vector_store.VectorParams", MagicMock()), \
          patch("cli.core.vector_store.Distance", MagicMock()), \
          patch("cli.core.vector_store.PointStruct", MagicMock()):
-        store = HdcVectorStore(db_path=str(db_file), qdrant_url="http://mockhost:6333")
-        
-        # Verify qdrant recreation of collection was invoked
-        assert store.qdrant_client is not None
-        mock_client.recreate_collection.assert_called_once()
-        
-        block = {
-            "block_index": 2,
-            "block_hash": "1234567890abcdef" * 4,
-            "timestamp": "2026-08-07T01:00:00Z",
-            "event_type": "HVM_EXECUTION",
-            "metadata": {
-                "tubz_source": "qdrant_pack.tubz",
-                "drifts": {}
+        with HdcVectorStore(db_path=str(db_file), qdrant_url="http://mockhost:6333") as store:
+            # Verify qdrant recreation of collection was invoked
+            assert store.qdrant_client is not None
+            mock_client.recreate_collection.assert_called_once()
+            
+            block = {
+                "block_index": 2,
+                "block_hash": "1234567890abcdef" * 4,
+                "timestamp": "2026-08-07T01:00:00Z",
+                "event_type": "HVM_EXECUTION",
+                "metadata": {
+                    "tubz_source": "qdrant_pack.tubz",
+                    "drifts": {}
+                }
             }
-        }
-        
-        # Test upsert
-        store.upsert_block(block)
-        mock_client.upsert.assert_called_once()
-        
-        # Test mock search
-        mock_hit = MagicMock()
-        mock_hit.score = 0.95
-        mock_hit.payload = {
-            "block_index": 2,
-            "block_hash": block["block_hash"],
-            "event_type": "HVM_EXECUTION",
-            "tubz_source": "qdrant_pack.tubz"
-        }
-        mock_client.search.return_value = [mock_hit]
-        
-        results = store.search("qdrant search query")
-        assert len(results) == 1
-        assert results[0]["block_index"] == 2
-        assert results[0]["score"] == 0.95
-        assert results[0]["engine"] == "qdrant"
+            
+            # Test upsert
+            store.upsert_block(block)
+            mock_client.upsert.assert_called_once()
+            
+            # Test mock search
+            mock_hit = MagicMock()
+            mock_hit.score = 0.95
+            mock_hit.payload = {
+                "block_index": 2,
+                "block_hash": block["block_hash"],
+                "event_type": "HVM_EXECUTION",
+                "tubz_source": "qdrant_pack.tubz"
+            }
+            mock_client.search.return_value = [mock_hit]
+            
+            results = store.search("qdrant search query")
+            assert len(results) == 1
+            assert results[0]["block_index"] == 2
+            assert results[0]["score"] == 0.95
+            assert results[0]["engine"] == "qdrant"

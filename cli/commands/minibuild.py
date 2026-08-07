@@ -61,6 +61,21 @@ def view_tubz(
             tree.add(f"[dim]{path}[/dim]")
             
         console.print(tree)
+
+        # Display Hypervector Geometry statistics
+        h_vec = inspection.get("hypervector")
+        if h_vec:
+            positives = sum(1 for x in h_vec if x > 0)
+            negatives = sum(1 for x in h_vec if x < 0)
+            # Create a string representation of the first 32 dimensions (+ and - signs)
+            visual_slice = "".join("+" if val > 0 else "-" for val in h_vec[:64])
+            
+            hv_summary = (
+                f"[bold cyan]Dimensions:[/bold cyan] {len(h_vec)}\n"
+                f"[bold cyan]Superposition Distribution:[/bold cyan] {positives} (+1), {negatives} (-1)\n"
+                f"[bold cyan]Vector Fingerprint (first 64d):[/bold cyan] [yellow]{visual_slice}[/yellow]..."
+            )
+            console.print(Panel(hv_summary, title="Hyperdimensional Sequence Vector (TUBz Geometry)", border_style="cyan"))
         
     except Exception as e:
         console.print(f"[bold red]Introspection Fault:[/bold red] {str(e)}")

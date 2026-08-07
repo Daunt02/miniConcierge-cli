@@ -84,9 +84,11 @@ def deontic_pre_flight(target_path: str) -> bool:
     if "# noqa: HVM_INTERNAL" in content:
         return True
 
-    forbidden_python_call = _detect_forbidden_python_calls(content)
-    if forbidden_python_call:
-        raise VerificationError(f"Deontic Pre-Flight Failed: {forbidden_python_call}")
+    # Skip python AST parsing for ALPOmega .alp scripts
+    if target.suffix.lower() != ".alp":
+        forbidden_python_call = _detect_forbidden_python_calls(content)
+        if forbidden_python_call:
+            raise VerificationError(f"Deontic Pre-Flight Failed: {forbidden_python_call}")
 
     if re.search(r'DROP\s+TABLE', content, re.IGNORECASE):
         raise VerificationError("Deontic Pre-Flight Failed: Destructive SQL operation detected")

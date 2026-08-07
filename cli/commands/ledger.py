@@ -151,8 +151,8 @@ def ledger_search(
         from cli.core.vector_store import HdcVectorStore
         ledger = ChronologicalLedger()
         db_path = str(ledger.ledger_path.parent / (ledger.ledger_path.stem + "_vector_store.db"))
-        store = HdcVectorStore(db_path=db_path)
-        results = store.search(query, limit=limit)
+        with HdcVectorStore(db_path=db_path) as store:
+            results = store.search(query, limit=limit)
         
         console.print(Panel(f"[bold cyan]Search Results for:[/bold cyan] '{query}'", border_style="cyan"))
         if not results:

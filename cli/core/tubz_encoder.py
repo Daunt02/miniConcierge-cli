@@ -3,8 +3,13 @@ import random
 import re
 from typing import List
 
-def get_base_vector(token: str, d: int = 1024) -> List[int]:
+from cli.core.prng import get_deterministic_bipolar_vector
+
+def get_base_vector(token: str, d: int = 1024, use_xorshift: bool = False) -> List[int]:
     """Generates a deterministic bipolar base hypervector for a token."""
+    if use_xorshift:
+        return get_deterministic_bipolar_vector(token, d=d)
+        
     sha = hashlib.sha256(token.encode('utf-8')).digest()
     seed_val = int.from_bytes(sha, byteorder='big')
     # Use a local Random instance to preserve determinism

@@ -23,9 +23,10 @@ class HdcVectorStore:
     Semantic search and indexing interface for HDC blocks.
     Supports a production Qdrant backend with a robust SQLite FTS5 fallback.
     """
-    def __init__(self, db_path: str = ".miniconcierge/hdc/vector_store.db", qdrant_url: Optional[str] = None):
+    def __init__(self, db_path: str = ".miniconcierge/hdc/vector_store.db", qdrant_url: Optional[str] = None, max_blocks: int = 100):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.max_blocks = max_blocks
         
         # Initialize SQLite database for metadata & FTS5 search
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
@@ -45,6 +46,12 @@ class HdcVectorStore:
                 traceback.print_exc()
                 self.qdrant_client = None
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
     def _init_sqlite(self):
         cursor = self.conn.cursor()
         # Metadata table
@@ -58,6 +65,14 @@ class HdcVectorStore:
                 drifts_json TEXT
             )
         """)
+        # Check and alter table to add decay weight and last updated step columns
+        cursor.execute("PRAGMA table_info(blocks)")
+        columns = [row[1] for row in cursor.fetchall()]
+        if "decay_weight" not in columns:
+            cursor.execute("ALTER TABLE blocks ADD COLUMN decay_weight REAL DEFAULT 1.0")
+        if "last_updated_step" not in columns:
+            cursor.execute("ALTER TABLE blocks ADD COLUMN last_updated_step INTEGER DEFAULT 0")
+
         # FTS5 Virtual Table for full-text search
         try:
             cursor.execute("""
@@ -106,7 +121,7 @@ class HdcVectorStore:
             vector = [x / magnitude for x in vector]
         return vector
 
-    def upsert_block(self, block: Dict[str, Any]):
+    def upsert_block(self, block: Dict[str, Any], current_step: int = 1):
         """Indexes an HDC ledger block in both SQLite (FTS5) and Qdrant if online."""
         idx = block.get("block_index")
         b_hash = block.get("block_hash")
@@ -125,8 +140,8 @@ class HdcVectorStore:
         # SQLite Upsert
         cursor = self.conn.cursor()
         cursor.execute(
-            "INSERT OR REPLACE INTO blocks (block_index, block_hash, timestamp, event_type, tubz_source, drifts_json) VALUES (?, ?, ?, ?, ?, ?)",
-            (idx, b_hash, ts, event, source, json.dumps(drifts))
+            "INSERT OR REPLACE INTO blocks (block_index, block_hash, timestamp, event_type, tubz_source, drifts_json, decay_weight, last_updated_step) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (idx, b_hash, ts, event, source, json.dumps(drifts), 1.0, current_step)
         )
         
         # FTS5 insert
@@ -136,6 +151,29 @@ class HdcVectorStore:
             (idx, event, source, drift_paths, summary)
         )
         self.conn.commit()
+
+        # Decay-Eviction Sweep
+        cursor.execute("SELECT COUNT(*) FROM blocks")
+        total_blocks = cursor.fetchone()[0]
+        if total_blocks > self.max_blocks:
+            # Apply decay factor of 0.01 per step (gamma=0.01) to all blocks except genesis (block 0)
+            cursor.execute(
+                "UPDATE blocks SET decay_weight = decay_weight * exp(-0.01 * (? - last_updated_step)), last_updated_step = ? WHERE block_index > 0",
+                (current_step, current_step)
+            )
+            # Find low-weight blocks below similarity threshold theta = 0.2 (except genesis)
+            cursor.execute("SELECT block_index FROM blocks WHERE decay_weight < 0.2 AND block_index > 0")
+            evicted_indices = [row[0] for row in cursor.fetchall()]
+            
+            for ev_idx in evicted_indices:
+                cursor.execute("DELETE FROM blocks WHERE block_index = ?", (ev_idx,))
+                cursor.execute("DELETE FROM blocks_fts WHERE block_index = ?", (ev_idx,))
+                if self.qdrant_client:
+                    try:
+                        self.qdrant_client.delete(collection_name="hdc_ledger", points_selector=[ev_idx])
+                    except Exception:
+                        pass
+            self.conn.commit()
         
         # Qdrant Upsert
         if self.qdrant_client:

@@ -33,8 +33,8 @@ def _validate_sandbox_target(target: Path) -> None:
         raise SandboxError(f"Target script {target} not found.")
     if not target.is_file():
         raise SandboxError(f"Target script {target} is not a regular file.")
-    if target.suffix.lower() != ".py":
-        raise SandboxError(f"Target script {target} must be a Python .py file.")
+    if target.suffix.lower() not in (".py", ".alp"):
+        raise SandboxError(f"Target script {target} must be a Python .py file or ALPOmega .alp file.")
 
     import tempfile
     resolved = target.resolve()
@@ -72,20 +72,33 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
     start_time = time.time()
 
     try:
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            result = subprocess.run(
-                [sys.executable, str(target.resolve())],
-                env=safe_env,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                cwd=tmp_dir
-            )
-        stdout = sanitize_text(result.stdout)
-        stderr = sanitize_text(result.stderr)
-        exit_code = result.returncode
-        status = "COMPLETED" if exit_code == 0 else "FAILED"
+        if target.suffix.lower() == ".alp":
+            from cli.core.alpomega import ALPOmegaInterpreter, CheckpointGate
+            with open(target, "r", encoding="utf-8") as f:
+                code = f.read()
+            interpreter = ALPOmegaInterpreter()
+            eval_res = interpreter.evaluate(code)
+            gate_report = CheckpointGate.run_gates(eval_res.get("nodes", []), policies=eval_res.get("policies"))
+
+            stdout = sanitize_text(f"Starting ALPOmega script execution...\nAST Evaluation Result:\n{json.dumps(eval_res, indent=2, default=str)}\nGovernance Gate Report:\n{json.dumps(gate_report, indent=2)}")
+            stderr = ""
+            exit_code = 0 if gate_report.get("overall_status") == "APPROVED" else 1
+            status = "COMPLETED" if exit_code == 0 else "FAILED"
+        else:
+            import tempfile
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                result = subprocess.run(
+                    [sys.executable, str(target.resolve())],
+                    env=safe_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    cwd=tmp_dir
+                )
+            stdout = sanitize_text(result.stdout)
+            stderr = sanitize_text(result.stderr)
+            exit_code = result.returncode
+            status = "COMPLETED" if exit_code == 0 else "FAILED"
     except subprocess.TimeoutExpired as e:
         stdout = sanitize_text(e.stdout.decode('utf-8') if e.stdout else "")
         stderr = sanitize_text(e.stderr.decode('utf-8') if e.stderr else f"Execution timed out after {timeout} seconds.")
