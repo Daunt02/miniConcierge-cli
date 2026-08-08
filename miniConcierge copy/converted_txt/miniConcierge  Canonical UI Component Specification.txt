@@ -1,0 +1,258 @@
+Below is a canonical, component-level UI specification for miniConcierge.
+This maps philosophy → visual contract → concrete UI components so design, frontend, and AI-generated UI all align and can be QA’d mechanically.
+Think of this as the UI Bill of Materials for a governed execution system.
+
+miniConcierge
+Canonical UI Component Specification
+Applies to: ChatOnly · WebAllowed · ToolsAllowed
+Scope: Visual + Interaction semantics
+Rule: If a component does not reinforce governance, it does not exist.
+
+1. System Frame Components (Always Present)
+These establish authority and state before any interaction.
+
+1.1 System State Bar
+Purpose: Declare current system mode and authority level
+Contains
+Mode badge: ChatOnly / WebAllowed / ToolsAllowed
+Compliance mode indicator
+Active Mission ID
+Run status (Idle / Planned / Authorized / Running)
+Visual Rules
+Fixed position (top)
+High contrast, low height
+No interaction except drill-down
+Hard Rule
+No execution UI may appear without this visible.
+
+1.2 Active Context Panel
+Purpose: Define what is currently in scope
+Displays
+Mission name
+Contract version
+Bound adapters
+Effect ceiling (max READ / WRITE / TRANSACT)
+Visual Rules
+Card-like, muted
+Always visible during execution-related states
+Failure Mode
+If context is unclear → BLOCK
+
+2. ChatOnly Components (Lowest Authority)
+Chat is input, not control.
+
+2.1 Chat Input Console
+Purpose: Capture human intent
+Constraints
+Cannot trigger execution
+Cannot auto-bind tools
+Cannot escalate privileges
+Visual Rules
+Subordinate size
+Muted background
+Clearly labeled as “Intent Input”
+Prohibited
+“Run” buttons
+Tool icons
+Action affordances
+
+2.2 Chat-to-Intent Translator Card
+Purpose: Show how chat was interpreted
+Displays
+Parsed intent
+Assumptions
+Detected risks
+Missing info
+Key Rule
+The system must show what it thinks you meant.
+
+3. Planning Components (S2 Layer)
+This is where chat becomes structure.
+
+3.1 Mission Draft Card
+Purpose: Represent intent as a reusable object
+Contains
+Goal
+Constraints
+Scope
+Status (Draft / Active / Archived)
+Visual Rules
+Neutral tone
+Editable only pre-authorization
+
+3.2 Execution Plan (DAG Viewer)
+Purpose: Show what will happen
+Displays
+Steps (nodes)
+Dependencies (edges)
+Adapter per step
+Effect level per step
+Visual Rules
+READ nodes light
+WRITE nodes heavier
+TRANSACT nodes visually sealed
+Hard Rule
+Plan must be fully visible before approval.
+
+3.3 Effect-Level Badges
+Purpose: Risk signaling
+Types
+READ
+WRITE
+TRANSACT
+Visual Rules
+Consistent iconography
+Escalating weight
+TRANSACT never subtle
+
+4. Authorization Components (S3 Layer)
+This is the ceremony of consent.
+
+4.1 Authorization Modal (Gate)
+Purpose: Bind human approval to execution
+Displays
+Summary of effects
+Irreversible actions
+Evidence plan
+Cost / impact
+Interaction Rules
+Background dimmed
+No shortcuts
+Explicit confirm language
+Hard Rule
+Authorization is not a button. It is a moment.
+
+4.2 Approval Signature Block
+Purpose: Make consent explicit and recorded
+Includes
+Approver identity
+Timestamp
+Scope of approval
+Approval type (single / dual)
+Visual Feel
+Digital notarization
+Formal, calm
+
+5. Execution Components (S4 Layer)
+Execution is observable, not dramatic.
+
+5.1 Run Stepper
+Purpose: Show progress without hype
+Displays
+Current step
+Completed steps
+Blocked steps
+Failed steps
+Visual Rules
+No spinners
+No celebration
+Deterministic pacing
+
+5.2 Live Execution Log
+Purpose: Transparency
+Displays
+Step start/end
+Adapter calls
+Status changes
+Prohibited
+Raw LLM text
+Hidden actions
+
+6. Evidence & Vault Components (S5 Layer)
+Evidence is the product.
+
+6.1 Receipt Card
+Purpose: Immutable proof of action
+Contains
+Run ID
+Step ID
+Effect level
+Input/output hashes
+Timestamp
+Visual Rules
+Fixed layout
+Non-editable
+Official tone
+
+6.2 Evidence Artifact Viewer
+Purpose: Inspect sources and outputs
+Types
+Web snapshots
+Tool outputs
+Documents
+Diffs
+Rule
+Evidence is browsable, not alterable.
+
+6.3 Vault Index
+Purpose: System memory
+Displays
+Runs
+Artifacts
+Lineage
+Visual Feel
+Archive, not file explorer
+Immutable, not casual
+
+7. Governance & Safety Components
+These are always present but never loud.
+
+7.1 Policy Summary Panel
+Purpose: Explain why something is allowed or blocked
+Displays
+Active policies
+Triggered rules
+Violations
+
+7.2 Blocked Action Notice
+Purpose: Fail safely and clearly
+Rules
+Calm language
+Clear reason
+No blame
+
+8. Educational Components (Optional but Canonical)
+
+8.1 “What Will Happen” Preview
+Purpose: Reduce fear without hiding power
+Shows
+Before state
+After state
+Evidence produced
+
+8.2 “What Did Not Happen” Indicator
+Purpose: Reinforce restraint
+Examples
+“No data was sent”
+“No external tools were invoked”
+This is a trust amplifier.
+
+9. Prohibited UI Components (Explicit Ban)
+These components must never exist:
+Auto-run toggles
+One-click execution buttons
+Chat-triggered side effects
+“AI decided” messaging
+Gamified progress bars
+Celebration animations
+
+10. Canonical Component Test
+For every component, ask:
+Does this make authority clearer?
+Does this slow the user just enough?
+Does this leave a record?
+If the answer to any is “no” → component rejected.
+
+Closing Statement
+miniConcierge’s UI is not an interface layer.
+It is a control surface for reality-adjacent execution.
+Every component either:
+strengthens consent, or
+weakens the system.
+There is no neutral UI.
+
+If you want next, I can:
+Map these components to Vue / React / Web Components
+Produce a component QA matrix
+Generate AI prompts that only output valid components
+Or create a Figma component library spec

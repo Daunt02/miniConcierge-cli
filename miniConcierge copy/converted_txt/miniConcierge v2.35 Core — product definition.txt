@@ -1,0 +1,314 @@
+
+Here’s what I’m going to do: (1) “lift” the deterministic spine from v2.33 Chat-Only (state machine, ledger, gates, replay) and the v2.32 Capsule Transformation layer (Patch-DSL, manifests, evidence vault, transmigration), then (2) upgrade it into miniConcierge v2.35 Core as a standalone business execution product with modes (ChatOnly/WebAllowed/ToolsAllowed/ScrapeAllowed) and a concrete build starter-kit (CI, Docker, Quickstart).
+
+miniConcierge v2.35 Core — product definition
+Core is the standalone miniConcierge runtime that turns “AI outputs” into auditable, replayable, policy-bounded execution.
+Core’s non-negotiable contract is:
+Entropy is quarantined to proposals. Anything that becomes “accepted” must be a pure function of canonical inputs + static policy (no timestamps, no hidden sampling, no nondeterministic JSON).
+A run is a deterministic state machine with checkpoints C0–C4, and it is not “real” until it is sealed and replay-verified.
+Every decision is anchored in evidence objects, an append-only ledger, and a sealed capsule manifest.
+
+What v2.35 adds on top of v2.32 Core (and v2.33 Chat-Only)
+Your v2.32 spec already frames Core as: Core + Chat-Only + Vault/Evidence + Gate Engine + Ledger.
+v2.35 makes Core product-complete for business execution by adding:
+Sentinel (new “no-bypass” enforcement boundary) for all effectful operations (web/tools/scrape). Sentinel is the component that guarantees “the model cannot just… decide to do the thing.”
+A capability/mode system (ChatOnly, WebAllowed, ToolsAllowed, ScrapeAllowed) with deterministic gating, budgets, and allowlists.
+A measurable Arena layer for benchmarking/scorecards (latency/grounding/tool failure rate) so Core can self-tune defaults in a controlled way (without violating determinism).
+“Shipping reality” scaffolding: CI/CD, containers, docs, security posture, migrations, versioning, and integration harnesses.
+
+Core mental model
+Core is basically a flight recorder + policy firewall wrapped around an LLM/toolbox.
+The model can suggest anything (proposal).
+Core decides what becomes accepted.
+Sentinel + Gate Engine decide what can execute.
+Everything is logged, hashed, and replayable.
+
+The v2.35 Core architecture (standalone)
+1) Runtime state machine (deterministic)
+Carry forward the v2.33 pipeline as the canonical runtime:
+INTAKE → PLAN_PROPOSE → GATE_EVALUATE → ACCEPT → EXECUTE → SEAL → REPLAY_VERIFY
+C0 (Contract gates): schema + canonicalization + policy coherence
+C1–C3 (Quality gates): evidence completeness, design/structure, quality/consistency
+C4 (Seal + Replay): seal readiness + replay stability
+Operator UX invariant: print a Cockpit Header first showing run_id, state, and C0–C4 statuses.
+
+2) Sentinel (v2.35) — the “no-bypass” layer
+Sentinel is not “a gate.” Sentinel is the thing that makes gates unavoidable.
+Sentinel responsibilities:
+Effect classification: every action is classified as READ, WRITE, or TRANSACT.
+In v2.35, Web/Tools/Scrape are READ-only by default unless an explicit policy bundle permits more.
+Permit tokens: EXECUTE requires a Gate Permit emitted from deterministic gate results (C0–C3 satisfied, budget ok, allowlist ok).
+Hard budgets: max tool calls, max latency per run, max scrape bytes, max domains, max redirects.
+Immutable audit hooks: Sentinel writes the authoritative record of tool invocations into the ledger (inputs/outputs hashed, timing, URLs).
+Unskippable wiring: Sentinel sits below the model adapter and above any tool/scraper implementation. If Sentinel is not present, execution is impossible.
+This is how you prevent the classic “agent jailbreak by architecture.”
+
+3) Roles / bounded contexts (carried forward, promoted into product modules)
+From v2.33, keep these responsibilities—but in Core they become services/modules:
+cabdriver: normalizes intent → schema-valid intake
+concierge: generates proposals, then selects deterministically (selected_option_id is deterministic)
+gate_engine: pure evaluation of gates C0–C4
+scribe: emits append-only ledger events with deterministic seq and prev hash rules
+seal_engine: builds CapsuleManifest, blocks seal unless preconditions satisfied
+replay_runner: replays ledger+evidence → must match output (REPLAYSTABLE)
+
+4) Evidence Vault + Vault Transformer (v2.32 becomes first-class in Core)
+Evidence handling is not optional in Core. It’s the foundation of “business execution you can defend in an audit.”
+VaultTransformService pipeline (deterministic):
+Ingest raw evidence (encrypted)
+Canonicalize (NFC normalization, typed numbers, no implicit rounding)
+Deterministic chunking
+Deterministic redaction
+Optional structured extraction (must validate against schema)
+Key invariant: raw evidence never enters a sealed capsule—only canonical, redacted artifacts are referenced.
+Evidence bundle modes (Inline / Pointer / Selective) are supported, with “Selective” as default.
+
+5) Capsule model (v2.32) + Patch-DSL (bounded diffs)
+All transformations are expressed as bounded Patch-DSL operations—no freeform rewrite powers.
+Each transform emits a Transform Manifest with roots for evidence, patch set, HIL artifacts, gate receipts, etc.
+HIL (Human-in-the-Loop) is treated as signed evidence objects, not “chat vibes.”
+
+6) Deepening & migration (Core’s enterprise superpower)
+Core includes three deterministic “industrial” operations:
+Single-capsule deepening (iterative refinement until gates green or budget exhausted)
+Multi-capsule deepening (graph scheduling with deterministic ordering/tie-breakers)
+Bulk transmigration with a two-phase plan-only → execute workflow and idempotency keys to prevent duplicates
+This is how Core survives schema/policy evolution without turning into “migration chaos.”
+
+Capability modes in v2.35 Core
+These are runtime modes with explicit permission boundaries:
+ChatOnly: text in/out, no web/tools.
+WebAllowed: grounded search + URL fetch, tools disabled.
+ToolsAllowed: web + registered tools (non-scraping).
+ScrapeAllowed: web + tools + scraping, with strict allowlists and read-only constraints.
+In Core, a mode is selected during INTAKE and becomes part of the immutable run policy (logged + sealed). If mode is ChatOnly, Sentinel refuses any effectful operation—period.
+
+Core artifacts (machine-capturable)
+Carry forward v2.33’s output envelope as Core’s canonical artifacts:
+INTAKE.v2.json (required)
+PLAN.v2.json (required)
+GATE_RESULTS.v1.jsonl (required)
+LEDGER.v1.jsonl (required)
+CAPSULE_MANIFEST.v2.json (required)
+EVIDENCE_MANIFEST.v1.json (optional)
+REPLAY_REPORT.md (optional)
+This is what makes Core integratable into enterprise systems: predictable, parseable, versioned outputs.
+
+Determinism contract (v2.35 Core)
+Core inherits the v2.33 determinism contract and extends it to tools/scrape:
+Canonical JSON rules + stable IDs are mandatory.
+Ledger seq, prev hash, event hash rules are deterministic.
+Any missing hashing capability must create a HASH_REQUEST fallback consistently across artifacts.
+Tool calls must be replayable as records: you can’t replay the internet, but you can replay the decision path and verify that the final response was composed from the recorded evidence set + tool outputs hashes.
+
+v2.35 Core — “start building it” plan (from your current v2.32 Core progress)
+You already identified the missing/weak areas. Here’s the exact implementation plan that converts those gaps into a v2.35 build sequence.
+Phase 0 — Repo & product skeleton (Day 1–2)
+Goal: Core runs locally, produces ledger + capsule manifest, even if tools aren’t wired yet.
+Deliverables:
+core-runtime project (deterministic state machine, gate interfaces, scribe, seal, replay)
+storage layer (SQLite for ledger + manifests; filesystem content-addressed blobs for evidence/capsules)
+“Golden run” fixtures (small, deterministic sample inputs → expected hashes)
+Definition of Done:
+One command runs a sample and emits the full artifact set + cockpit header.
+
+Phase 1 — Sentinel + Gate Engine hardening (Day 3–5)
+Goal: make execution impossible without passing gates.
+Deliverables:
+Sentinel module wired below adapters
+Gate permits and deterministic reason codes
+Policy bundle format (mode permissions, budgets, allowlists)
+Definition of Done:
+Any attempt to call web/tool/scrape without permit is rejected and logged.
+
+Phase 2 — Evidence Vault Transformer + Patch-DSL (Week 2)
+Goal: evidence-first transformations and auditable HIL.
+Deliverables:
+VaultTransformService pipeline (canonicalize → chunk → redact → extract)
+Patch-DSL validator + ApplyPatch pure function
+Transform manifests with roots + signatures scaffolding
+Definition of Done:
+A capsule can be deepened deterministically from evidence + patch set.
+
+Phase 3 — Tools/Web/Scrape modes (Week 3)
+Goal: the v2.35 modes become real runtime constraints.
+Deliverables:
+WebAllowed adapter (grounded search + URL fetch)
+ToolsAllowed adapter (registered tools, deterministic contracts)
+ScrapeAllowed adapter (domain allowlist, max bytes, timeout, read-only)
+Definition of Done:
+Same request in different modes produces different permitted behavior, fully audited.
+
+Phase 4 — Bulk transmigration + CI quality gates (Week 4)
+Goal: enterprise readiness.
+Deliverables:
+Plan-only → execute transmigration worker
+Idempotency keys + dedupe enforcement
+CI pipelines, containerization, docs, security scanning, release process
+
+Starter kit: CI + Docker + Quickstart (you asked to pick one; I’m giving all three)
+1) GitHub Actions — build/test/coverage + basic security gates
+name: core-ci
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release --no-restore
+
+      - name: Test (with coverage)
+        run: |
+          dotnet test -c Release --no-build \
+            /p:CollectCoverage=true \
+            /p:CoverletOutputFormat=cobertura \
+            /p:CoverletOutput=./TestResults/coverage/
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-cobertura
+          path: "**/TestResults/coverage/coverage.cobertura.xml"
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore
+      - name: NuGet audit (advisory)
+        run: dotnet list package --vulnerable --include-transitive
+
+Add-ons you’ll likely want next:
+CodeQL, secret scanning, SBOM, license checks, and a “golden run” hash verification job (the real Core quality gate).
+
+2) Docker scaffolding — minimal Core API + worker + volumes
+Dockerfile (Core API):
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet restore
+RUN dotnet publish src/Core.Api/Core.Api.csproj -c Release -o /out --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
+WORKDIR /app
+COPY --from=build /out .
+ENV ASPNETCORE_URLS=http://0.0.0.0:8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Core.Api.dll"]
+
+docker-compose.yml
+services:
+  core-api:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - CORE_STORAGE__SQLITE=/data/core.db
+      - CORE_STORAGE__BLOBS=/data/blobs
+    volumes:
+      - core_data:/data
+
+  core-worker:
+    build: .
+    command: ["dotnet", "Core.Worker.dll"]
+    environment:
+      - CORE_STORAGE__SQLITE=/data/core.db
+      - CORE_STORAGE__BLOBS=/data/blobs
+    volumes:
+      - core_data:/data
+
+volumes:
+  core_data:
+
+This matches your current “SQLite + content-addressed blobs” direction and is easy to ship as a standalone product.
+
+3) Developer Quickstart (README skeleton)
+# miniConcierge Core v2.35
+
+## What this is
+A deterministic execution runtime for AI outputs:
+- gated acceptance (C0–C4)
+- append-only ledger
+- sealed capsule manifests
+- replay verification
+
+## Prereqs
+- .NET 8 SDK
+
+## Run (local)
+dotnet build
+dotnet test
+dotnet run --project src/Core.Cli -- --fixture fixtures/basic_intake.json
+
+## What you should see
+- Cockpit header (JSON)
+- Artifact files:
+  - INTAKE.v2.json
+  - PLAN.v2.json
+  - GATE_RESULTS.v1.jsonl
+  - LEDGER.v1.jsonl
+  - CAPSULE_MANIFEST.v2.json
+  - REPLAY_REPORT.md (optional)
+
+## Golden runs
+Fixtures in /fixtures have expected outputs + expected hashes.
+CI fails if hashes drift.
+
+## Security model (short)
+- raw evidence stored encrypted
+- canonical evidence redacted + hashed
+- sealed capsules never embed raw blobs
+
+
+Mapping your “Missing / Weak Areas” list to concrete v2.35 tasks
+Here’s the prioritized checklist that turns your list into shipping work:
+P0 (must exist before “real product”)
+CI build/test + golden-run hash verification
+Dockerfile + docker-compose
+Developer Quickstart (run + fixtures)
+P1 (enterprise trust)
+Auth & secrets posture (vault/key mgmt, threat model)
+Observability: correlation IDs, structured logs, metrics, health checks
+Database migrations + seed workflow
+API docs (OpenAPI)
+P2 (scale & governance)
+Release/versioning + changelog rules
+Dependency scanning + automated dependency updates
+License + contributor policy (even if closed-source: you still need internal governance docs)
+P3 (proof it works under pressure)
+E2E harness (fixtures → expected capsule roots)
+Load tests for transmigration and storage scaling
+Performance baselines + p95 latency budgets
+
+Final “Definition of Done” for v2.35 Core (business execution grade)
+v2.35 Core is “real” when:
+Every run emits the full artifact suite and cockpit header.
+Seal is impossible unless gates pass; replay verification passes.
+Web/tools/scrape cannot execute without Sentinel permits, and every call is audited into the ledger.
+Evidence is canonicalized/redacted and referenced by hash; raw blobs never appear in capsules.
+Bulk transmigration is plan-only → execute and idempotent.
+
+If you treat Sentinel + Gate Engine + Ledger + Evidence Vault as the “constitution” and everything else as “policy,” Core becomes the rare kind of agent system you can deploy in a business without it turning into a haunted house of unverifiable decisions.

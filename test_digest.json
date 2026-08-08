@@ -1,0 +1,32 @@
+{
+  "capsule_id": "CAP-E212C64C",
+  "timestamp": "2026-06-25T03:01:46.535676+00:00",
+  "provenance": {
+    "E_Evidence": "Heuristic NLP Parser v1.0",
+    "I_Intent": "hash my pack and publish it",
+    "H_Hypothesis": "Execution will trigger 2 node(s)"
+  },
+  "dag_plan": [
+    {
+      "id": "node_1",
+      "action": "pack_publish",
+      "dependencies": [],
+      "status": "PENDING"
+    },
+    {
+      "id": "node_2",
+      "action": "pack_hash",
+      "dependencies": [],
+      "status": "PENDING"
+    }
+  ],
+  "governance": {
+    "C0_Syntax": true,
+    "C1_Permissions": true,
+    "C2_StateSafety": true,
+    "C3_LedgerReady": true,
+    "C4_SealApproval": true,
+    "overall_status": "APPROVED"
+  },
+  "capsule_hash": "9ade95592c2881dbe51ed9cc0d69e6dce337baacb637c9358526dcd37f0e1895"
+}

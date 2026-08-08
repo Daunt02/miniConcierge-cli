@@ -57,7 +57,7 @@ def civ_chat(intent: str = typer.Argument(..., help="Natural language command in
         console.print("[bold green]✔ Schema-Valid DAG Plan Generated & Sealed.[/bold green]")
         
         console.print(Panel(JSON(json.dumps(capsule_short, indent=2)), title="[bold cyan]DIGESTCAPSULE (Short Version)[/bold cyan]", border_style="cyan"))
-        console.print(Panel(JSON(json.dumps(capsule, indent=2)), title="[bold cyan]OmegaSigmaDigestCapsule (Long Version)[/bold cyan]", border_style="cyan"))
+        console.print(Panel(JSON(json.dumps(capsule, indent=2)), title="[bold cyan]DossierCapsule (Long Version)[/bold cyan]", border_style="cyan"))
         
     except Exception as e:
         console.print(f"[bold red]✖ ALPOmega Fault:[/bold red] {e}")

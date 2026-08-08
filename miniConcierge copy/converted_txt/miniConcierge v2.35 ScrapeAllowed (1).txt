@@ -1,0 +1,314 @@
+Below is an exact ScrapeAllowed architecture spec for miniConcierge (v2.35-ish), written as something you can hand to engineering and build. It’s designed to be deterministic, replayable, policy-governed, and FSIS-compatible (entropy/flow proofs optional but supported). I’m also aligning the “no silent drift” vibe with your naming/governance doctrine.
+
+ScrapeAllowed Architecture Spec (miniConcierge)
+0) Purpose
+ScrapeAllowed is a bounded web ingestion + extraction runtime that turns external pages into sealed Evidence Bundles and structured Signals, under non-bypassable Sentinel policy and deterministic replay.
+Outputs must be:
+reproducible (same inputs → same outputs, within declared variance)
+auditable (every claim points to evidence offsets)
+safe (robots/TOS/compliance + rate limiting + deny-by-default)
+
+1) Runtime Model
+1.1 Portal Contract
+Portal: miniConcierge:<version>:ScrapeAllowed
+Mode: ScrapeAllowed implies:
+WebFetch capability enabled only through Sentinel
+DOM parsing + extraction enabled
+optional screenshot capture enabled (config)
+adapter sandbox enabled for site-specific extractors (config)
+1.2 High-level Dataflow
+Intake (mission + targets + constraints)
+Sentinel Preflight (policy + permission checks)
+Fetch Plan (deterministic crawl graph)
+Acquire (HTTP + headers + throttling + caching)
+Normalize (canonicalize HTML → stable representation)
+Extract (signals → structured schema)
+Prove (evidence pointers, hashes, confidence)
+Seal (Evidence Bundle + Receipt + Capsule)
+Replay/Diff (golden run verification)
+
+2) Components
+2.1 Sentinel (Non-bypassable)
+Responsibilities
+Deny-by-default. Explicit allowlist policies.
+Robots/TOS guardrails (configurable enforcement level)
+Domain risk classification
+Rate limiting + request shaping
+PII/credential capture prevention
+“No credentialed scraping” by default (unless explicit high-trust gate)
+Interfaces
+Sentinel.AuthorizeFetch(FetchIntent) -> AuthorizationDecision
+Sentinel.AuthorizeExtractor(ExtractorIntent) -> AuthorizationDecision
+Sentinel.Redact(Artifact) -> RedactedArtifact
+Sentinel.Log(decision, rationale, policy_hash)
+Required deterministic behavior
+Same FetchIntent + PolicyVersion + TimeWindowBucket => same decision
+2.2 CrawlGraph Builder (miniDAG friendly)
+Builds an explicit crawl DAG:
+nodes = URLs / resources
+edges = discovered links / sitemaps / pagination patterns
+constraints = depth, domain, content-type, query param rules
+Determinism rules
+Canonical URL normalization (scheme/host/path/query ordering)
+Stable link ordering (lexicographic after canonicalization)
+Stable budget allocation (requests per domain, per depth)
+2.3 Fetch Engine
+Features
+HTTP client with deterministic headers
+caching layer (content-addressed)
+conditional GET support (ETag/If-Modified-Since)
+optional headless rendering module (off by default)
+Safety
+strict content-type allowlist (text/html, application/json, text/plain, etc.)
+max response size
+timeout budgets
+redirect limits
+no form submits by default
+2.4 Normalization Pipeline
+Transforms raw bytes → stable “Evidence Snapshot”
+Stages:
+decode charset
+strip non-deterministic nodes (timestamps, random IDs) via ruleset
+normalize whitespace
+canonicalize DOM to a stable tree form
+derive content fingerprint
+Outputs:
+raw_bytes_hash
+normalized_html_hash
+dom_tree_hash
+extraction_surface_hash (what extractors actually see)
+2.5 Extractor Engine
+Runs a sequence of extractors:
+Generic extractors (always available)
+Title, meta, headings
+CTA detection (buttons/links/forms)
+Pricing blocks
+testimonial blocks
+FAQ blocks
+nav structure
+outbound links / affiliate params
+schema.org / JSON-LD extraction
+Site adapters (optional)
+Domain-specific parsers as sandboxed plugins
+Extractor determinism
+Must operate only on NormalizedDOM
+Must produce stable ordering
+Must embed evidence pointers (DOM path + text offsets)
+2.6 Pattern Matcher (ScrapeAllowed “proof layer”)
+Takes extracted signals and matches them against known archetypes (funnels, pricing strategies, offer ladders, SEO structures).
+Core outputs
+archetype_matches[] with similarity scores + features used
+anomalies[] (outliers, missing trust markers, suspicious patterns)
+confidence + explanation_features
+Model options
+Rule-based matcher (baseline deterministic)
+Embedding similarity matcher (deterministic with fixed model + fixed params)
+Hybrid scoring (recommended)
+2.7 Evidence Bundler + Sealer
+Creates:
+EvidenceBundle (raw + normalized + extracted + provenance)
+ReceiptLedgerEntry (what happened, when, why, policy)
+Capsule (mission-level result + references to evidence)
+Sealing uses:
+bundle_hash (Merkle root over artifacts)
+run_manifest_hash (inputs + versions + policies)
+signature (optional)
+
+3) Core Policies
+3.1 Default Policy Set (recommended baseline)
+Network
+allowlist domains required OR “safe category allow” with risk scoring
+robots.txt respect: ON (configurable but default ON)
+requests per minute per domain
+user-agent: explicit and consistent
+deny credentialed / authenticated scraping
+Content
+block PII extraction by default (emails/phones can be extracted only if declared)
+block paywalled content unless explicit permission
+limit storage of raw HTML if policy requires (store only hashes + extracted snippets)
+Legal-ish guard
+no reproduction of copyrighted text beyond short quotes (store pointers + small excerpts)
+store “transformative” summaries + features, not full content, unless allowed
+3.2 Gates (C0–C4)
+C0: Syntax/shape (URL validity, domain constraints)
+C1: Policy (robots/TOS/risk class)
+C2: Safety (PII/compliance)
+C3: Evidence completeness (pointers present, hashes match)
+C4: Seal + replay sanity (golden run passes)
+
+4) Data Schemas (Concrete)
+4.1 FetchIntent
+{
+  "intent_id": "uuid",
+  "mission_id": "uuid",
+  "url": "https://example.com/page",
+  "purpose": "market_recon|affiliate_analysis|pricing_extract|seo_map",
+  "constraints": {
+    "max_depth": 2,
+    "allow_subdomains": false,
+    "allow_query_params": ["utm_*", "ref", "aff"],
+    "deny_query_params": ["session", "token"]
+  },
+  "policy_profile": "ScrapeAllowedBaseline.v1"
+}
+4.2 EvidenceSnapshot
+{
+  "url": "https://example.com/page",
+  "fetched_at": "2026-02-09T15:00:00Z",
+  "http": { "status": 200, "headers": { "content-type": "text/html" } },
+  "hashes": {
+    "raw_bytes": "sha256:...",
+    "normalized_html": "sha256:...",
+    "dom_tree": "sha256:...",
+    "surface": "sha256:..."
+  },
+  "storage_refs": {
+    "raw": "cas://sha256/...",
+    "normalized": "cas://sha256/..."
+  }
+}
+4.3 ExtractedSignals
+{
+  "signals_version": "Signals.v1",
+  "page_fingerprint": "sha256:...",
+  "signals": {
+    "title": { "value": "...", "evidence": [{ "dom_path": "...", "offset": [12, 45] }] },
+    "ctas": [
+      { "label": "Start free trial", "href": "/signup", "evidence": [{ "dom_path": "...", "offset": [0, 14] }] }
+    ],
+    "pricing": {
+      "plans": [
+        { "name": "Pro", "price": "$29/mo", "evidence": [{ "dom_path": "...", "offset": [0, 80] }] }
+      ]
+    },
+    "testimonials": [...],
+    "affiliate_markers": {
+      "outbound_links": [
+        { "href": "https://...", "params": { "ref": "abc" }, "evidence": [...] }
+      ]
+    }
+  }
+}
+4.4 PatternMatchReport
+{
+  "matcher_version": "Archetypes.v2",
+  "matches": [
+    {
+      "archetype": "TwoStepTrialToAnnualUpsell",
+      "score": 0.82,
+      "features": ["trial_cta", "pricing_table", "annual_discount_copy"],
+      "evidence_refs": ["bundle://...#signals.ctas[0]", "bundle://...#signals.pricing"]
+    }
+  ],
+  "anomalies": [
+    { "type": "MissingTrustMarkers", "severity": "medium", "evidence_refs": ["bundle://...#signals"] }
+  ]
+}
+4.5 EvidenceBundle (sealed)
+{
+  "bundle_id": "uuid",
+  "mission_id": "uuid",
+  "policy_hash": "sha256:...",
+  "run_manifest_hash": "sha256:...",
+  "snapshots": [ "...EvidenceSnapshot..." ],
+  "signals": [ "...ExtractedSignals..." ],
+  "pattern_reports": [ "...PatternMatchReport..." ],
+  "merkle_root": "sha256:...",
+  "signature": { "alg": "ed25519", "sig": "base64..." }
+}
+
+5) APIs (Minimal but Complete)
+5.1 Public (internal) Orchestrator API
+POST /scrape/plan → returns CrawlGraph + budgets
+POST /scrape/run → executes plan, returns bundle_id
+GET /scrape/bundle/{bundle_id} → fetch sealed bundle
+POST /scrape/replay/{bundle_id} → deterministic replay report
+POST /scrape/diff → compare two bundles (time series drift)
+5.2 Sentinel API (mandatory path)
+POST /sentinel/authorize-fetch
+POST /sentinel/authorize-extractor
+POST /sentinel/redact
+GET /sentinel/policy/{policy_profile}
+Fetch engine must only accept a SentinelAuthorizationToken.
+
+6) Determinism Contract
+6.1 Determinism Inputs
+Policy profile + policy hash
+Extractor versions + hashes
+Normalizer ruleset hash
+Fetch headers template hash
+CrawlGraph canonical form hash
+Time window bucket (optional) for rate-limited decisions
+6.2 Allowed Non-determinism (must be declared)
+Live pages change
+CDN variance / A/B tests
+Geo-targeting
+Mitigation:
+cache-first mode (CAS) for “golden run”
+store response headers + fingerprints
+render mode OFF unless required
+
+7) Observability & Audit (MELT-ready)
+Emit events with:
+mission_id, bundle_id, node_id
+policy decision IDs
+request timings, retries
+extraction counts
+anomaly counts
+seal hash and signature
+Minimum spans:
+SentinelAuthorize
+Fetch
+Normalize
+Extract
+Match
+Seal
+Replay
+
+8) Security Model
+Sandbox site adapters (no network, limited CPU/mem)
+Content sanitization (no script execution during parsing)
+Strict URL allow/deny lists
+Secrets never allowed in Evidence Bundles
+Redaction pass before sealing
+Signed receipts to prevent tampering
+
+9) Test Plan (Golden Run + Regression)
+9.1 Golden Run
+Given:
+fixed cached snapshots (CAS)
+fixed policies/extractors
+Expect:
+identical EvidenceBundle hashes
+identical PatternMatch scores
+9.2 Replay Test
+replay(bundle_id) must reproduce:
+normalization hashes
+extracted signals ordering
+match scores
+9.3 Diff Test
+compare bundle A vs B:
+DOM drift score
+signal drift score
+archetype drift score
+anomaly delta
+
+10) FSIS Integration Hooks (Optional but Built-in)
+ScrapeAllowed can feed FSIS-like analytics:
+Entropy tracking: compute distribution over signal types & novelty, track Shannon/Rényi trends for “market drift” (ties to your rot metabolism framing).
+Flow bottlenecks: treat internal clickpath predictions as flows; run Hodge-style decomposition later if you want the heavy math layer.
+Inverse Artifact: generate an “IA glyph” that summarizes funnel structure (a UI artifact) from the extracted archetype + anomalies.
+(These can be Phase 2. The baseline ScrapeAllowed spec stands without them.)
+
+Default MVP Build Slice (so it ships)
+Sentinel (deny-by-default)
+CrawlGraph builder (depth 1–2)
+Fetch engine (HTTP only, no headless)
+Normalizer (stable DOM canonicalization)
+Generic extractors (pricing/cta/testimonial/outbound links)
+Pattern matcher (rule-based + optional embedding)
+Evidence bundling + sealing
+Replay + diff
+That’s enough to power your affiliate machine missions without turning into a chaos engine.
+
+Next logical artifact (no questions asked, just options): I can draft (A) the ScrapeAllowedBaseline.v1 policy DSL, (B) the concrete archetype library schema (“FunnelArchetypes.v1”), or (C) the AffiliateMachineCapsule.v1 manifest that consumes ScrapeAllowed bundles end-to-end.

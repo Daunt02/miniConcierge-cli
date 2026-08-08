@@ -61,7 +61,7 @@ def dossier_view(
         f"[bold cyan]Created At:[/bold cyan] {dossier.created_at}\n"
         f"[bold cyan]Status:[/bold cyan] {dossier.status} | [bold cyan]Signed:[/bold cyan] {dossier.signed} ({dossier.signer})\n"
         f"[bold cyan]Manifest Hash:[/bold cyan] {dossier.manifest_hash or 'Not calculated'}",
-        title="[bold yellow]Dossier Metadata (Layer 0: Identity)[/bold yellow]",
+        title="[bold yellow]Dossier[/bold yellow]",
         border_style="yellow"
     ))
     
@@ -153,10 +153,16 @@ def dossier_edit(
         console.print("6. Edit 12M Forecast")
         console.print("7. Edit 18M Forecast")
         console.print("8. Add Recommended Action")
-        console.print("9. Save and Exit")
-        console.print("10. Discard and Exit")
+        console.print("9. Add Context Node")
+        console.print("10. Add Causal Edge")
+        console.print("11. Add Evidence Claim")
+        console.print("12. Add Evidence Contradiction")
+        console.print("13. Add Decision Point")
+        console.print("14. Add Monitoring Signal")
+        console.print("15. Save and Exit")
+        console.print("16. Discard and Exit")
         
-        choice = typer.prompt("Select an option (1-10)", type=int)
+        choice = typer.prompt("Select an option (1-16)", type=int)
         
         if choice == 1:
             val = typer.prompt("New CurrentState")
@@ -191,6 +197,45 @@ def dossier_edit(
             actions.append(val)
             dossier.update_field("ActionIntelligence.RecommendedActions", actions)
         elif choice == 9:
+            node_id = typer.prompt("Node ID")
+            ent_type = typer.prompt("Entity Type")
+            label = typer.prompt("Label")
+            nodes = dossier.context_graph.get("nodes", [])
+            nodes.append({"node_id": node_id, "entity_type": ent_type, "label": label})
+            dossier.update_field("ContextGraph.nodes", nodes)
+        elif choice == 10:
+            src = typer.prompt("Source Node ID")
+            tgt = typer.prompt("Target Node ID")
+            rel = typer.prompt("Relation Type (e.g. CAUSES, DEPENDS_ON)")
+            edges = dossier.context_graph.get("edges", [])
+            edges.append({"source_node_id": src, "target_node_id": tgt, "relation_type": rel})
+            dossier.update_field("ContextGraph.edges", edges)
+        elif choice == 11:
+            claim_id = typer.prompt("Claim ID")
+            text = typer.prompt("Claim Statement/Text")
+            conf = typer.prompt("Confidence Score (0.0 to 1.0)", type=float)
+            claims = dossier.evidence_matrix.get("claims", [])
+            claims.append({"claim_id": claim_id, "text": text, "confidence": conf})
+            dossier.update_field("EvidenceMatrix.claims", claims)
+        elif choice == 12:
+            contra_id = typer.prompt("Contradiction ID")
+            text = typer.prompt("Contradiction Statement/Text")
+            contras = dossier.evidence_matrix.get("contradictions", [])
+            contras.append({"contradiction_id": contra_id, "text": text})
+            dossier.update_field("EvidenceMatrix.contradictions", contras)
+        elif choice == 13:
+            pt = typer.prompt("Decision Point Scope/Description")
+            dl = typer.prompt("Deadline (YYYY-MM-DD)")
+            pts = dossier.action_intelligence.get("DecisionPoints", [])
+            pts.append({"point": pt, "deadline": dl})
+            dossier.update_field("ActionIntelligence.DecisionPoints", pts)
+        elif choice == 14:
+            sig = typer.prompt("Monitoring Signal Source/RSS")
+            freq = typer.prompt("Frequency (e.g. hourly, daily)")
+            sigs = dossier.action_intelligence.get("MonitoringSignals", [])
+            sigs.append({"signal": sig, "frequency": freq})
+            dossier.update_field("ActionIntelligence.MonitoringSignals", sigs)
+        elif choice == 15:
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(dossier.to_dict(), f, indent=2)
@@ -198,11 +243,80 @@ def dossier_edit(
                 break
             except Exception as e:
                 console.print(f"[bold red]✖ Save failed:[/bold red] {e}")
-        elif choice == 10:
+        elif choice == 16:
             console.print("[yellow]Changes discarded.[/yellow]")
             break
         else:
             console.print("[bold red]Invalid option. Try again.[/bold red]")
+
+@app.command("add-node")
+def dossier_add_node(
+    file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
+    node_id: str = typer.Option(..., "--id", "-i", help="ID of the context node"),
+    entity_type: str = typer.Option(..., "--type", "-t", help="Entity type of the context node"),
+    label: str = typer.Option(..., "--label", "-l", help="Label description of the context node")
+):
+    """
+    Appends a new Context Node to the Context Graph.
+    """
+    path = Path(file_path)
+    if not path.exists():
+        console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
+        raise typer.Exit(code=1)
+    with open(path, "r", encoding="utf-8") as f:
+        dossier = Dossier(json.load(f))
+    nodes = dossier.context_graph.get("nodes", [])
+    nodes.append({"node_id": node_id, "entity_type": entity_type, "label": label})
+    dossier.update_field("ContextGraph.nodes", nodes)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dossier.to_dict(), f, indent=2)
+    console.print(f"[bold green]✔ Added context node '{node_id}'[/bold green]")
+
+@app.command("add-edge")
+def dossier_add_edge(
+    file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
+    source: str = typer.Option(..., "--source", "-s", help="Source node ID"),
+    target: str = typer.Option(..., "--target", "-t", help="Target node ID"),
+    relation: str = typer.Option("CAUSES", "--relation", "-r", help="Relation type description")
+):
+    """
+    Appends a new Causal Relationship Edge to the Context Graph.
+    """
+    path = Path(file_path)
+    if not path.exists():
+        console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
+        raise typer.Exit(code=1)
+    with open(path, "r", encoding="utf-8") as f:
+        dossier = Dossier(json.load(f))
+    edges = dossier.context_graph.get("edges", [])
+    edges.append({"source_node_id": source, "target_node_id": target, "relation_type": relation})
+    dossier.update_field("ContextGraph.edges", edges)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dossier.to_dict(), f, indent=2)
+    console.print(f"[bold green]✔ Added causal edge '{source} -> {target}'[/bold green]")
+
+@app.command("add-claim")
+def dossier_add_claim(
+    file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
+    claim_id: str = typer.Option(..., "--id", "-i", help="ID of the claim"),
+    text: str = typer.Option(..., "--text", "-t", help="Text/Description of the claim"),
+    confidence: float = typer.Option(1.0, "--confidence", "-c", help="Confidence score of the claim (0.0 to 1.0)")
+):
+    """
+    Appends a new evidence claim to the Evidence Matrix.
+    """
+    path = Path(file_path)
+    if not path.exists():
+        console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
+        raise typer.Exit(code=1)
+    with open(path, "r", encoding="utf-8") as f:
+        dossier = Dossier(json.load(f))
+    claims = dossier.evidence_matrix.get("claims", [])
+    claims.append({"claim_id": claim_id, "text": text, "confidence": confidence})
+    dossier.update_field("EvidenceMatrix.claims", claims)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(dossier.to_dict(), f, indent=2)
+    console.print(f"[bold green]✔ Added evidence claim '{claim_id}'[/bold green]")
 
 @app.command("sign")
 def dossier_sign(

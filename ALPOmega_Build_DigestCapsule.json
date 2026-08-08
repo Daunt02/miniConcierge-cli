@@ -1,0 +1,67 @@
+{
+  "version": "1.0",
+  "dagId": "DAG-ALPOMEGA-BUILD-2026",
+  "intentHash": "bf8e7153a9926b4845184a44b9319e7cf0c4b6932467d02298c56fa76986e112",
+  "createdAt": "2026-08-07T02:46:00.000Z",
+  "nodes": [
+    {
+      "nodeId": "node_build",
+      "type": "SystemAction",
+      "action": "minibuild:run",
+      "inputs": {
+        "source_dir": "./alpomega_build_pack",
+        "version": "2.35.0"
+      }
+    },
+    {
+      "nodeId": "node_hdc",
+      "type": "ToolExecution",
+      "action": "hdc:encode",
+      "inputs": {
+        "text": "ALPOmega Intent Calculus Layer 0",
+        "dim": 1024,
+        "seed": 42
+      }
+    },
+    {
+      "nodeId": "node_slm",
+      "type": "MemoryWrite",
+      "action": "slm:insert",
+      "inputs": {
+        "record_id": "doc_alpomega_whitepaper",
+        "prompt": "ALPOmega Founding Canonical Constitution Whitepaper",
+        "category": "constitution"
+      }
+    },
+    {
+      "nodeId": "node_seal",
+      "type": "SystemAction",
+      "action": "seal:capsule",
+      "inputs": {
+        "target": "ALPOmega_Build_DigestCapsule.json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "sourceNodeId": "node_build",
+      "targetNodeId": "node_slm",
+      "condition": "success"
+    },
+    {
+      "sourceNodeId": "node_hdc",
+      "targetNodeId": "node_slm",
+      "condition": "success"
+    },
+    {
+      "sourceNodeId": "node_slm",
+      "targetNodeId": "node_seal",
+      "condition": "success"
+    }
+  ],
+  "signer": "default_signer",
+  "timestamp": "2026-08-07T07:48:17.281Z",
+  "manifestHash": "62ad0d0b5131eff9769f8eb8024a81ee8ee5b1eaf20c6ad9678db2cdc8001f3c",
+  "signature": "b5e5a9f0c77241ac932d3e76835f67c5cb124034d255033f6b31a89c75308795a6a98cad62d9fcb88bd362b19c5b4f39b17c3024db66199257f057132254b305",
+  "signed": "true"
+}

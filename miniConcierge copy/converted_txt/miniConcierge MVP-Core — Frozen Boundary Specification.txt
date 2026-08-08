@@ -1,0 +1,226 @@
+Good. Now we’re doing something adult.
+An MVP Core Frozen Boundary is not a feature list.
+It’s a perimeter. It defines:
+What exists.
+What is cryptographically sealed.
+What is allowed.
+What is explicitly forbidden.
+What will NOT be built before ship.
+This prevents architectural drift, scope creep, and metaphysical inflation.
+Below is the formal frozen boundary for miniConcierge MVP-Core (Ship in 30 Days Cut).
+
+🔒 miniConcierge MVP-Core — Frozen Boundary Specification
+Version: MVP-Core-30D-Freeze
+Status: Immutable Once Accepted
+Scope: Deterministic Execution Spine Only
+
+I. What MVP-Core IS
+MVP-Core is a deterministic, replay-verifiable orchestration engine that supports:
+ChatOnly
+WebAllowed
+ToolsAllowed
+ScrapeAllowed
+With:
+Policy enforcement (Sentinel)
+Budget ceilings
+Evidence Vault
+Receipt Merkle chain
+Capsule sealing
+Offline replay
+Deterministic diff
+Golden CI enforcement
+It is a cryptographically sealed execution spine.
+Nothing more.
+
+II. The Immutable Execution Spine
+These subsystems are mandatory and inside the frozen boundary:
+1. Plan Compiler
+Canonical plan schema
+Deterministic step ordering
+Explicit adapter/op/effect fields
+plan_hash stable across environments
+No runtime mutation
+2. Sentinel Policy Engine
+deny_by_default
+allow_web / allow_tools / allow_scrape
+domain allowlist
+adapter allowlist
+effect ceiling enforcement
+budget envelope
+policy_hash bound into capsule
+3. Gate Matrix
+READ → policy_only
+WRITE → approval
+TRANSACT → dual approval (policy-driven)
+Deterministic approval normalization
+No time-based approval logic
+4. Budget Ledger
+Append-only
+Monotonic cumulative units
+budget_hash
+Pre-execution deny
+Post-execution append
+budget_hash bound into capsule
+5. Evidence Vault
+Pipeline:
+Snapshot (immutable, content-addressed)
+Extract (no LLM, no inference)
+Normalize
+Verify (conflict-first)
+Citation set (traceable claims)
+All artifacts content-addressed.
+All hash-bound.
+6. Receipt Ledger
+Canonical receipts
+Hash per receipt
+Deterministic Merkle root
+receipt_merkle_root bound into capsule
+7. Capsule Sealing
+Capsule includes:
+configHash
+policy_hash
+plan_hash
+receipt_merkle_root
+budget_hash
+output_hash
+(scrape) crawl_graph_hash
+artifact_merkle_root (if enabled)
+capsule_hash = SHA-256(canonical hash inputs)
+8. Replay Engine
+No live network
+Uses stored evidence only
+Reconstructs receipts deterministically
+Recomputes capsule_hash
+Produces PASS or DRIFT
+9. Diff Engine
+Structural canonical diff
+Drift classification taxonomy
+Deterministic report
+Stable exit codes
+10. Golden Spine Harness
+mvp-run
+golden test
+golden baseline (explicit opt-in)
+CI replay enforcement
+No-internet Golden mode
+
+III. What MVP-Core Explicitly DOES NOT Include
+This is critical.
+The following are OUTSIDE the frozen boundary:
+❌ HDC vector binding
+❌ Hyperdimensional similarity metrics
+❌ Semantic fuzzy diff
+❌ Vector databases
+❌ Qdrant / pgvector
+❌ Agent swarm orchestration
+❌ Autonomous planner loops
+❌ Self-modifying plans
+❌ Multi-run economic simulations
+❌ Plugin marketplace
+❌ UI dashboards beyond minimal CLI
+❌ Real-time distributed cluster execution
+❌ Observability stack (Prometheus/Grafana) beyond logs
+❌ Advanced cost modeling (CPU timers, heuristics)
+❌ LLM-driven extraction
+If it introduces nondeterminism, distributed entropy, or probabilistic reasoning, it is not MVP-Core.
+
+IV. Hard Invariants
+These are non-negotiable.
+Same inputs → same plan_hash.
+Same plan + policy + config → same receipt sequence.
+Same receipts → same receipt_merkle_root.
+Same artifacts → same artifact hashes.
+Same budget entries → same budget_hash.
+Same hash inputs → same capsule_hash.
+Replay produces identical capsule_hash.
+Golden suite passes in CI.
+No network in Golden mode.
+No timestamps in hash-bound inputs.
+If any invariant fails, ship is blocked.
+
+V. Strict Portal Mode Boundary
+MVP-Core supports exactly four run modes:
+ChatOnly
+WebAllowed
+ToolsAllowed
+ScrapeAllowed
+No new portal modes before vNext.
+Each mode must be enforced by policy, not by convention.
+
+VI. Security Boundary
+Within MVP-Core:
+No secret ever enters plan.
+No secret ever enters receipt.
+No secret ever enters capsule.
+Adapter secrets accessed only via vault abstraction.
+Evidence stored without secret leakage.
+CI must not leak tokens.
+
+VII. Determinism Hardening Boundary
+Within MVP-Core:
+InvariantCulture everywhere.
+LF newlines only.
+Stable file enumeration.
+No floating point in hash-bound logic.
+No DateTime.Now in hash-bound logic.
+All JSON canonicalized.
+All arrays deterministic.
+
+VIII. ScrapeAllowed Boundary
+MVP-Core ScrapeAllowed includes:
+Deterministic crawl graph builder
+Max pages ceiling
+Domain boundary enforcement
+Snapshot per page
+crawl_graph_hash bound into capsule
+Replay reconstructs crawl graph
+It does NOT include:
+Infinite crawling
+Adaptive crawl strategies
+Heuristic link discovery
+LLM-based extraction
+
+IX. CLI Boundary
+CLI must:
+Produce deterministic outputs
+Stable help ordering
+Stable exit codes
+No timestamps in output JSON
+No machine-specific values in hash-bound artifacts
+
+X. Ship Criteria
+MVP-Core is considered shippable when:
+All golden fixtures PASS in CI.
+Replay passes on all fixtures.
+Diff reports are empty.
+Capsule hashes stable across machines.
+Golden baseline registry committed.
+No open determinism violations.
+
+XI. Explicit Future Layer (vNext)
+These may be built AFTER freeze:
+HDC integration
+Vector similarity diff
+Swarm orchestration
+Real-time streaming adapters
+Adaptive scraping
+Economic agent logic
+UI cockpit
+But none of these may modify the MVP-Core invariants.
+They must sit on top of the sealed spine.
+
+XII. The Philosophical Boundary
+MVP-Core is not:
+An AI OS.
+A swarm brain.
+A metaphysical DSL.
+A self-evolving system.
+It is a deterministic machine that produces receipts.
+You can build galaxies on top of that.
+But the spine must not wobble.
+
+If you want, next we can:
+Convert this into a one-page “Executive Freeze Contract”
+Turn it into a formal spec PDF structure
+Or create a “Red Team Checklist” to test whether something violates the boundary
+Right now, this is the line in the sand.

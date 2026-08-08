@@ -1,0 +1,305 @@
+Here are 5 GitHub Copilot mega-prompts to build the entire miniConcierge v2.35 MVP in Node.js, end-to-end: API + deterministic core + gates + sentinel + SQLite/file stores + replay/diff + PWA cockpit UI (matching your screenshots) + tests + Docker/scripts.
+Assumption: Node 20+, TypeScript, Fastify, SQLite (better-sqlite3), Zod, Vitest, pnpm (or npm), Vite + Vue 3 for UI.
+
+Prompt 1 — Monorepo scaffold + contracts + canonical JSON + hashing
+Create a full monorepo for miniConcierge v2.35 implemented in Node.js/TypeScript.
+
+Use this structure:
+
+/apps
+  /api               (Fastify server)
+  /ui                (Vue 3 PWA cockpit)
+/packages
+  /core              (deterministic engine, gates, planner, replay/diff)
+  /storage           (sqlite + file stores)
+  /contracts         (shared types/schemas: zod + json schema export)
+  /tools             (tool registry + invokers)
+  /utils             (canonical json, hashing, ulid, logging)
+  /tests             (shared test helpers)
+docker-compose.yml
+Dockerfile(s)
+pnpm-workspace.yaml (or npm workspaces)
+README.md
+scripts/ (dev.sh, dev.ps1, reset-data)
+
+Requirements:
+1) Implement canonical JSON exactly once:
+- Deterministic stable stringify:
+  - sort object keys lexicographically
+  - arrays preserve order
+  - no undefined, NaN -> error
+  - dates normalized to ISO string only when explicitly allowed
+- Provide `canonicalize(value) -> string` and `sha256Hex(canonicalString) -> hex`.
+- Provide `hashObject(obj) = sha256Hex(canonicalize(obj))`
+
+2) Shared contracts:
+- Define Zod schemas and TS types for:
+  - Portal (portalId, name, runMode, effectCeiling, allowlists)
+  - NormalizedIntake
+  - EvidenceReceipt
+  - PlanGraph (nodes, edges)
+  - GateReport (gateId, status, issues[], runtimeMs)
+  - LedgerEvent (seq, ts, capsuleId, nodeId?, eventType, payloadHash, prevHash, hash)
+  - Capsule (capsuleId, portalId, intakeHash, evidenceRefs, planHash, outputs, sealedHash)
+  - ReplayReport (PASS/DRIFT, driftPoints[])
+  - DiffReport (stable jsonPointer paths)
+- Export JSON schema artifacts in /packages/contracts/dist/schemas for UI validation.
+
+3) Determinism primitives:
+- IRuntimeClock abstraction with FrozenClock + SystemClock
+- IRandomProvider abstraction with SeededRandom (deterministic) + SystemRandom
+- Everything in core must accept these dependencies (no Date.now() or Math.random() inside core)
+
+4) Tooling:
+- Add lint/format scripts
+- Add build/test/dev scripts
+- Add data directory convention: ./data/{sqlite,evidence,capsules,sandbox}
+
+Deliverables:
+- All packages compile (tsc -b)
+- Basic unit tests for canonical JSON and hashing
+- README with commands to run API+UI
+
+Prompt 2 — Core engine: CabDriver + Planner + Gates + BusDriver + Sealing + Ledger
+Implement the full deterministic core engine in /packages/core for miniConcierge v2.35.
+
+Modules:
+
+A) CabDriver (normalize intake):
+- input: raw user mission text + portal config + optional constraints list
+- output: NormalizedIntake with:
+  - intentSummary
+  - constraints[]
+  - requestedEffects (READ/WRITE/TRANSACT)
+  - requestedAdapters (TOOLS/WEB/SCRAPE/DOCS)
+  - derivedTags[]
+- Must be deterministic and purely functional.
+
+B) Planner:
+- input: NormalizedIntake + evidenceReceipts[]
+- output: PlanGraph (DAG) with stable node IDs (ulid with deterministic seed OR stable hash-based ids)
+- Provide stable topo sort order.
+- Provide verifyAcyclic(graph): either returns issues or throws typed error.
+
+C) Gates:
+Create GateEngine + gate interfaces:
+- GateContext: portal, intake, evidence, plan, sentinel
+- GateIssue: ruleId, severity, message, affectedNodeIds[], fixHint
+- GateReport: gateId, status (PASS/WARN/DENY), runtimeMs, issues[]
+Implement gates:
+1) SyntaxGate: intake length, no illegal chars, constraints format
+2) SemanticGate: required fields exist, constraints not contradictory (basic checks)
+3) AcyclicVerifyGate: plan is DAG
+4) SymbolValidateGate: ids are valid, node kinds known, edges refer to valid nodes
+5) EvidencePresenceGate: nodes that require evidence have it
+6) PolicyGate: preflight each planned action through Sentinel (effect ceiling + allowlists)
+7) RoundTripGate: canonicalize -> parse -> canonicalize stable equality
+GateEngine returns array of reports and overall status. DENY blocks Run.
+
+D) Sentinel:
+- EvaluateAction(action) -> PolicyDecisionReport (ALLOW/DENY/WARN + reasons)
+- Enforce runMode:
+  - ChatOnly: no tools/web/scrape
+  - ToolsAllowed: only allowed tool IDs
+  - WebAllowed: allowlisted domains only
+  - ScrapeAllowed: allowlisted domains + scraping rules
+- Enforce effect ceiling (READ/WRITE/TRANSACT)
+- Deterministic: policy decision depends only on inputs, not environment.
+
+E) BusDriver (execute plan):
+- Executes nodes in topo order.
+- For MVP, implement node handlers deterministically:
+  - Analyze: structured analysis object
+  - FetchEvidence: resolve evidence metadata (not full blob)
+  - ToolCall: invoke tools through tool invoker only after Sentinel approval
+  - Generate: template synthesis (no LLM yet) from intake + evidence hashes
+  - Validate: output sanity checks
+  - Seal: compute capsule sealedHash from canonical capsule (excluding sealedHash field)
+  - Emit: finalize outputs array
+- Emit LedgerEvent for each node + system events (GATE_EVAL, RUN_START, RUN_END, SEAL)
+- LedgerEvent hashing:
+  - event.payloadHash = sha256(canonicalize(payload))
+  - event.hash = sha256(canonicalize({seq, tsNorm, capsuleId, payloadHash, prevHash}))
+  - prevHash chains strictly.
+
+Deliverables:
+- /packages/core exports a single `runIntake()` orchestration function:
+  input: portal, rawMissionText, evidenceReceipts[], deps(clock, rng, stores, toolInvoker)
+  output: { normalizedIntake, planGraph, gateReports, capsule, ledgerEvents }
+- Unit tests that a frozen run produces identical sealedHash and ledger hashes across runs.
+
+Prompt 3 — Storage + Tools: SQLite repositories, file stores, safe sandbox tools
+Implement /packages/storage and /packages/tools so the MVP persists everything and tools are safe.
+
+Storage requirements:
+1) SQLite using better-sqlite3 (sync + deterministic):
+- tables:
+  portals (portalId pk, name unique, json)
+  evidence (evidenceId pk, sha256 unique, sourceType, metaJson, filePath, createdAt)
+  capsules (capsuleId pk, portalId, sealedHash, metaJson, createdAt)
+  ledger (capsuleId, seq, hash, prevHash, eventType, payloadHash, tsNorm, json) with (capsuleId, seq) unique
+- Provide repositories:
+  - PortalRepo: upsert/get/list
+  - EvidenceRepo: insert/getById/getByHash/list
+  - CapsuleRepo: insert/get/list
+  - LedgerRepo: appendBatch/getByCapsule/verifyChain
+
+2) File stores:
+- Evidence blob store:
+  ./data/evidence/{evidenceId}.bin
+  atomic write (write temp then rename)
+- Capsule store:
+  ./data/capsules/{capsuleId}/capsule.json
+  ./data/capsules/{capsuleId}/ledger.jsonl
+  ./data/capsules/{capsuleId}/artifacts/*
+- Provide load/save APIs used by core.
+
+Tools requirements:
+1) Tool registry:
+- ToolDefinition: id, effect (READ/WRITE), inputSchema, outputSchema, handler
+- Tools:
+  - local.fs.read (READ) restricted to ./data/sandbox
+  - local.fs.write (WRITE) restricted to ./data/sandbox
+  - local.http.ping (READ) returns { ok: true, msg: "pong" }
+- Forbid path traversal and enforce size limits.
+
+2) ToolInvoker:
+- Validates input/output with Zod
+- Requires a PolicyDecisionReport from SentinelGuard before execution
+- Returns deterministic receipt:
+  toolCallId, toolId, inputHash, outputHash
+
+Deliverables:
+- storage + tools packages compile and have tests:
+  - prevents sandbox escape
+  - ledger chain verify passes on valid chain, fails on tampering
+- Provide a `createAppServices()` factory wiring repos/stores/tools for the API.
+
+Prompt 4 — Fastify API: endpoints + replay/diff + governed intake
+Implement the full HTTP API in /apps/api using Fastify + TypeScript.
+
+Endpoints:
+1) Portals:
+- GET /api/portals
+- GET /api/portals/:id
+- POST /api/portals (upsert)
+Validate with contracts schemas.
+
+2) Evidence:
+- POST /api/evidence
+  - accept JSON { sourceType, contentBase64?, text?, meta? } AND multipart file upload
+  - compute sha256 from canonical representation
+  - store blob + metadata
+  - return EvidenceReceipt
+
+3) Intake/run:
+- POST /api/intake
+  body:
+  {
+    portalId,
+    missionText,
+    constraints?: string[],
+    evidenceIds?: string[],
+    mode?: "run"|"lint"|"planOnly",
+    deterministic?: { frozenTimeIso?: string, seed?: number }
+  }
+- Behavior:
+  - load portal
+  - load evidence receipts
+  - run core:
+    - always evaluate gates
+    - if mode=lint => return gateReports + planGraph only
+    - if DENY and mode=run => 409 with gate reports
+    - if run => execute, persist capsule + ledger, return summary
+
+4) Capsules:
+- GET /api/capsules
+- GET /api/capsules/:id
+- GET /api/capsules/:id/ledger
+
+5) Replay + Diff:
+- POST /api/replay { capsuleA, capsuleB? OR rerunA: true }
+  returns ReplayReport with PASS/DRIFT and driftPoints
+- POST /api/diff { capsuleA, capsuleB }
+  returns DiffReport (stable jsonPointers)
+
+System behavior:
+- Deterministic mode:
+  - uses FrozenClock and SeededRandom if deterministic block provided
+- Non-deterministic mode still avoids using nondeterminism inside core; only clock/rng providers can vary.
+
+Operational:
+- Add request IDs, structured logging, CORS for UI, and proper ProblemDetails responses.
+
+Deliverables:
+- API starts with `pnpm dev` and creates ./data on boot.
+- Integration tests using Fastify inject:
+  - create portal
+  - upload evidence
+  - run intake twice with frozen time+seed => same sealedHash
+  - replay => PASS
+
+Prompt 5 — Vue PWA Cockpit UI (match screenshots) + full wiring to Node API
+Implement the full cockpit PWA UI in /apps/ui (Vue 3 + Vite + TS + Pinia + Router + vite-plugin-pwa) that looks very similar to the provided screenshots.
+
+Visual requirements (match style):
+- dark neon gradient background
+- glass panels with blur + inset shadow
+- cyan accent (#33B7F2-ish)
+- top status banner: “GOVERNED INTAKE ACTIVE · ACTIONS REQUIRE AUTHORIZATION”
+- top bar: hamburger, center circular “m” logo, kebab menu
+- bottom tab bar: COCKPIT, CHAT, MISSIONS, RUNS, VAULT with active glow
+- common composer bar at bottom with Chat/Preview toggle + message input + big + button
+- no body scroll (overflow hidden); use internal pagination instead
+
+Pages to implement closely:
+1) Cockpit: Audit Log
+  - title + subtitle
+  - search + filter square buttons
+  - glass table header row (TIMESTAMP/ACTOR/ACTION/ENTITY)
+  - empty state or paged rows
+
+2) Runs: Execution Ledger
+  - segmented pill tabs: TRACE LOG / PROVENANCE
+  - provenance shows “META-RUN LINEAGE TREE” glass panel + empty state icon
+  - trace shows empty “NO EXECUTION TRACE FOUND” until data exists
+
+3) Vault
+  - metrics strip: MOUNTS:1 RENDERS:2
+  - mode toggle ART/REC
+  - SAFE MODE amber badge
+  - filter input
+  - list items (paged) with VERIFIED indicator
+
+4) Missions
+  - title/subtitle + search bar
+  - chips ALL/DRAFT/ACTIVE/COMPLETED
+  - mission card “Market Intelligence” with constraints + bound adapters tags (WEB SEARCH, DOCS)
+  - modal for constraints (one per line) with CANCEL / SAVE MISSION
+
+Data & wiring:
+- Create api client that calls the Node API endpoints.
+- Stores:
+  - portals store (load portals)
+  - missions store (CRUD locally, later persist)
+  - run session store:
+    - selects portal
+    - runs intake (POST /api/intake)
+    - stores gate reports, capsule, ledger
+- When an intake run completes:
+  - append an audit log entry
+  - show in Runs > Execution Ledger
+  - show capsule in Vault (ART for artifacts, REC for receipts)
+- Implement a “Governed Intake Active” lamp state depending on selected portal/runMode.
+- Implement internal paging (Prev/Next) for lists instead of scrolling.
+
+Deliverables:
+- UI builds and runs, and can complete: create portal (optional admin screen), run intake, view ledger, view vault items.
+- Looks close to screenshots in layout, glow, typography, and controls.
+
+Extra (tiny but important): keep Node deterministic
+When Copilot tries to be “helpful,” it may sneak in Date.now() or random IDs. In your prompts, keep repeating:
+No Date.now() or Math.random() in core. Only injected Clock and RNG.
+That one rule prevents 80% of drift.
+
+If you want, I can also give you a “single prompt installer” that generates all 5 prompts into copilot/prompts/*.md in-repo, so you can treat them like a build script for Copilot.

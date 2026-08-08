@@ -1,0 +1,18 @@
+{
+  "run_id": "run-df63311a",
+  "timestamp": "2026-08-06T15:04:09.925834+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpaypypc_g\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1574,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:generic:run\n",
+  "stderr": "",
+  "trace_hash": "05309f99da3a8d5e8de338fb4ebf2c663f039dd6df920b27964222bf695b8244",
+  "trace_signature": "eb593c114a1e98dc38b6c6575a601fc342b41c19cd8d66e4903852763ff174ed9aef4b6e332edb16ddaf2f1d943377c20c9587350bf59f14f9406d168a397401",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

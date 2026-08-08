@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "dagId": "9d03854e-838b-4af4-96f5-f31f223c0c30",
+  "intentHash": "f70dc17b9e729cad20bf2b69dedf6242961af0adc703c2d342619b4beceaabc6",
+  "createdAt": "2026-06-24T03:26:14.259422+00:00",
+  "nodes": [
+    {
+      "nodeId": "n1",
+      "type": "MemoryWrite",
+      "action": "memory:write",
+      "inputs": {
+        "text": "Store reminder"
+      }
+    }
+  ],
+  "edges": [],
+  "signer": "original",
+  "timestamp": "2026-06-24T03:26:14.259569+00:00",
+  "manifestHash": "5666400ab342dc6dfafc736d9ec395b27bb651c4143b9995d3bf0220024f931f",
+  "signature_history": [
+    {
+      "signature": "2a00108c05deb95cc7fa1bb0122c9bab1c95ec68e8047156eb8861acd77851318e087c524a64feb524fa0c25424eec7d87329b774b8f0c46be3d3b75758dcc0f",
+      "moved_at": "2026-06-24T03:26:14.426410+00:00",
+      "was_valid": false
+    }
+  ],
+  "signature": "85fbf22b729a3b54f1814234bef9ded1c8212fda4937eca8ff13be70fcb9e08c3eb629066f8026a967ff9dc17aea09f4b9d07de6a28293a49ff5ebe6644dc607",
+  "signed": "true",
+  "last_signed_by": "rot1"
+}

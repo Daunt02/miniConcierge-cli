@@ -1,0 +1,18 @@
+{
+  "run_id": "run-332c6457",
+  "timestamp": "2026-06-24T03:06:22.142745+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmp0q2i9i8q\\hvm_payload.py",
+  "status": "TIMEOUT",
+  "exit_code": -1,
+  "duration_sec": 1.0272,
+  "sandbox_env": {
+    "PATH": "c:\\Users\\yumja\\AppData\\Roaming\\Code\\User\\globalStorage\\github.copilot-chat\\debugCommand;c:\\Users\\yumja\\AppData\\Roaming\\Code\\User\\globalStorage\\github.copilot-chat\\copilotCli;C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\;C:\\Windows\\System32\\OpenSSH\\;C:\\Program Files (x86)\\NVIDIA Corporation\\PhysX\\Common;C:\\Program Files\\NVIDIA Corporation\\NVIDIA NvDLISR;C:\\ProgramData\\chocolatey\\bin;C:\\Program Files\\Git\\cmd;C:\\Program Files\\dotnet\\;C:\\Program Files\\Amazon\\AWSCLIV2\\;C:\\Program Files\\Azure Data Studio\\bin;C:\\Program Files\\starship\\bin\\;;C:\\Users\\yumja\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\;C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\;C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\;C:\\Program Files\\Docker\\Docker\\resources\\bin;C:\\Program Files\\nodejs\\;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files (x86)\\QuickTime\\QTSystem\\;C:\\Users\\yumja\\AppData\\Local\\agy\\bin;C:\\Users\\yumja\\.local\\bin;C:\\Users\\yumja\\scoop\\shims;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Scripts\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Launcher\\;C:\\Users\\yumja\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\yumja\\.dotnet\\tools;C:\\Program Files\\Azure Data Studio\\bin;C:\\Users\\yumja\\AppData\\Local\\GitHubDesktop\\bin;C:\\Users\\yumja\\AppData\\Roaming\\npm;C:\\Users\\yumja\\AppData\\Local\\Programs\\Ollama;C:\\Users\\yumja\\AppData\\Local\\Programs\\Antigravity\\bin;C:\\Users\\yumja\\.lmstudio\\bin;C:\\Users\\yumja\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\yumja\\AppData\\Local\\Programs\\MiKTeX\\miktex\\bin\\x64\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Antigravity IDE\\bin;c:\\Users\\yumja\\.vscode\\extensions\\ms-python.debugpy-2026.6.0-win32-x64\\bundled\\scripts\\noConfigScripts",
+    "PYTHONUTF8": "1",
+    "HVM_SANDBOXED": "1"
+  },
+  "stdout": "",
+  "stderr": "Execution timed out after 1 seconds.",
+  "trace_hash": "2a0ff1aef8bf62a7ab99103665bfdc928bb3e2c1b3b29715601f16ef3644f337",
+  "trace_signature": "ddb5eb385ae9ef192844af0d4bff7d1c11ca9e9d05cfdc009fc54a159d96ef01",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

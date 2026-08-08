@@ -1,0 +1,86 @@
+[
+  {
+    "cmd": "pack",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "run",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "ledger",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "civ",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "keygen",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "dag",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "vault",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "audit",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "docs",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "system",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "execution",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "worker",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "minibuild",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  },
+  {
+    "cmd": "matrix",
+    "rc": 1,
+    "out": "",
+    "err": "Traceback (most recent call last):\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\cli.py\", line 177, in <module>\n    from hermes_cli.env_loader import load_hermes_dotenv\n  File \"C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\hermes_cli\\env_loader.py\", line 9, in <module>\n    from dotenv import load_dotenv\nModuleNotFoundError: No module named 'dotenv'\n"
+  }
+]

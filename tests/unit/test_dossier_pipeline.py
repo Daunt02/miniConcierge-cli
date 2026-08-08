@@ -36,7 +36,7 @@ def test_dossier_dag_intent_compilation_and_sealing():
     assert "capsule_hash" in capsule_short
 
     capsule_long = DigestCapsule.create_long(intent, dag_nodes, report)
-    assert capsule_long["capsule_name"] == "OmegaSigmaDigestCapsule"
+    assert capsule_long["capsule_name"] == "DossierCapsule"
     assert capsule_long["governance"]["overall_status"] == "APPROVED"
     assert "extended_metadata" in capsule_long
 

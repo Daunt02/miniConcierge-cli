@@ -77,7 +77,7 @@ class ShortDigestCapsule:
         }
 
 
-class OmegaSigmaDigestCapsule:
+class DossierCapsule:
     """
     The full, detailed longer version of the DIGESTCAPSULE.
     Contains the complete DAG plan, AST metadata, provenance details,
@@ -128,7 +128,7 @@ class OmegaSigmaDigestCapsule:
 
     @staticmethod
     def verify(capsule: dict, public_key_path: str | None = None) -> bool:
-        """Verifies the integrity of a sealed OmegaSigmaDigestCapsule."""
+        """Verifies the integrity of a sealed DossierCapsule."""
         return DigestCapsule.verify_digest_capsule(capsule, public_key_path=public_key_path)
 
 

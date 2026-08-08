@@ -1,0 +1,1 @@
+In order to open the correct gated portal for miniConcierge Core or any standalone miniConcierge instance, the name you want determines the active portal assumed. This is the cockpit aspect of miniConcierge.

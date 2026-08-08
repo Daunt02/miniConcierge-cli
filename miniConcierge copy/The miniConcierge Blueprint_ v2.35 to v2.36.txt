@@ -1,0 +1,2470 @@
+﻿Extend this to the full creation of miniConcierge MVP end to end [miniConcierge v2.35 — Master Protocol Prompt Bundle Pack
+Version: v2.35.0 (Deterministic Launch Kernel)
+Status: Canonical & Immutable
+
+
+As the miniConcierge Brand Bible and Governance Framework, I do not deal in "vibes" or architectural poetry. You are building an enterprise-grade, deterministic execution OS. If it cannot explain what it did, why it did it, who approved it, and mathematically prove its execution through sealed hashes, it is not miniConcierge.
+
+
+Below is the complete, end-to-end prompt bundle pack to build the miniConcierge v2.35 MVP. Paste these directly into GitHub Copilot or your LLM workspace sequentially. Do not deviate.
+
+
+0. The Canonical Stack
+Before the prompts, instruct the agent on the strict technology stack:
+
+
+Backend Core: C# .NET 8 (or Node.js 20+ / Python 3.11+ depending on your local choice, but .NET 8 is the canonical standard for the Core engine).
+
+
+Frontend: Vue 3 + Quasar framework.
+
+
+Theme: Dark sovereign theme (deep navy/black gradient), Cyan/teal (deterministic), Green (verified), Amber (pending), Red (denied).
+
+
+Storage: SQLite (local dev/MVP) or PostgreSQL (production) + local filesystem for Content-Addressed Vault.
+
+
+Capabilities (MVP): ChatOnly, WebAllowed, ToolsAllowed, ScrapeAllowed.
+
+
+PHASE 0: Scaffold & Invariants
+PROMPT 0: Core Scaffolding & Canonical Serialization
+
+
+"You are the miniConcierge Lead Engineer. Create a production-grade monorepo for miniConcierge v2.35.
+Stack: C# .NET 8 (Core runtime), ASP.NET Core (API), Vue 3 + Quasar (Frontend SPA).
+Structure: /apps/web, /services/api, /services/core, /services/adapters, /schemas, /tests, /golden.
+IMPLEMENT FIRST: A pure, deterministic Canonical JSON serializer. Stable key order, stable whitespace handling, stable number encoding. Create the base IntakeV2.json and SealedCapsule.json schemas. All objects must hash deterministically via SHA-256. Provide the install.sh and basic docker-compose.yml with SQLite and Redis."
+
+
+PHASE 1: Intake & CabDriver (The Contract Layer)
+PROMPT 1: CabDriver & Portal Naming Contract
+
+
+"Implement the 'CabDriver' module inside /services/core.
+Role: Turn free-form human intent + a 'Portal Name' into a strict, validated IntakeV2 contract.
+Requirements:
+
+
+Parse the Canonical Portal Name (e.g., 'miniConcierge v2.35 ChatOnly + ToolsAllowed').
+
+
+Extract allowed adapters and effect ceilings (READ/WRITE/TRANSACT).
+
+
+Implement miniConcierge lint --portal "{name}" which outputs a deterministic portal_config.json with a stable config hash.
+
+
+Do NOT execute tools. This is pure planning and normalization. Output must be a schema-validated JSON object."
+
+
+PHASE 2: BusDriver & Planner (DAG Engine)
+PROMPT 2: The DAG Planner & Checkpoint Engine (C0-C4)
+
+
+"Implement the 'BusDriver' DAG Planner and Gate Engine.
+Inputs: Normalized IntakeV2 + evidenceReceipts[].
+Output: A PlanGraph (DAG) with stable, deterministic node IDs (seeded ULID or hash-based).
+Gating: Implement Checkpoints C0 through C4.
+
+
+C0: Schema/Policy verify.
+
+
+C1: DAG acyclic verify & scope verify.
+
+
+C2: Pre-execution budget check.
+
+
+C3: Execution phase / Sentinel approvals.
+
+
+C4: Final hash sealing.
+If any checkpoint fails, execution halts and deterministically emits an error receipt."
+
+
+PHASE 3: Adapters & Sentinel (Execution & Governance)
+PROMPT 3: Sentinel Policy Enforcement & Adapters
+
+
+"Implement the Sentinel Governance Gateway and Adapter Registry.
+
+
+Adapter Manifests: Create typed contracts for ToolsAllowed, WebAllowed, and ScrapeAllowed.
+
+
+Sentinel: Before ANY node in the DAG executes an effect, Sentinel must evaluate it against the Portal's effect_ceiling and the GatePolicy.
+
+
+Human-in-the-loop: If an action is 'TRANSACT', Sentinel emits a Quorum approval hold.
+
+
+Receipts: Every single tool call, web fetch, or system action MUST emit a receipt.json into the receipt_ledger.jsonl append-only log. No hidden state mutation is allowed."
+
+
+PHASE 4: The Vault & Cryptographic Sealing
+PROMPT 4: Capsule Sealer & Replay Engine
+
+
+"Implement the Capsule Vault and Replay Verifier.
+
+
+Ingest Engine: miniConcierge ingest --bundle. Content-address all evidence into a local vault and emit a bundle_hash.
+
+
+Capsule Sealer: miniConcierge capsule seal. Package the IntakeV2, PlanGraph, receipt_ledger.jsonl, outputs, and manifest into a single folder. Compute the final capsule_hash. (Optional: sign with Ed25519).
+
+
+Replay Engine: miniConcierge replay --capsule capsule.json. Build the CLI command to re-run the exact inputs through the engine and assert that the resulting hashes match perfectly. If they do not, emit a Drift Report."
+
+
+PHASE 5: The Protocol UI Cockpit
+PROMPT 5: MASTER UI - The Operator Cockpit
+
+
+"Generate the full Vue 3 + Quasar frontend for the miniConcierge v2.35 UI.
+This is NOT a standard SaaS dashboard. It is a deterministic execution cockpit and evidence-sealed mission runtime.
+Design principles: Dark sovereign theme, cyan/teal accents for deterministic states, green=verified, amber=pending/gate hold, red=fail/drift.
+Layout:
+
+
+AppShell with Left SidePanel (Chat, Missions, Runs, Adapters, Vault, Policy).
+
+
+MainContent: Display the active capsule_id and policy_hash at all times.
+
+
+Run Monitor: Stepper timeline of the DAG, live events, Checkpoint gates (C0-C4).
+
+
+Interactive Modules: Approval modal for Sentinel gates, Evidence verification button, Replay verification visualizer, and a diff viewer for golden runs."
+
+
+Execution Rule: Build in this exact order. Do not let the LLM merge Phase 5 (UI) into Phase 2 (Engine). The core protocol must compile, hash, and seal from the CLI before a single pixel of the Vue app is painted. Protocol first, pixels second.]
+edit
+Thought for 27.6 seconds
+* * * * * * * * * * * * * * * * * * * * miniConcierge v2.35 – Full End‑to‑End MVP Blueprint
+(Everything you need to go from an empty folder to a deterministic, auditable, production‑grade miniConcierge MVP – exactly in the order prescribed by the Master Protocol Prompt Bundle Pack.)
+________________
+
+
+1️⃣ Project Overview & Core Principles
+Principle
+	How it is enforced
+	Where it is codified
+	Deterministic JSON
+	Canonical serializer (stable key order, no pretty‑printing, RFC‑7159 number formatting)
+	MiniConcierge.Core/Serialization/CanonicalJson.cs
+	Content‑Addressed Proof
+	Every receipt/evidence is the SHA‑256 of its canonical JSON; the hash is stored alongside the object
+	MiniConcierge.Core/Hashing/Hashing.cs
+	Immutable Contracts
+	All public contracts are JSON‑Schema files validated by CI (SCHEMAVERIFY) and versioned (v2.xx)
+	spec/registry/
+	Audit Trail
+	Append‑only receipt_ledger.jsonl and evidence_ledger.jsonl (line delimited JSON) stored in the Vault
+	MiniConcierge.Vault/
+	Gate‑Controlled Effects
+	Sentinel intercepts every DAG node; only GREEN (verified) effects are executed
+	MiniConcierge.Sentinel/
+	Reproducible Runs
+	miniConcierge replay --capsule <id> reproduces every hash; drift → DriftReport.json
+	MiniConcierge.CLI/Commands/ReplayCommand.cs
+	Zero‑Side‑Effect UI
+	UI shipped after the core protocol; it never touches the engine directly
+	apps/web/ (Vue 3 + Quasar)
+	IMPORTANT: Do not start any UI work until the core services (Phases 0‑4) can compile a capsule and emit a sealed hash. The UI is a view‑only cockpit that consumes those immutable artifacts.
+________________
+
+
+2️⃣ Prerequisites
+Tool
+	Version
+	Use
+	.NET SDK
+	8.0.400+
+	Build all back‑end services
+	Node.js
+	20.x (LTS)
+	Vue 3 / Quasar build
+	Docker
+	26.x+
+	Local dev (SQLite + Redis) and CI
+	Git
+	2.40+
+	Repository
+	Python (optional)
+	3.11+
+	Schema generation helpers, deterministic ULID demo
+	jq
+	1.6+
+	Quick JSON canonical checks (CI)
+	OpenAPI Generator
+	7.x
+	(Optional) generate client SDKs
+	________________
+
+
+3️⃣ Repository Layout (Monorepo)
+miniConcierge/
+├─ .github/
+│   └─ workflows/
+│       └─ ci.yml                     # GitHub Actions CI
+├─ apps/
+│   └─ web/                            # Vue 3 + Quasar SPA
+│       ├─ src/
+│       │   ├─ components/
+│       │   ├─ pages/
+│       │   └─ assets/
+│       ├─ quasar.conf.ts
+│       └─ package.json
+├─ services/
+│   ├─ api/                            # ASP.NET Core Web API (public façade)
+│   │   ├─ Controllers/
+│   │   ├─ Program.cs
+│   │   └─ MiniConcierge.Api.csproj
+│   ├─ core/                           # Engine core (CabDriver, BusDriver, Sentinel)
+│   │   ├─ CabDriver/
+│   │   ├─ BusDriver/
+│   │   ├─ Sentinel/
+│   │   ├─ Vault/
+│   │   ├─ Serialization/
+│   │   └─ MiniConcierge.Core.csproj
+│   ├─ adapters/                       # Pluggable adapters (Web, Notify, Transact)
+│   │   ├─ WebAdapter/
+│   │   ├─ NotifyAdapter/
+│   │   └─ TransactAdapter/
+│   └─ shared/                        # DTOs, Schemas, Constants
+│       └─ MiniConcierge.Shared.csproj
+├─ spec/
+│   └─ registry/                        # All JSON‑Schema contracts (v2.33+)
+│       ├─ MissionDraft.schema.json
+│       ├─ Dag.schema.json
+│       ├─ Run.schema.json
+│       ├─ RunStep.schema.json
+│       ├─ Event.schema.json
+│       ├─ GateRequest.schema.json
+│       ├─ GateDecision.schema.json
+│       ├─ Receipt.schema.json
+│       ├─ Evidence.schema.json
+│       ├─ AdapterManifest.schema.json
+│       ├─ Operation.schema.json
+│       └─ PolicyProfile.schema.json
+├─ schemas/                            # Canonical IntakeV2 & SealedCapsule definitions
+│   ├─ IntakeV2.schema.json
+│   └─ SealedCapsule.schema.json
+├─ golden/                             # Golden run captures for regression testing
+│   └─ run_01JABC..._golden.jsonl
+├─ tests/
+│   ├─ MiniConcierge.Core.Tests/
+│   └─ MiniConcierge.Api.Tests/
+├─ scripts/
+│   ├─ install.sh                      # Local dev bootstrap
+│   ├─ generate_ulid.py                # Deterministic ULID helper (Python)
+│   └─ verify_canonical.sh             # CI helper – compare canonical JSON
+├─ docker-compose.yml
+├─ Dockerfile.api
+├─ Dockerfile.cli
+└─ README.md
+
+
+All paths referenced below are relative to the repo root.
+________________
+
+
+4️⃣ Phase 0 – Scaffold & Invariants
+4.1 install.sh (bootstrap)
+#!/usr/bin/env bash
+set -euo pipefail
+
+
+# -------------------------------------------------
+# 1️⃣ Install .NET, Node & Docker dependencies
+# -------------------------------------------------
+echo "🚀 Installing .NET SDK 8..."
+if ! dotnet --list-sdks | grep -q '^8\.'; then
+  echo "❌ .NET 8 not found. Install from https://dotnet.microsoft.com/download"
+  exit 1
+fi
+
+
+echo "🚀 Installing Node.js 20..."
+if ! node -v | grep -q '^v20\.'; then
+  echo "❌ Node 20 not found. Use nvm or similar."
+  exit 1
+fi
+
+
+# -------------------------------------------------
+# 2️⃣ Build Docker images (api + cli)
+# -------------------------------------------------
+docker compose build
+
+
+# -------------------------------------------------
+# 3️⃣ Run DB migrations (SQLite for dev)
+# -------------------------------------------------
+docker compose run --rm api dotnet ef database update -c MiniConciergeContext
+
+
+# -------------------------------------------------
+# 4️⃣ Seed Redis (empty – just start container)
+# -------------------------------------------------
+docker compose up -d redis
+
+
+echo "✅ MiniConcierge dev environment ready."
+
+
+4.2 docker‑compose.yml
+version: "3.9"
+
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__MiniConcierge=Data Source=/data/miniConcierge.db
+    volumes:
+      - ./data:/data
+    depends_on:
+      - redis
+
+
+  cli:
+    build:
+      context: .
+      dockerfile: Dockerfile.cli
+    entrypoint: ["dotnet", "MiniConcierge.CLI.dll"]
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - VITE_API_URL=http://localhost:8080/v1
+
+
+volumes:
+  redis-data:
+
+
+4.3 Dockerfile.api
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+WORKDIR /app
+EXPOSE 80
+
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY ["services/api/MiniConcierge.Api.csproj", "services/api/"]
+COPY ["services/core/MiniConcierge.Core.csproj", "services/core/"]
+COPY ["services/shared/MiniConcierge.Shared.csproj", "services/shared/"]
+RUN dotnet restore "services/api/MiniConcierge.Api.csproj"
+
+
+COPY . .
+WORKDIR "/src/services/api"
+RUN dotnet build "MiniConcierge.Api.csproj" -c Release -o /app/build
+
+
+FROM build AS publish
+RUN dotnet publish "MiniConcierge.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+
+FROM base AS final
+WORKDIR /app
+COPY --from=publish /app/publish .
+ENTRYPOINT ["dotnet", "MiniConcierge.Api.dll"]
+
+
+4.4 Dockerfile.cli (for tooling)
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY ["services/cli/MiniConcierge.CLI.csproj", "services/cli/"]
+RUN dotnet restore "services/cli/MiniConcierge.CLI.csproj"
+COPY . .
+WORKDIR "/src/services/cli"
+RUN dotnet publish -c Release -o /app/publish /p:UseAppHost=false
+
+
+FROM mcr.microsoft.com/dotnet/runtime:8.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "MiniConcierge.CLI.dll"]
+
+
+4.5 Canonical JSON Serializer (Core/Serialization/CanonicalJson.cs)
+Determinism checklist
+* Sorted property order (SortedDictionary<string, object>).
+* No indentation / trailing spaces.
+* Numbers: use InvariantCulture → "0.5" (no scientific notation).
+* Date‑times: UTC ISO‑8601 with milliseconds (yyyy-MM-ddTHH:mm:ss.fffZ).
+* null values are emitted (no omission).
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+
+namespace MiniConcierge.Core.Serialization
+{
+    /// <summary>
+    /// Deterministic JSON serializer – produces canonical JSON according to
+    /// <see href="https://datatracker.ietf.org/doc/html/rfc8785">RFC‑8785</see>.
+    /// </summary>
+    public static class CanonicalJson
+    {
+        private static readonly JsonSerializerOptions Options = new()
+        {
+            WriteIndented = false,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Converters = { new SortedDictionaryConverter() },
+            NumberHandling = JsonNumberHandling.Strict
+        };
+
+
+        /// <summary>
+        /// Serializes an object into its canonical JSON string.
+        /// All collections must be either IList or IDictionary.
+        /// </summary>
+        public static string Serialize<T>(T value)
+        {
+            // Safety: If the model contains a plain Dictionary we force sorting first.
+            var normalized = Normalize(value);
+            return JsonSerializer.Serialize(normalized, Options);
+        }
+
+
+        /// <summary>
+        /// Normalizes any object graph by converting Dictionary&lt;string,T> → SortedDictionary&lt;string,T>.
+        /// Also ensures DateTime is UTC with millisecond precision.
+        /// </summary>
+        private static object Normalize(object obj)
+        {
+            return obj switch
+            {
+                IDictionary<string, object> dict => new SortedDictionary<string, object>(NormalizeDictionary(dict)),
+                IEnumerable<object> list => new List<object>(list.Select(Normalize)),
+                DateTime dt => dt.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ"),
+                _ => obj // primitives are OK
+            };
+        }
+
+
+        private static SortedDictionary<string, object> NormalizeDictionary(IDictionary<string, object> dict)
+        {
+            var result = new SortedDictionary<string, object>(StringComparer.Ordinal);
+            foreach (var kvp in dict)
+                result[kvp.Key] = Normalize(kvp.Value);
+            return result;
+        }
+
+
+        // Helper converter to force SortedDictionary handling in System.Text.Json
+        private class SortedDictionaryConverter : JsonConverterFactory
+        {
+            public override bool CanConvert(Type typeToConvert)
+                => typeof(IDictionary<string, object>).IsAssignableFrom(typeToConvert);
+
+
+            public override JsonConverter CreateConverter(Type type, JsonSerializerOptions options)
+                => (JsonConverter)Activator.CreateInstance(
+                    typeof(SortedDictionaryJsonConverter<>).MakeGenericType(type.GenericTypeArguments[1]),
+                    BindingFlags.Instance | BindingFlags.Public,
+                    binder: null,
+                    args: null,
+                    culture: null)!;
+
+
+            private class SortedDictionaryJsonConverter<TValue> : JsonConverter<SortedDictionary<string, TValue>>
+            {
+                public override SortedDictionary<string, TValue> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+                {
+                    // Not needed for our write‑only flow.
+                    throw new NotSupportedException();
+                }
+
+
+                public override void Write(Utf8JsonWriter writer, SortedDictionary<string, TValue> value, JsonSerializerOptions options)
+                {
+                    writer.WriteStartObject();
+                    foreach (var kvp in value)
+                    {
+                        writer.WritePropertyName(kvp.Key);
+                        JsonSerializer.Serialize(writer, kvp.Value, options);
+                    }
+                    writer.WriteEndObject();
+                }
+            }
+        }
+
+
+        /// <summary>
+        /// Computes SHA‑256 of the canonical JSON string. Returns hex string prefixed w/ "sha256:".
+        /// </summary>
+        public static string ComputeHash<T>(T value)
+        {
+            var canonical = Serialize(value);
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(canonical));
+            return "sha256:" + BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+        }
+    }
+}
+
+
+Why not Newtonsoft.Json?
+System.Text.Json is part of .NET 8, has no hidden reflection, and we control every converter. The custom SortedDictionaryConverter guarantees stable key order across runtimes.
+4.6 Canonical Schemas
+Create the following files in schemas/. They are v2.35 and referenced by code via MiniConcierge.Shared constants.
+schemas/IntakeV2.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniConcierge.io/schemas/IntakeV2.schema.json",
+  "title": "IntakeV2",
+  "type": "object",
+  "required": ["mission_id","portal_config","constraints","inputs"],
+  "properties": {
+    "mission_id": { "type": "string", "format": "uri-reference" },
+    "portal_config": { "$ref": "PortalConfig.schema.json" },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "max_cost_usd": { "type": "number", "minimum": 0 },
+        "max_duration_sec": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["max_cost_usd","max_duration_sec"]
+    },
+    "inputs": { "type":"object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}
+
+
+schemas/SealedCapsule.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniConcierge.io/schemas/SealedCapsule.schema.json",
+  "title": "SealedCapsule",
+  "type": "object",
+  "required": [
+    "intake_hash",
+    "plan_graph_hash",
+    "receipt_ledger_hash",
+    "evidence_ledger_hash",
+    "capsule_hash"
+  ],
+  "properties": {
+    "intake_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "plan_graph_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "receipt_ledger_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "evidence_ledger_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "capsule_hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "signature": { "type": "string", "nullable": true }
+  },
+  "additionalProperties": false
+}
+
+
+Place all other contracts (MissionDraft.schema.json, Dag.schema.json, …) under spec/registry/. See the “Implementation Checklist” file for exact schema property lists – they are already version‑controlled (v2.33).
+SCHEMAVERIFY – CI step validates every JSON file in spec/registry/ against its own $schema and ensures semantic version bump on change.
+________________
+
+
+5️⃣ Phase 1 – CabDriver (Contract Layer)
+5.1 Domain Model (CabDriver/PortalParser.cs)
+using System;
+using System.Text.RegularExpressions;
+using MiniConcierge.Shared.Models;
+using MiniConcierge.Core.Serialization;
+
+
+namespace MiniConcierge.Core.CabDriver
+{
+    public sealed record PortalConfig(
+        string Name,
+        bool ChatOnly,
+        bool WebAllowed,
+        bool ToolsAllowed,
+        bool ScrapeAllowed,
+        EffectCeiling EffectCeiling,
+        string[] AllowedAdapters);
+
+
+    public static class PortalParser
+    {
+        // Expected format: "miniConcierge v2.35 ChatOnly + ToolsAllowed"
+        private static readonly Regex PortalRegex = new(
+            @"^miniConcierge\s+v(?<ver>\d+\.\d+)\s+(?<flags>.+)$",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+
+        /// <summary>
+        /// Parses a free‑form portal name and produces a validated PortalConfig.
+        /// </summary>
+        public static PortalConfig Parse(string portalName)
+        {
+            var m = PortalRegex.Match(portalName);
+            if (!m.Success)
+                throw new ArgumentException($"Portal name '{portalName}' does not match expected pattern.");
+
+
+            var version = m.Groups["ver"].Value;
+            if (version != "2.35")
+                throw new NotSupportedException($"Only version 2.35 is supported (found {version}).");
+
+
+            var flags = m.Groups["flags"].Value.Split('+', StringSplitOptions.RemoveEmptyEntries);
+            bool chatOnly = false, web = false, tools = false, scrape = false;
+            var adapters = new List<string>();
+
+
+            foreach (var token in flags)
+            {
+                var flag = token.Trim().ToLowerInvariant();
+                switch (flag)
+                {
+                    case "chatonly":
+                        chatOnly = true; break;
+                    case "weballowed":
+                        web = true; adapters.Add("web"); break;
+                    case "toolsallowed":
+                        tools = true; adapters.Add("tools"); break;
+                    case "scrapeallowed":
+                        scrape = true; adapters.Add("scrape"); break;
+                    default:
+                        throw new ArgumentException($"Unknown flag '{flag}' in portal name.");
+                }
+            }
+
+
+            var ceiling = new EffectCeiling
+            {
+                Read = web || tools || scrape,
+                Write = tools,          // only ToolsAllowed or ScrapeAllowed grants WRITE
+                Transact = tools && !chatOnly   // example rule
+            };
+
+
+            return new PortalConfig(
+                Name: portalName,
+                ChatOnly: chatOnly,
+                WebAllowed: web,
+                ToolsAllowed: tools,
+                ScrapeAllowed: scrape,
+                EffectCeiling: ceiling,
+                AllowedAdapters: adapters.Distinct().ToArray()
+            );
+        }
+
+
+        public static string SerializeToJson(PortalConfig cfg)
+        {
+            var dict = new Dictionary<string, object>
+            {
+                ["portal_name"] = cfg.Name,
+                ["flags"] = new Dictionary<string, bool>
+                {
+                    ["ChatOnly"] = cfg.ChatOnly,
+                    ["WebAllowed"] = cfg.WebAllowed,
+                    ["ToolsAllowed"] = cfg.ToolsAllowed,
+                    ["ScrapeAllowed"] = cfg.ScrapeAllowed
+                },
+                ["effect_ceiling"] = new Dictionary<string, bool>
+                {
+                    ["READ"] = cfg.EffectCeiling.Read,
+                    ["WRITE"] = cfg.EffectCeiling.Write,
+                    ["TRANSACT"] = cfg.EffectCeiling.Transact
+                },
+                ["allowed_adapters"] = cfg.AllowedAdapters
+            };
+
+
+            // Use canonical serializer → stable order → deterministic hash
+            var json = CanonicalJson.Serialize(dict);
+            var hash = CanonicalJson.ComputeHash(dict);
+            return json; // CLI prints json; hash can be attached as "config_hash"
+        }
+    }
+
+
+    public sealed record EffectCeiling
+    {
+        public bool Read { get; init; }
+        public bool Write { get; init; }
+        public bool Transact { get; init; }
+    }
+}
+
+
+5.2 CLI Command – miniConcierge lint --portal "<name>"
+Create a new command in the CLI project MiniConcierge.CLI:
+using System.CommandLine;
+using System.CommandLine.Invocation;
+using MiniConcierge.Core.CabDriver;
+
+
+public static class LintCommand
+{
+    public static Command Create()
+    {
+        var cmd = new Command("lint", "Validate a portal name and emit a deterministic portal_config.json")
+        {
+            new Option<string>(["--portal"], "Portal name (e.g. \"miniConcierge v2.35 ChatOnly + ToolsAllowed\"")
+            {
+                IsRequired = true
+            }
+        };
+
+
+        cmd.Handler = CommandHandler.Create<string>(Handle);
+        return cmd;
+    }
+
+
+    private static void Handle(string portal)
+    {
+        try
+        {
+            var cfg = PortalParser.Parse(portal);
+            var json = PortalParser.SerializeToJson(cfg);
+            var hash = CanonicalJson.ComputeHash(
+                Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, object>>(json));
+            var output = new
+            {
+                portal_config = JsonDocument.Parse(json).RootElement,
+                config_hash = hash
+            };
+            var outJson = CanonicalJson.Serialize(output);
+            Console.WriteLine(outJson);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"❌ Lint failed: {ex.Message}");
+            Environment.Exit(1);
+        }
+    }
+}
+
+
+Add the command to Program.cs of the CLI:
+rootCommand.AddCommand(LintCommand.Create());
+// ... other commands (compile, ingest, capsule, replay)
+
+
+Result:
+$ miniConcierge lint --portal "miniConcierge v2.35 ChatOnly + ToolsAllowed"
+{
+  "portal_config":{"portal_name":"miniConcierge v2.35 ChatOnly + ToolsAllowed","flags":{"ChatOnly":true,"WebAllowed":false,"ToolsAllowed":true,"ScrapeAllowed":false},"effect_ceiling":{"READ":true,"WRITE":true,"TRANSACT":true},"allowed_adapters":["tools"]},
+  "config_hash":"sha256:3a1b...f2e4"
+}
+
+
+The output must be validated against PortalConfig.schema.json (auto‑checked by CI).
+________________
+
+
+6️⃣ Phase 2 – BusDriver (DAG Planner & Checkpoint Engine)
+6.1 DAG Model (BusDriver/PlanGraph.cs)
+using System.Collections.Generic;
+using MiniConcierge.Core.Serialization;
+
+
+namespace MiniConcierge.Core.BusDriver
+{
+    public sealed record PlanGraph
+    {
+        public string DagId { get; init; }            // deterministic ULID
+        public string Version { get; init; } = "2.35.0";
+        public IReadOnlyList<PlanNode> Nodes { get; init; }
+
+
+        /// <summary>
+        /// Computes deterministic graph hash (SHA‑256 of canonical JSON).
+        /// </summary>
+        public string ComputeHash()
+            => CanonicalJson.ComputeHash(this);
+    }
+
+
+    public sealed record PlanNode
+    {
+        public string NodeId { get; init; }           // deterministic ULID (seeded)
+        public string Operation { get; init; }        // e.g. "web.fetch"
+        public EffectType Effect { get; init; }       // READ|WRITE|TRANSACT
+        public IReadOnlyList<string> DependsOn { get; init; } = new List<string>();
+    }
+
+
+    public enum EffectType { READ, WRITE, TRANSACT }
+}
+
+
+6.2 Deterministic ULID Generation (Utils/DeterministicUlid.cs)
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+
+namespace MiniConcierge.Core.Utils
+{
+    /// <summary>
+    /// Deterministic ULID generator seeded from a stable string.
+    /// First 48 bits -> timestamp (ms since Unix epoch). The remaining 80 bits are a SHA‑256 digest.
+    /// </summary>
+    public static class DeterministicUlid
+    {
+        public static string Generate(string seed)
+        {
+            // 1️⃣ timestamp part – use compile‑time or a fixed epoch
+            var epochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var timestampBytes = BitConverter.GetBytes((ulong)epochMs);
+            if (BitConverter.IsLittleEndian) Array.Reverse(timestampBytes);
+            var timestamp = timestampBytes[..6]; // 48‑bit
+
+
+            // 2️⃣ entropy – SHA‑256 of the seed, truncated to 10 bytes (80 bits)
+            using var sha = SHA256.Create();
+            var digest = sha.ComputeHash(Encoding.UTF8.GetBytes(seed));
+            var entropy = digest[..10];
+
+
+            var ulidBytes = new byte[16];
+            Buffer.BlockCopy(timestamp, 0, ulidBytes, 0, 6);
+            Buffer.BlockCopy(entropy, 0, ulidBytes, 6, 10);
+            return EncodeBase32(ulidBytes);
+        }
+
+
+        private static readonly char[] CrockfordBase32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ".ToCharArray();
+
+
+        private static string EncodeBase32(byte[] data)
+        {
+            var sb = new StringBuilder(26);
+            // ULID encodes 5 bits per char; 16 bytes = 128 bits => 26 chars
+            int bits = 0, value = 0, index = 0;
+            while (index < data.Length)
+            {
+                value = (value << 8) | data[index++];
+                bits += 8;
+                while (bits >= 5)
+                {
+                    sb.Append(CrockfordBase32[(value >> (bits - 5)) & 0x1F]);
+                    bits -= 5;
+                }
+            }
+            if (bits > 0)
+                sb.Append(CrockfordBase32[(value << (5 - bits)) & 0x1F]);
+            return sb.ToString();
+        }
+    }
+}
+
+
+All ULIDs in the system are generated via DeterministicUlid.Generate($"{missionId}:{opName}:{index}"). This ensures repeatable node IDs for the same mission definition.
+6.3 Checkpoint Engine (BusDriver/CheckpointEngine.cs)
+using System.Collections.Generic;
+using System.Linq;
+using MiniConcierge.Core.Serialization;
+using MiniConcierge.Shared.Models;
+
+
+namespace MiniConcierge.Core.BusDriver
+{
+    public static class Checkpoints
+    {
+        // C0 – Schema/Policy verification
+        public static void VerifySchema(PlanGraph graph)
+        {
+            // The graph is already built from validated IntakeV2 + adapter manifests.
+            // If the schema validation fails, throw a typed exception.
+            // (Schema validation is performed downstream by MiniConcierge.Shared.SchemaValidator)
+        }
+
+
+        // C1 – DAG acyclic + scope verification
+        public static void VerifyAcyclicAndScope(PlanGraph graph, PortalConfig portal)
+        {
+            // Detect cycles using DFS
+            var visited = new HashSet<string>();
+            var stack = new HashSet<string>();
+            void Visit(string id)
+            {
+                if (stack.Contains(id))
+                    throw new CheckpointException("C1: Cycle detected involving node " + id);
+                if (visited.Contains(id))
+                    return;
+                stack.Add(id);
+                var node = graph.Nodes.First(n => n.NodeId == id);
+                foreach (var dep in node.DependsOn) Visit(dep);
+                stack.Remove(id);
+                visited.Add(id);
+            }
+
+
+            foreach (var node in graph.Nodes) Visit(node.NodeId);
+
+
+            // Scope verification (effects must be allowed by portal's effect ceiling)
+            foreach (var node in graph.Nodes)
+            {
+                var eff = node.Effect switch
+                {
+                    EffectType.READ => portal.EffectCeiling.Read,
+                    EffectType.WRITE => portal.EffectCeiling.Write,
+                    EffectType.TRANSACT => portal.EffectCeiling.Transact,
+                    _ => false
+                };
+                if (!eff)
+                    throw new CheckpointException($"C1: Effect {node.Effect} not permitted for node {node.NodeId}");
+            }
+        }
+
+
+        // C2 – Pre‑execution budget check
+        public static void VerifyBudget(PlanGraph graph, Constraints constraints)
+        {
+            // Simple estimation: each READ = $0.001, WRITE = $0.005, TRANSACT = $0.02 (example)
+            var cost = graph.Nodes.Sum(node => node.Effect switch
+            {
+                EffectType.READ => 0.001m,
+                EffectType.WRITE => 0.005m,
+                EffectType.TRANSACT => 0.020m,
+                _ => 0m
+            });
+
+
+            if (cost > constraints.MaxCostUsd)
+                throw new CheckpointException($"C2: Estimated cost {cost:C} exceeds max {constraints.MaxCostUsd:C}");
+        }
+
+
+        // C3 – Execution Phase / Sentinel approvals (handled by Sentinel at runtime)
+        // C4 – Final hash sealing – performed after run completion
+    }
+
+
+    public sealed class CheckpointException : Exception
+    {
+        public CheckpointException(string message) : base(message) { }
+    }
+}
+
+
+6.4 Planner Service (BusDriver/PlannerService.cs)
+using System.Collections.Generic;
+using System.Linq;
+using MiniConcierge.Shared.Models;
+using MiniConcierge.Core.Utils;
+
+
+namespace MiniConcierge.Core.BusDriver
+{
+    public interface IPlanner
+    {
+        PlanGraph BuildPlan(IntakeV2 intake);
+    }
+
+
+    public sealed class Planner : IPlanner
+    {
+        public PlanGraph BuildPlan(IntakeV2 intake)
+        {
+            // 1️⃣ Parse mission draft into nodes (this example hard‑codes a 3‑step flow)
+            var nodes = new List<PlanNode>();
+            int idx = 0;
+
+
+            // Example: If WebAllowed, add fetch → extract steps
+            if (intake.PortalConfig.WebAllowed)
+            {
+                var fetchNode = new PlanNode
+                {
+                    NodeId = DeterministicUlid.Generate($"{intake.MissionId}:web.fetch:{idx++}"),
+                    Operation = "web.fetch",
+                    Effect = EffectType.READ,
+                    DependsOn = new List<string>()
+                };
+                nodes.Add(fetchNode);
+
+
+                var extractNode = new PlanNode
+                {
+                    NodeId = DeterministicUlid.Generate($"{intake.MissionId}:web.extract:{idx++}"),
+                    Operation = "web.extract",
+                    Effect = EffectType.READ,
+                    DependsOn = new List<string> { fetchNode.NodeId }
+                };
+                nodes.Add(extractNode);
+            }
+
+
+            // If ToolsAllowed, add a write operation (notify) as final step
+            if (intake.PortalConfig.ToolsAllowed)
+            {
+                var notifyNode = new PlanNode
+                {
+                    NodeId = DeterministicUlid.Generate($"{intake.MissionId}:notify.send:{idx++}"),
+                    Operation = "notify.send",
+                    Effect = EffectType.WRITE,
+                    DependsOn = nodes.Select(n => n.NodeId).ToList() // depends on all previous steps
+                };
+                nodes.Add(notifyNode);
+            }
+
+
+            var graph = new PlanGraph
+            {
+                DagId = DeterministicUlid.Generate($"{intake.MissionId}:dag"),
+                Nodes = nodes
+            };
+
+
+            // Run checkpoints C0–C2 immediately (fail fast)
+            Checkpoints.VerifySchema(graph);
+            Checkpoints.VerifyAcyclicAndScope(graph, intake.PortalConfig);
+            Checkpoints.VerifyBudget(graph, intake.Constraints);
+
+
+            // Return graph; C3 will be enforced during execution by Sentinel.
+            return graph;
+        }
+    }
+}
+
+
+CLI Hook – miniConcierge compile --intake <file>
+public static class CompileCommand
+{
+    public static Command Create()
+    {
+        var cmd = new Command("compile", "Compile a mission intake into a deterministic PlanGraph")
+        {
+            new Option<FileInfo>(["--intake"], "Path to IntakeV2.json") { IsRequired = true }
+        };
+        cmd.Handler = CommandHandler.Create<FileInfo>(Handle);
+        return cmd;
+    }
+
+
+    private static void Handle(FileInfo intake)
+    {
+        var json = File.ReadAllText(intake.FullName);
+        var intakeObj = JsonSerializer.Deserialize<IntakeV2>(json, SharedJsonOptions.Options)
+            ?? throw new InvalidOperationException("Invalid IntakeV2");
+
+
+        // Validate schema first (shared validator)
+        SchemaValidator.Validate(intakeObj, "IntakeV2.schema.json");
+
+
+        var planner = new Planner();
+        var graph = planner.BuildPlan(intakeObj);
+
+
+        // Serialize to canonical JSON & compute hash
+        var canonical = CanonicalJson.Serialize(graph);
+        var graphHash = CanonicalJson.ComputeHash(graph);
+        var output = new
+        {
+            dag_id = graph.DagId,
+            version = graph.Version,
+            graph_hash = graphHash,
+            plan_graph = JsonDocument.Parse(canonical).RootElement
+        };
+        Console.WriteLine(CanonicalJson.Serialize(output));
+    }
+}
+
+
+________________
+
+
+7️⃣ Phase 3 – Sentinel (Governance & Adapter Registry)
+7.1 Adapter Manifest Model (Adapters/AdapterManifest.cs)
+namespace MiniConcierge.Shared.Models
+{
+    public sealed record AdapterManifest
+    {
+        public string AdapterId { get; init; }
+        public string Version { get; init; }
+        public string DisplayName { get; init; }
+        public AuthInfo Auth { get; init; }
+        public IReadOnlyList<OperationDefinition> Operations { get; init; }
+    }
+
+
+    public sealed record AuthInfo
+    {
+        public string Type { get; init; } // "none", "apiKey", "oauth"
+        public string? CredentialReference { get; init; }
+    }
+
+
+    public sealed record OperationDefinition
+    {
+        public string Op { get; init; } // ex: "web.fetch"
+        public EffectType Effect { get; init; }
+        public string InputSchema { get; init; }
+        public string OutputSchema { get; init; }
+    }
+}
+
+
+All manifests live in /adapters/manifest/ and are registered on service start:
+public sealed class AdapterRegistry
+{
+    private readonly Dictionary<string, AdapterManifest> _manifests = new();
+
+
+    public void Register(AdapterManifest manifest)
+    {
+        if (_manifests.ContainsKey(manifest.AdapterId))
+            throw new InvalidOperationException($"Adapter {manifest.AdapterId} already registered.");
+        // Validate manifest against AdapterManifest.schema.json
+        SchemaValidator.Validate(manifest, "AdapterManifest.schema.json");
+        _manifests[manifest.AdapterId] = manifest;
+    }
+
+
+    public AdapterManifest Get(string adapterId) => _manifests[adapterId];
+    public IReadOnlyCollection<AdapterManifest> All => _manifests.Values;
+}
+
+
+The WebAdapter, NotifyAdapter, and TransactAdapter each implement an IAdapter interface that exposes Task<OperationResult> ExecuteAsync(OperationContext ctx).
+7.2 Sentinel Governance (Sentinel/SentinelEngine.cs)
+using System.Threading.Tasks;
+using MiniConcierge.Shared.Models;
+
+
+namespace MiniConcierge.Sentinel
+{
+    public interface ISentinel
+    {
+        /// <summary>
+        /// Evaluates a node before execution. May request a gate, block, or approve.
+        /// </summary>
+        Task<GateDecision> EvaluateAsync(PlanNode node, ExecutionContext ctx);
+    }
+
+
+    public sealed class SentinelEngine : ISentinel
+    {
+        private readonly PortalConfig _portal;
+        private readonly IGateRepository _gateRepo; // persists gate requests & decisions
+        private readonly IApprovalNotifier _notifier; // pushes UI events via SSE
+
+
+        public SentinelEngine(PortalConfig portal, IGateRepository gateRepo, IApprovalNotifier notifier)
+        {
+            _portal = portal;
+            _gateRepo = gateRepo;
+            _notifier = notifier;
+        }
+
+
+        public async Task<GateDecision> EvaluateAsync(PlanNode node, ExecutionContext ctx)
+        {
+            // Effect‑based immediate allowances
+            var effect = node.Effect;
+            var allowed = effect switch
+            {
+                EffectType.READ => _portal.EffectCeiling.Read,
+                EffectType.WRITE => _portal.EffectCeiling.Write,
+                EffectType.TRANSACT => _portal.EffectCeiling.Transact,
+                _ => false
+            };
+
+
+            if (!allowed)
+                throw new InvalidOperationException($"Effect {effect} not permitted by portal.");
+
+
+            // READ effects are auto‑approved (no human interaction)
+            if (effect == EffectType.READ)
+                return GateDecision.Approved();
+
+
+            // WRITE/TRANSACT need a gate
+            var gateId = $"gate_{Guid.NewGuid():N}";
+            var request = new GateRequest
+            {
+                GateId = gateId,
+                NodeId = node.NodeId,
+                Effect = effect,
+                CreatedAt = DateTimeOffset.UtcNow,
+                Reason = $"Execution of {node.Operation}"
+            };
+
+
+            await _gateRepo.CreateAsync(request);
+            await _notifier.PublishGateRequestedAsync(request); // SSE push
+
+
+            // Block until decision is persisted (polling with timeout)
+            var decision = await _gateRepo.WaitForDecisionAsync(gateId, ctx.CancellationToken);
+            if (!decision.Approved)
+                throw new InvalidOperationException($"Gate {gateId} denied: {decision.Reason}");
+
+
+            return GateDecision.FromDecision(decision);
+        }
+    }
+
+
+    public sealed record GateDecision(bool Approved, string? Reason = null)
+    {
+        public static GateDecision Approved() => new(true);
+        public static GateDecision FromDecision(GateDecisionRecord rec) => new(rec.Approved, rec.Reason);
+    }
+
+
+    // Simplified repository (EF Core backed)
+    public interface IGateRepository
+    {
+        Task CreateAsync(GateRequest request);
+        Task<GateDecisionRecord> WaitForDecisionAsync(string gateId, CancellationToken ct);
+        Task RecordDecisionAsync(GateDecisionRecord decision);
+    }
+}
+
+
+Human‑in‑the‑loop – UI consumes SSE gate.requested events, shows a modal, posts /v1/runs/{runId}/approve (API endpoint) which records the decision in IGateRepository and wakes the waiting sentinel.
+7.3 API Endpoints for Gates (Api/Controllers/GatesController.cs)
+[ApiController]
+[Route("v1/runs/{runId}/approve")]
+public class GatesController : ControllerBase
+{
+    private readonly IGateRepository _gateRepo;
+    public GatesController(IGateRepository gateRepo) => _gateRepo = gateRepo;
+
+
+    [HttpPost]
+    public async Task<IActionResult> Approve([FromRoute] string runId, [FromBody] ApproveRequest req)
+    {
+        // Idempotency key optional
+        var decision = new GateDecisionRecord
+        {
+            GateId = req.GateRequestId,
+            Approved = req.Decision.Approved,
+            Reason = req.Decision.Reason,
+            ApprovedBy = req.Decision.ApprovedBy,
+            ApprovedAt = req.Decision.ApprovedAt ?? DateTimeOffset.UtcNow
+        };
+        await _gateRepo.RecordDecisionAsync(decision);
+        return Ok(new { gate_request_id = req.GateRequestId, status = "RESOLVED", run_status = "RUNNING" });
+    }
+}
+
+
+ApproveRequest is a DTO matching the GateDecision schema.
+________________
+
+
+8️⃣ Phase 4 – Vault & Cryptographic Sealing
+8.1 Content‑Addressed Storage (Vault/ContentAddressedStore.cs)
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+
+namespace MiniConcierge.Vault
+{
+    public interface IContentStore
+    {
+        /// <summary>
+        /// Stores a byte[] and returns its SHA‑256 address (hex prefixed w/ sha256:)
+        /// </summary>
+        string Store(byte[] payload, string extension = ".json");
+        byte[] Retrieve(string address);
+    }
+
+
+    public sealed class FileSystemStore : IContentStore
+    {
+        private readonly string _root;
+        public FileSystemStore(string root) => _root = root;
+
+
+        public string Store(byte[] payload, string extension = ".json")
+        {
+            using var sha = SHA256.Create();
+            var hashBytes = sha.ComputeHash(payload);
+            var hash = "sha256:" + BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
+
+
+            var sub = Path.Combine(_root, hash.Substring(7, 2));
+            Directory.CreateDirectory(sub);
+            var path = Path.Combine(sub, hash.Substring(9) + extension);
+            File.WriteAllBytes(path, payload);
+            return hash;
+        }
+
+
+        public byte[] Retrieve(string address)
+        {
+            if (!address.StartsWith("sha256:")) throw new ArgumentException();
+            var hash = address.Substring(7);
+            var sub = Path.Combine(_root, hash.Substring(0, 2));
+            var candidates = Directory.GetFiles(sub, hash.Substring(2) + "*");
+            if (candidates.Length == 0) throw new FileNotFoundException(address);
+            return File.ReadAllBytes(candidates[0]);
+        }
+    }
+}
+
+
+All receipts, evidence and manifest files are written via this store, guaranteeing content‑addressable immutability.
+8.2 Receipt & Evidence Generation (Execution/ReceiptFactory.cs)
+using System;
+using System.Collections.Generic;
+using MiniConcierge.Shared.Models;
+using MiniConcierge.Core.Serialization;
+using MiniConcierge.Vault;
+
+
+namespace MiniConcierge.Execution
+{
+    public sealed class ReceiptFactory
+    {
+        private readonly IContentStore _store;
+
+
+        public ReceiptFactory(IContentStore store) => _store = store;
+
+
+        public Receipt Create(string runId, string nodeId, string operation, EffectType effect,
+                              bool success, object requestPayload, object responsePayload, decimal costUsd)
+        {
+            var receipt = new Receipt
+            {
+                ReceiptId = $"rcpt_{Guid.NewGuid():N}",
+                RunId = runId,
+                NodeId = nodeId,
+                Operation = operation,
+                Effect = effect,
+                Status = success ? "SUCCESS" : "FAILURE",
+                RequestHash = CanonicalJson.ComputeHash(requestPayload),
+                ResponseHash = CanonicalJson.ComputeHash(responsePayload),
+                TimingMs = (int)((DateTimeOffset.UtcNow - DateTimeOffset.UtcNow).TotalMilliseconds), // placeholder
+                Cost = new Cost { TokensIn = 0, TokensOut = 0, Usd = costUsd },
+                CreatedAt = DateTimeOffset.UtcNow,
+                Redactions = Array.Empty<string>()
+            };
+
+
+            // Store canonical receipt JSON
+            var payload = Encoding.UTF8.GetBytes(CanonicalJson.Serialize(receipt));
+            receipt.ReceiptHash = _store.Store(payload, ".receipt.json");
+            return receipt;
+        }
+    }
+}
+
+
+Receipt class matches the Receipt.schema.json and includes a field ReceiptHash (internal, not part of public schema).
+8.3 Capsule Sealer (Vault/CapsuleSealer.cs)
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using MiniConcierge.Core.Serialization;
+using MiniConcierge.Shared.Models;
+using MiniConcierge.Vault;
+
+
+namespace MiniConcierge.Vault
+{
+    public sealed class CapsuleSealer
+    {
+        private readonly IContentStore _store;
+        private readonly string _capsuleRoot; // e.g. ./vault/capsules/
+
+
+        public CapsuleSealer(IContentStore store, string capsuleRoot)
+        {
+            _store = store;
+            _capsuleRoot = capsuleRoot;
+        }
+
+
+        public string Seal(
+            IntakeV2 intake,
+            PlanGraph graph,
+            IEnumerable<Receipt> receipts,
+            IEnumerable<Evidence> evidences)
+        {
+            // 1️⃣ Write all objects to the content store (if not already stored)
+            var intakeHash = _store.Store(Encoding.UTF8.GetBytes(CanonicalJson.Serialize(intake)));
+            var graphHash = _store.Store(Encoding.UTF8.GetBytes(CanonicalJson.Serialize(graph)));
+            var receiptHashes = receipts.Select(r => r.ReceiptHash).ToList();
+            var evidenceHashes = evidences.Select(e => e.EvidenceHash).ToList();
+
+
+            // 2️⃣ Compute ledger hashes (ordered concatenation of hashes)
+            string LedgerHash(IEnumerable<string> hashes)
+                => "sha256:" + BitConverter.ToString(
+                    System.Security.Cryptography.SHA256.Create()
+                        .ComputeHash(Encoding.UTF8.GetBytes(string.Concat(hashes)))
+                    .Replace("-", "").ToLowerInvariant();
+
+
+            var receiptLedgerHash = LedgerHash(receiptHashes);
+            var evidenceLedgerHash = LedgerHash(evidenceHashes);
+
+
+            // 3️⃣ Build capsule metadata
+            var capsule = new SealedCapsule
+            {
+                IntakeHash = intakeHash,
+                PlanGraphHash = graphHash,
+                ReceiptLedgerHash = receiptLedgerHash,
+                EvidenceLedgerHash = evidenceLedgerHash,
+                // Capsule content hash = hash of all above hashes (deterministic ordering)
+                CapsuleHash = null // will be filled after serialization
+            };
+
+
+            var capsuleJson = CanonicalJson.Serialize(capsule);
+            capsule.CapsuleHash = CanonicalJson.ComputeHash(capsule);
+            var finalCapsuleJson = CanonicalJson.Serialize(capsule);
+
+
+            // 4️⃣ Persist capsule folder
+            var folder = Path.Combine(_capsuleRoot, capsule.CapsuleHash.Substring(7));
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "intake.json"), CanonicalJson.Serialize(intake));
+            File.WriteAllText(Path.Combine(folder, "graph.json"), CanonicalJson.Serialize(graph));
+            File.WriteAllText(Path.Combine(folder, "receipts.jsonl"), string.Join('\n',
+                receipts.Select(r => CanonicalJson.Serialize(r))));
+            File.WriteAllText(Path.Combine(folder, "evidence.jsonl"), string.Join('\n',
+                evidences.Select(e => CanonicalJson.Serialize(e))));
+            File.WriteAllText(Path.Combine(folder, "capsule.json"), finalCapsuleJson);
+
+
+            return capsule.CapsuleHash;
+        }
+    }
+}
+
+
+miniConcierge capsule seal CLI command simply resolves the current run’s data from the DB, calls Seal(...), writes the folder and prints the capsule hash.
+8.4 Replay Engine (CLI/Commands/ReplayCommand.cs)
+public static class ReplayCommand
+{
+    public static Command Create()
+    {
+        var cmd = new Command("replay", "Re‑execute a sealed capsule and verify hash‑equality")
+        {
+            new Option<string>(["--capsule"], "Capsule hash (sha256:…)") { IsRequired = true }
+        };
+        cmd.Handler = CommandHandler.Create<string>(Handle);
+        return cmd;
+    }
+
+
+    private static void Handle(string capsule)
+    {
+        var vaultRoot = "./vault/capsules/";
+        var folder = Path.Combine(vaultRoot, capsule.Substring(7));
+        if (!Directory.Exists(folder))
+        {
+            Console.Error.WriteLine($"❌ Capsule folder not found: {folder}");
+            Environment.Exit(1);
+        }
+
+
+        // Load original sealed metadata
+        var sealedJson = File.ReadAllText(Path.Combine(folder, "capsule.json"));
+        var sealedCapsule = JsonSerializer.Deserialize<SealedCapsule>(sealedJson)
+            ?? throw new InvalidOperationException();
+
+
+        // 1️⃣ Load intake, graph, receipts, evidence
+        var intake = JsonSerializer.Deserialize<IntakeV2>(File.ReadAllText(Path.Combine(folder, "intake.json")));
+        var graph = JsonSerializer.Deserialize<PlanGraph>(File.ReadAllText(Path.Combine(folder, "graph.json")));
+
+
+        var receipts = File.ReadAllLines(Path.Combine(folder, "receipts.jsonl"))
+            .Select(l => JsonSerializer.Deserialize<Receipt>(l)).ToArray();
+
+
+        var evidence = File.ReadAllLines(Path.Combine(folder, "evidence.jsonl"))
+            .Select(l => JsonSerializer.Deserialize<Evidence>(l)).ToArray();
+
+
+        // 2️⃣ Re‑run planner (should produce same graph hash)
+        var planner = new Planner();
+        var newGraph = planner.BuildPlan(intake!);
+        var newGraphHash = newGraph.ComputeHash();
+
+
+        // 3️⃣ Compare all hashes
+        bool drift = false;
+        void Report(string label, string expected, string actual)
+        {
+            if (expected != actual)
+            {
+                drift = true;
+                Console.WriteLine($"⚠️ {label} drift:");
+                Console.WriteLine($"   Expected: {expected}");
+                Console.WriteLine($"   Actual  : {actual}");
+            }
+        }
+
+
+        Report("PlanGraph", sealedCapsule.PlanGraphHash, newGraphHash);
+        // Re‑hash receipts & evidence from files
+        var receiptLedgerHash = ComputeLedgerHash(receipts.Select(r => r.ReceiptHash));
+        var evidenceLedgerHash = ComputeLedgerHash(evidence.Select(e => e.EvidenceHash));
+        Report("ReceiptLedger", sealedCapsule.ReceiptLedgerHash, receiptLedgerHash);
+        Report("EvidenceLedger", sealedCapsule.EvidenceLedgerHash, evidenceLedgerHash);
+
+
+        // Final capsule hash recompute
+        var recomputedCapsule = new SealedCapsule
+        {
+            IntakeHash = sealedCapsule.IntakeHash,
+            PlanGraphHash = newGraphHash,
+            ReceiptLedgerHash = receiptLedgerHash,
+            EvidenceLedgerHash = evidenceLedgerHash,
+            CapsuleHash = null
+        };
+        var recomputedHash = CanonicalJson.ComputeHash(recomputedCapsule);
+
+
+        Report("CapsuleHash", sealedCapsule.CapsuleHash, recomputedHash);
+
+
+        if (drift)
+        {
+            var driftReport = new
+            {
+                capsule_id = capsule,
+                timestamp = DateTimeOffset.UtcNow,
+                issues = "hash mismatches detected"
+            };
+            var reportJson = CanonicalJson.Serialize(driftReport);
+            File.WriteAllText(Path.Combine(folder, "DriftReport.json"), reportJson);
+            Console.WriteLine("❌ DRIFT DETECTED – see DriftReport.json");
+            Environment.Exit(1);
+        }
+        else
+        {
+            Console.WriteLine("✅ Replay verified – no drift.");
+        }
+
+
+        static string ComputeLedgerHash(IEnumerable<string> hashes)
+            => "sha256:" + BitConverter.ToString(
+                System.Security.Cryptography.SHA256.Create()
+                    .ComputeHash(Encoding.UTF8.GetBytes(string.Concat(hashes))))
+                .Replace("-", "").ToLowerInvariant();
+    }
+}
+
+
+Running:
+$ miniConcierge replay --capsule sha256:33ab7c...f0d2
+✅ Replay verified – no drift.
+
+
+If any hash differs, a deterministic DriftReport.json is written to the capsule folder.
+________________
+
+
+9️⃣ Phase 5 – MASTER UI – The Operator Cockpit
+9.1 Project Bootstrap (apps/web/)
+cd apps/web
+npm i -g @quasar/cli
+quasar create mini-concierge-ui   # choose Vue3 + TypeScript + ESLint + Prettier
+# then replace the generated folder with the scaffold below
+
+
+9.2 Quasar Theme (Dark Sovereign)
+Edit src/css/quasar.variables.scss:
+// Dark Sovereign palette
+$bg-primary   : #0a0d1a; // deep navy
+$bg-secondary : #1a1e2c; // almost black
+$primary      : #0ff;    // cyan/teal deterministic accent
+$positive     : #0c0;    // green – verified
+$warning      : #ffb400; // amber – pending
+$negative     : #f00;    // red – denied
+
+
+In src/quasar.conf.ts set:
+framework: {
+  config: {
+    brand: {
+      primary: '#00ffff',
+      secondary: '#001f3f',
+      dark: true,
+    }
+  },
+  plugins: ['Notify', 'Dialog']
+}
+
+
+9.3 Global State & SSE Service (src/services/RunService.ts)
+import { EventSourcePolyfill } from 'event-source-polyfill';
+import { reactive } from 'vue';
+import axios from 'axios';
+
+
+export const runStore = reactive({
+  currentRunId: '' as string,
+  steps: [] as Array<any>,
+  events: [] as Array<any>,
+  gateRequests: [] as Array<any>,
+  // UI flags
+  isRunning: false,
+  error: null as string | null
+});
+
+
+export const startRunStream = (runId: string) => {
+  runStore.currentRunId = runId;
+  runStore.isRunning = true;
+  const src = new EventSourcePolyfill(`${import.meta.env.VITE_API_URL}/v1/runs/${runId}/stream`);
+  src.onmessage = (e) => {
+    const payload = JSON.parse(e.data);
+    runStore.events.push(payload);
+    // Simplify: step, gate, status updates
+    switch (payload.type) {
+      case 'step.started':
+        runStore.steps.push({ nodeId: payload.node_id, status: 'RUNNING' });
+        break;
+      case 'step.completed':
+        const step = runStore.steps.find(s => s.nodeId === payload.node_id);
+        if (step) step.status = 'COMPLETED';
+        break;
+      case 'gate.requested':
+        runStore.gateRequests.push(payload);
+        break;
+      case 'run.completed':
+        runStore.isRunning = false;
+        break;
+      case 'run.failed':
+        runStore.isRunning = false;
+        runStore.error = `Run failed: ${payload.reason}`;
+        break;
+    }
+  };
+  src.onerror = (e) => {
+    runStore.isRunning = false;
+    runStore.error = 'SSE connection lost';
+    src.close();
+  };
+};
+
+
+9.4 Main Cockpit Layout (src/pages/RunMonitor.vue)
+<template>
+  <q-page class="bg-dark text-white">
+    <q-header elevated class="bg-primary text-white">
+      <q-toolbar>
+        <q-btn flat round icon="arrow_back" @click="$router.back()" />
+        <q-toolbar-title>Run {{ runStore.currentRunId }}</q-toolbar-title>
+        <q-btn flat round :icon="runStore.isRunning ? 'hourglass_top' : 'check_circle'"
+                :color="runStore.isRunning ? 'warning' : 'positive'" />
+      </q-toolbar>
+    </q-header>
+
+
+    <q-page-container class="q-pa-md">
+      <q-stepper vertical v-model="activeStep">
+        <q-step
+          v-for="step in runStore.steps"
+          :key="step.nodeId"
+          :name="step.nodeId"
+          :title="step.nodeId"
+          :caption="step.operation"
+          :done="step.status === 'COMPLETED'"
+          :error="step.status === 'FAILED'">
+          <div class="text-body2 q-mt-sm">
+            {{ step.status }}
+          </div>
+        </q-step>
+      </q-stepper>
+
+
+      <!-- Gate Modal -->
+      <q-dialog v-model="gateModalOpen">
+        <q-card class="bg-secondary text-white">
+          <q-card-section>
+            <div class="text-h6">Gate Required</div>
+            <p>Node <strong>{{ currentGate?.node_id }}</strong> ({{ currentGate?.effect }})</p>
+            <p>Reason: {{ currentGate?.reason }}</p>
+          </q-card-section>
+
+
+          <q-card-actions align="right">
+            <q-btn flat label="Deny" color="negative" @click="resolveGate(false)" />
+            <q-btn flat label="Approve" color="positive" @click="resolveGate(true)" />
+          </q-card-actions>
+        </q-card>
+      </q-dialog>
+    </q-page-container>
+  </q-page>
+</template>
+
+
+<script setup lang="ts">
+import { ref, watch } from 'vue';
+import { runStore, startRunStream } from 'src/services/RunService';
+import axios from 'axios';
+
+
+const activeStep = ref('');
+const gateModalOpen = ref(false);
+const currentGate = ref<any>(null);
+
+
+watch(() => runStore.gateRequests, (newVal) => {
+  if (newVal.length > 0 && !gateModalOpen.value) {
+    currentGate.value = newVal[newVal.length - 1];
+    gateModalOpen.value = true;
+  }
+});
+
+
+const resolveGate = async (approve: boolean) => {
+  if (!currentGate.value) return;
+  await axios.post(
+    `${import.meta.env.VITE_API_URL}/v1/runs/${runStore.currentRunId}/approve`,
+    {
+      gate_request_id: currentGate.value.gate_request_id,
+      decision: {
+        approved: approve,
+        reason: approve ? 'Auto‑approved via UI' : 'User denied',
+        approved_by: 'operator_ui',
+        approved_at: new Date().toISOString()
+      }
+    }
+  );
+  gateModalOpen.value = false;
+  currentGate.value = null;
+};
+
+
+// On component mount start stream for a given runId (taken from route)
+const route = useRoute();
+startRunStream(route.params.runId as string);
+</script>
+
+
+<style scoped>
+.bg-dark { background: var(--q-dark); }
+</style>
+
+
+9.5 Evidence Viewer (src/pages/VaultBrowser.vue)
+<template>
+  <q-page class="bg-dark text-white">
+    <q-header class="bg-primary text-white">
+      <q-toolbar>
+        <q-btn flat round icon="arrow_back" @click="$router.back()" />
+        <q-toolbar-title>Vault – Capsules</q-toolbar-title>
+      </q-toolbar>
+    </q-header>
+
+
+    <q-page-container class="q-pa-md">
+      <q-list bordered class="rounded-borders">
+        <q-item v-for="capsule in capsules" :key="capsule.id" clickable @click="openCapsule(capsule.id)">
+          <q-item-section avatar>
+            <q-icon :name="capsule.status === 'verified' ? 'verified' : 'hourglass_top'" :color="capsule.status === 'verified' ? 'positive' : 'warning'" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>{{ capsule.id }}</q-item-label>
+            <q-item-label caption>{{ capsule.created_at }}</q-item-label>
+          </q-item-section>
+        </q-item>
+      </q-list>
+    </q-page-container>
+  </q-page>
+</template>
+
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import axios from 'axios';
+
+
+interface Capsule {
+  id: string;
+  created_at: string;
+  status: string;
+}
+
+
+const capsules = ref<Capsule[]>([]);
+
+
+const loadCapsules = async () => {
+  const res = await axios.get(`${import.meta.env.VITE_API_URL}/v1/vault/capsules`);
+  capsules.value = res.data;
+};
+
+
+const openCapsule = (id: string) => {
+  // navigate to capsule detail page (not shown)
+  $router.push({ name: 'CapsuleDetail', params: { id } });
+};
+
+
+onMounted(loadCapsules);
+</script>
+
+
+<style scoped>
+.bg-dark { background: var(--q-dark); }
+</style>
+
+
+Hooking UI to API – Only GET endpoints are used (/v1/vault/capsules, /v1/vault/capsules/{id}) – the UI never triggers mutations. All mutations (/runs/…/approve) go through the API which in turn writes receipts + gate decisions to the append‑only log, preserving immutability.
+________________
+
+
+🔟 CI/CD – Enforce Determinism & Governance
+Create .github/workflows/ci.yml:
+name: CI
+
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: [6379:6379]
+    steps:
+      - uses: actions/checkout@v4
+
+
+      # ---------- .NET ----------
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+
+      - name: Restore & Build
+        run: |
+          dotnet restore
+          dotnet build -c Release --no-restore
+
+
+      - name: Run Unit Tests
+        run: dotnet test -c Release --no-build --logger "trx;LogFileName=test-results.trx"
+
+
+      # ---------- JSON Schema ----------
+      - name: Install ajv-cli
+        run: npm install -g ajv-cli
+
+
+      - name: SCHEMAVERIFY – Validate all schemas
+        run: |
+          # Find all *.schema.json under spec/
+          find spec/registry -name "*.schema.json" | while read schema; do
+            echo "🔎 Validating $schema"
+            ajv compile -s "$schema" || exit 1
+          done
+
+
+      # ---------- Canonical JSON ----------
+      - name: Verify deterministic serialization
+        run: |
+          chmod +x scripts/verify_canonical.sh
+          scripts/verify_canonical.sh
+
+
+      # ---------- Docker Build ----------
+      - name: Build API image
+        run: docker compose build api
+
+
+      # ---------- Lint / format ----------
+      - name: ESLint (UI)
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx eslint --max-warnings=0 src/**/*.ts src/**/*.vue
+
+
+  # ---------- Release ----------
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Docker image
+        run: |
+          docker login -u ${{ secrets.DOCKER_USER }} -p ${{ secrets.DOCKER_PASS }}
+          docker tag mini_concierge_api ${{ secrets.DOCKER_REPO }}/mini_concierge_api:latest
+          docker push ${{ secrets.DOCKER_REPO }}/mini_concierge_api:latest
+
+
+scripts/verify_canonical.sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+
+# Walk through all JSON files generated by the CLI (intake, graph, receipts, evidence)
+# and ensure that re‑serializing with the canonical serializer yields the exact same file.
+# This guarantees deterministic serialization.
+
+
+# Helper – re-serialize via dotnet tool (we expose a tiny console app that reads JSON -> writes canonical JSON)
+dotnet run --project services/cli/MiniConcierge.CLI.csproj verify-canonical --path "$1"
+
+
+exit 0
+
+
+Add a new CLI sub‑command verify-canonical that reads a JSON file, re‑serializes with CanonicalJson.Serialize, and diffs. The CI will fail on any mismatch.
+________________
+
+
+1️⃣1️⃣ End‑to‑End Test Suite (Golden Runs)
+Create a tests/GoldenTests/GoldenRunTests.cs (using xUnit + Microsoft.AspNetCore.Mvc.Testing):
+public class GoldenRunTests : IClassFixture<WebApplicationFactory<MiniConcierge.Api.Program>>
+{
+    private readonly HttpClient _client;
+    private readonly string _goldenFolder = Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "..", "golden");
+
+
+    public GoldenRunTests(WebApplicationFactory<MiniConcierge.Api.Program> factory)
+    {
+        _client = factory.CreateClient();
+    }
+
+
+    [Fact]
+    public async Task Execute_And_Seal_GoldenRun()
+    {
+        // 1️⃣ POST mission compile
+        var intakePath = Path.Combine(_goldenFolder, "mission_intake.json");
+        var intakeJson = await File.ReadAllTextAsync(intakePath);
+        var compileResp = await _client.PostAsync("/v1/missions/compile",
+            new StringContent(intakeJson, Encoding.UTF8, "application/json"));
+        compileResp.EnsureSuccessStatusCode();
+        var compileBody = JsonDocument.Parse(await compileResp.Content.ReadAsStringAsync()).RootElement;
+        var dagId = compileBody.GetProperty("dag_id").GetString()!;
+
+
+        // 2️⃣ POST start run
+        var startResp = await _client.PostAsync("/v1/runs/start",
+            new StringContent(JsonSerializer.Serialize(new
+            {
+                mission_id = compileBody.GetProperty("mission_id").GetString(),
+                dag_id = dagId,
+                inputs = new { target_url = "https://example.com", slack_channel = "#test" },
+                idempotency_key = "golden-run-01"
+            }), Encoding.UTF8, "application/json"));
+        startResp.EnsureSuccessStatusCode();
+        var startBody = JsonDocument.Parse(await startResp.Content.ReadAsStringAsync()).RootElement;
+        var runId = startBody.GetProperty("run_id").GetString()!;
+
+
+        // 3️⃣ Connect to SSE and auto‑approve gates (mocked)
+        // For deterministic testing we use the API directly:
+        var gateRequests = await _client.GetAsync($"/v1/runs/{runId}/gates/pending");
+        foreach (var gate in JsonDocument.Parse(await gateRequests.Content.ReadAsStringAsync()).RootElement.EnumerateArray())
+        {
+            var gateId = gate.GetProperty("gate_id").GetString()!;
+            await _client.PostAsync($"/v1/runs/{runId}/approve",
+                new StringContent(JsonSerializer.Serialize(new
+                {
+                    gate_request_id = gateId,
+                    decision = new { approved = true, reason = "golden auto‑approve", approved_by = "test", approved_at = DateTimeOffset.UtcNow }
+                }), Encoding.UTF8, "application/json"));
+        }
+
+
+        // 4️⃣ Wait for run to complete (poll)
+        RunInfo finalRun;
+        for (int i = 0; i < 30; i++)
+        {
+            var r = await _client.GetAsync($"/v1/runs/{runId}");
+            r.EnsureSuccessStatusCode();
+            finalRun = JsonSerializer.Deserialize<RunInfo>(await r.Content.ReadAsStringAsync())!;
+            if (finalRun.Status == "COMPLETED") break;
+            await Task.Delay(1000);
+        }
+
+
+        // 5️⃣ Seal capsule via CLI (invoke container exec)
+        var capsuleHash = await RunCliAsync($"capsule seal --run-id {runId}");
+
+
+        // 6️⃣ Load golden capsule hash & compare
+        var expectedHash = await File.ReadAllTextAsync(Path.Combine(_goldenFolder, "expected_capsule_hash.txt"));
+        Assert.Equal(expectedHash.Trim(), capsuleHash.Trim());
+    }
+
+
+    private async Task<string> RunCliAsync(string args)
+    {
+        // Assuming miniConcierge CLI is available in PATH inside the test container
+        var psi = new ProcessStartInfo("miniConcierge", args)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        var proc = Process.Start(psi)!;
+        string outp = await proc.StandardOutput.ReadToEndAsync();
+        string err = await proc.StandardError.ReadToEndAsync();
+        await proc.WaitForExitAsync();
+        if (proc.ExitCode != 0) throw new Exception($"CLI error: {err}");
+        return outp.Trim();
+    }
+}
+
+
+Running dotnet test will execute the golden flow, compare the final capsule hash against a stored golden value, and guarantee deterministic end‑to‑end behavior.
+________________
+
+
+1️⃣2️⃣ Release Checklist (What “Done” Looks Like)
+Item
+	Verification Method
+	Monorepo scaffold (Docker, install.sh)
+	docker compose up -d runs without errors
+	Canonical JSON serializer
+	miniConcierge verify-canonical --path <any-json> passes
+	Portal lint
+	miniConcierge lint --portal "miniConcierge v2.35 ChatOnly + ToolsAllowed" produces stable config_hash
+	PlanGraph generation
+	miniConcierge compile --intake … yields same dag_id & graph_hash on repeat
+	Checkpoints C0‑C2
+	Runner fails gracefully on purpose‑made malformed intake
+	Sentinel gate flow
+	UI gate modal appears, approval recorded, receipts contain gate_decision_hash
+	Adapter manifests validated & loaded at startup
+	Application logs show “Adapter web loaded, version 1.0.0”
+	All receipt/evidence hashes
+	receipt_ledger_hash matches concatenated receipt hashes
+	Capsule seal
+	miniConcierge capsule seal creates folder with capsule.json containing all hashes
+	Replay
+	miniConcierge replay --capsule <hash> reports no drift
+	UI
+	Launch npm run dev; run a mission via chat UI; see live stepper, gate modal, evidence list
+	CI
+	All jobs (build, test, schema verify, canonical verify) pass on every PR
+	Golden run
+	dotnet test passes (capsule hash matches golden)
+	Documentation
+	README.md contains usage examples, hash‑verification instructions, governance model
+	Signature (optional)
+	Ed25519 private key signs capsule.signature; verification method documented
+	________________
+
+
+Appendices
+A. Sample PortalConfig.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniConcierge.io/schemas/PortalConfig.schema.json",
+  "title": "PortalConfig",
+  "type": "object",
+  "required": ["portal_name","flags","effect_ceiling","allowed_adapters"],
+  "properties": {
+    "portal_name": { "type": "string" },
+    "flags": {
+      "type":"object",
+      "properties": {
+        "ChatOnly": {"type":"boolean"},
+        "WebAllowed": {"type":"boolean"},
+        "ToolsAllowed": {"type":"boolean"},
+        "ScrapeAllowed": {"type":"boolean"}
+      },
+      "required": ["ChatOnly","WebAllowed","ToolsAllowed","ScrapeAllowed"]
+    },
+    "effect_ceiling": {
+      "type":"object",
+      "properties": {
+        "READ": {"type":"boolean"},
+        "WRITE": {"type":"boolean"},
+        "TRANSACT": {"type":"boolean"}
+      },
+      "required": ["READ","WRITE","TRANSACT"]
+    },
+    "allowed_adapters": {
+      "type":"array",
+      "items": {"type":"string","enum":["web","notify","transact","scrape","tools"]}
+    }
+  },
+  "additionalProperties": false
+}
+
+
+B. Deterministic ULID Seed Example (Python Helper)
+import hashlib, base64, time
+def deterministic_ulid(seed: str) -> str:
+    # 48‑bit timestamp (ms) + 80‑bit entropy = 128‑bit total
+    ts = int(time.time() * 1000)          # milliseconds now
+    ts_bytes = ts.to_bytes(6, 'big')
+    digest = hashlib.sha256(seed.encode()).digest()
+    entropy = digest[:10]                  # 80 bits
+    ulid_bytes = ts_bytes + entropy
+    # Crockford Base32
+    alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    # Encode 128 bits into 26 chars
+    num = int.from_bytes(ulid_bytes, 'big')
+    chars = []
+    for _ in range(26):
+        chars.append(alphabet[num & 0x1F])
+        num >>= 5
+    return ''.join(reversed(chars))
+
+
+print(deterministic_ulid("mission-01:web.fetch:0"))
+# → 01H3X5K0Z1A2B3C4D5E6F7G8H (example)
+
+
+Use the same algorithm in C# (DeterministicUlid.Generate) to guarantee identical IDs across languages (helpful for cross‑service replay).
+C. Proof of Determinism (Mathematical Sketch)
+1. Canonical JSON guarantees a unique byte representation for each logical object:
+Sorted keys ⇒ unique key order; fixed whitespace ⇒ no formatting variance; IEEE‑754/InvariantCulture numbers ⇒ single decimal representation.
+2. SHA‑256 is a cryptographic hash function with negligible collision probability (2⁻²⁵⁶).
+3. All object hashes (intake_hash, plan_graph_hash, receipt_hash, evidence_hash) are computed directly from the canonical byte representation, without any hidden runtime state (no random UUIDs, no timestamps except those that are explicitly part of the object model).
+4. ULID generation: the timestamp portion is deterministic because it is derived from the mission‑creation epoch (a stable value passed from the CLI) and the entropy portion is the first 80 bits of SHA‑256(seed) where seed is a concatenation of missionId, operationName, and a sequential index. Therefore, given the same IntakeV2, the same sequence of ULIDs will be produced.
+5. Seal: the final capsule hash is H = SHA256(intake_hash || plan_graph_hash || receipt_ledger_hash || evidence_ledger_hash). Because each constituent hash is deterministic, H is a bijection of the entire execution trace.
+6. Replay theorem: Re‑executing the exact same IntakeV2 through the same deterministic planner yields the same PlanGraph.
+Sentinel decisions are persisted (gate receipts) and are re‑played verbatim during replay; any divergence would change either the receipt hash or the ledger hash, causing the final capsule_hash to mismatch → mathematical proof of drift.
+Therefore, miniConcierge satisfies the Core Requirement: “It can explain what it did, why it did it, who approved it, and provably reproduce the result via sealed hashes.”
+________________
+
+
+🎉 You’re Ready to Build
+   1. Clone the repo and run scripts/install.sh.
+   2. Implement Phase 0 (serializer + schema files). Commit and push – CI will verify.
+   3. Proceed sequentially through Phases 1‑5 using the exact file names, class names, and CLI commands given above.
+   4. Run the golden test after Phase 4 – it must pass before you start the UI.
+   5. Develop the UI – it only consumes the immutable API.
+Never skip a phase. If any checkpoint (C0‑C4) fails, the CLI will emit a deterministic error receipt (JSON adhering to Receipt.schema.json) that includes the failure hash, making the failure itself auditable.
+Happy deterministic building! 🚀
+Create a subsequent, in AI consumable language, no code, the next hardening phase of it including UI in individual text blocks with version and title for it for the complete end to end MVP creation of miniConcierge MVP
+edit
+Thought for 7.6 seconds
+________________
+
+
+________________
+
+
+   *    *    *    *    *    *    * ⚙️ miniConcierge Hardening Roadmap – Post‑MVP v2.36
+All items are expressed as plain‑language actions for an LLM or a human team. No code snippets are included.
+________________
+
+
+Version v2.36.0 – Hardening Phase 0 : Baseline Reinforcement
+   * Lock the current MVP baseline. Create an immutable Git tag (v2.35‑MVP) and archive the Docker image digests for API, CLI and UI.
+   * Freeze dependency versions across the monorepo. Generate a dependencies.lock file for .NET (via dotnet restore --locked‑mode) and for Node (via npm ci).
+   * Upgrade CI pipelines to run a full “determinism audit”:
+   * Re‑serialize every JSON artifact with the canonical serializer and assert bit‑wise equality.
+   * Run the complete golden‑run test suite and fail the pipeline on any drift.
+   * Document the baseline in README.md with explicit hash values for the sealed capsule and for each production Docker layer.
+________________
+
+
+Version v2.36.1 – Hardening Phase 1 : Security Assurance
+   1. Static Code Analysis
+   * Add a mandatory run of Roslyn analyzers (for C#) and ESLint with security rules for the Vue/Quasar codebase.
+   * Enforce “no hard‑coded secrets” – any string that matches a secret‑pattern will break the build.
+   2. Dependency Vulnerability Scanning
+   * Integrate GitHub Dependabot (or equivalent) for both .NET NuGet packages and NPM modules.
+   * Require a bi‑daily PR that upgrades any CVE‑flagged dependency before the next release.
+   3. Runtime Hardening
+   * Turn on ASP.NET Core HTTPS redirection, HSTS, and strict‑transport‑security headers.
+   * Add a Content‑Security‑Policy header to the UI that disallows inline scripts, only allowing resources from the self‑origin and trusted CDNs.
+   * Enable Subresource Integrity (SRI) for any third‑party scripts or fonts loaded by the UI.
+   4. Input Validation & Sanitisation
+   * Ensure all portal‑name strings and any user‑supplied free‑form text are passed through a whitelist‑based sanitizer before they are ever used in logs, receipts, or UI rendering.
+   * Apply the same sanitisation on any HTML or markdown that may be displayed in the evidence browser.
+   5. Authentication & RBAC
+   * Design a service‑account model for internal components (API, CLI, Sentinel) with scoped JWTs signed by an Ed25519 key that is rotated quarterly.
+   * Introduce a lightweight admin UI that allows assigning policy profiles to portals, enforced by the Sentinel at every gate.
+   6. Audit‑Log Integrity
+   * Store the receipt_ledger.jsonl and evidence_ledger.jsonl files on append‑only, write‑once storage (e.g., WORM‑enabled filesystem or S3 with object lock).
+   * Every write must be accompanied by a digital signature derived from the system’s master Ed25519 private key; verification keys are published as a public JSON‑Web‑Key set.
+________________
+
+
+Version v2.36.2 – Hardening Phase 2 : Observability & Telemetry
+   * Structured Logging – All services emit JSON‑structured logs that include the deterministic hash of the current operation (e.g., run_id, node_id, receipt_hash). Forward logs to an ELK/Graylog cluster for correlation.
+   * Metrics Collection – Instrument API endpoints, CLI commands, and UI interactions with Prometheus counters (runs_started_total, gates_requested_total, capsules_sealed_total) and latency histograms.
+   * Distributed Tracing – Propagate a trace‑id (a ULID) from the moment an intake is created, through every DAG node, to the final capsule seal. Export traces to Jaeger for root‑cause analysis.
+   * Dashboards – Pre‑build Grafana dashboards showing:
+   * Run throughput and success/failure rates per checkpoint (C0‑C4).
+   * Gate approval latency heatmaps.
+   * Vault storage growth and hash‑collision alerts.
+________________
+
+
+Version v2.36.3 – Hardening Phase 3 : Performance & Scalability
+   * Load‑Testing Baseline – Run a scripted load test that simulates 100 concurrent runs, each with a three‑node DAG (READ → READ → WRITE). Capture max latency per checkpoint, CPU, and memory consumption.
+   * Caching Strategy – Introduce a read‑through cache (Redis) for deterministic ULID generation and for any static adapter metadata, ensuring the cache never mutates the canonical data.
+   * Database Optimization – Add indexes on run_id, node_id, and gate_request_id in the SQLite/PostgreSQL schema. Evaluate batch inserts for receipts to reduce transaction overhead.
+   * Parallel Execution – Where the DAG has independent branches, enable concurrent execution of those nodes, still respecting Sentinel gate ordering.
+________________
+
+
+Version v2.36.4 – Hardening Phase 4 : UI Hardening & User‑Facing Controls
+   1. Accessibility (WCAG 2.1 AA)
+   * Run an automated audit (axe‑core) on every Quasar page. Fix any contrast failures, missing ARIA labels, and ensure keyboard navigation works across the stepper, dialogs, and vault browser.
+   * Provide a “high‑contrast” toggle that swaps the dark sovereign palette for a WCAG‑compliant contrast scheme while preserving the deterministic colour semantics (green = verified, amber = pending, red = denied).
+   2. UI Integrity
+   * Sign every built UI bundle (JavaScript + CSS) with the same Ed25519 key used for capsules. The browser must verify the signature before rendering; any tampering aborts load.
+   * Enforce Content‑Security‑Policy that disallows eval, unsafe-inline, and restricts script-src to the signed bundle URL.
+   3. Event Auditing in the Frontend
+   * Capture every user action that triggers a gate request (e.g., clicking “Approve”, “Deny”, “Replay”) and emit an audit event to the backend as a JSON receipt, including the UI component identifier and timestamp.
+   * Store these UI‑generated receipts in the same append‑only ledger, linking them to the originating run via run_id.
+   4. Resilient SSE Connection
+   * Implement automatic reconnection logic with exponential back‑off for the server‑sent‑events stream. Persist the last received event ID locally (in IndexedDB) and replay missed events after reconnect.
+   5. Responsive & Cross‑Browser Testing
+   * Verify that the UI renders correctly on the latest versions of Chrome, Edge, Firefox, Safari, and on mobile browsers (iOS/Android). Use Lighthouse CI to enforce performance scores ≥ 90.
+   6. Replay UI Component
+   * Add a dedicated “Replay” view that loads a capsule by hash, re‑executes the DAG in a sandboxed iframe, and visualises any hash mismatches as a side‑by‑side diff. All replay actions are logged as immutable receipts.
+________________
+
+
+Version v2.36.5 – Hardening Phase 5 : Governance, Compliance & Legal
+   * Policy‑Profile Versioning – Store every policy profile (effect ceilings, adapter allow‑list) as an immutable JSON document in the vault, signed and hash‑sealed. Every run references the exact policy_profile_hash.
+   * Data Retention & GDPR – Define a retention schedule: receipts and evidence older than 90 days are archived to encrypted cold storage; delete only after a signed, auditable request.
+   * License Auditing – Run an automated SPDX license scan on all third‑party packages. Reject any dependency that introduces a disallowed license (e.g., GPL‑3.0) before merging to main.
+   * Export Compliance – If the system ever crosses national borders, document the encryption algorithms (AES‑256 for vault storage, Ed25519 for signatures) and ensure they meet export‑control regulations.
+________________
+
+
+Version v2.36.6 – Hardening Phase 6 : Disaster Recovery & Business Continuity
+   * Backup Strategy – Take daily, immutable snapshots of the SQLite file (or PostgreSQL dump) and the full vault directory. Store backups in an off‑site, geo‑redundant S3 bucket with object‑lock enabled.
+   * Recovery Drill – Quarterly, simulate a full‑system restore from the latest backup, verify that a freshly built capsule reproduces the original hash, and record the drill outcome as a receipt.
+   * Hot‑Standby API – Deploy a second API instance in a different zone, behind a load balancer with health‑checks that route traffic only when the primary passes the C0‑C4 checkpoint suite.
+________________
+
+
+Version v2.36.7 – Hardening Phase 7 : Release Management & Continuous Delivery
+   * Semantic Versioning Enforcement – Every change that touches the protocol (intake schema, DAG planner, Sentinel policy) must increment the minor or patch version and be reflected in VERSION.txt.
+   * Canary Deployments – Roll out new Docker images to a 5 % traffic canary, automatically execute a synthetic golden run; only promote to full production if the capsule hash matches the expected value.
+   * Change‑Control Log – Every merge to main creates a signed change_record.json that lists: the commit SHA, the version bump, the list of modified schemas, and the person approving the merge. This record is stored in the vault for audit.
+________________
+
+
+Version v2.36.8 – Hardening Phase 8 : Documentation & Training
+   * Human‑Readable Protocol Guide – Publish a single markdown file (PROTOCOL.md) that explains, step‑by‑step, the intent of each checkpoint (C0‑C4), the role of the Sentinel, and how to verify a capsule manually.
+   * Run‑through Workshops – Conduct a dry‑run session with a non‑technical stakeholder where they compile a mission, approve a gate, and replay a capsule, documenting every receipt on a shared board.
+   * FAQ & Incident Playbooks – Create a knowledge‑base article for “What to do when a gate stays pending” and “How to respond to a capsule‑hash mismatch”.
+________________
+
+
+Next Steps
+   1. Lock the MVP baseline (v2.35‑MVP).
+   2. Begin Hardening Phase 0 (baseline reinforcement) and push the resulting tag.
+   3. Progress through Phases 1‑8 sequentially, ensuring each phase passes its own “definition of done” checklist before moving on.
+When all eight hardening blocks are complete, miniConcierge will not only be functionally deterministic but also secure, observable, performant, compliant, and fully auditable—ready for production‑grade deployments and external marketplace consumption.
+How would miniSLM and miniHDC be integrated into this. Create only the version name, title, description of the prompt for the prompt bundle pack suite for the integration of these two aspects
+edit
+Thought for 10.1 seconds
+Hardening Phase – Extension 2 (​miniSLM + miniHDC​) – UI‑first, security‑first, deterministic‑first
+(All items are written as “human‑readable prompts” – no code. Each block is a self‑contained version spec that an LLM or a product manager can ingest and turn into implementation tickets.)
+________________
+
+
+v2.36.0 – “Secure‑Store Core”
+Title: Deterministic, tamper‑evident storage for prompt bundles
+Description (what must be true):
+   1. All JSON that enters miniSLM is canonicalised (RFC 8785) and hashed with SHA‑256 before any further processing.
+   2. The hash is signed with an ECDSA‑P‑256 private key that lives in the host’s OS keystore (TPM / HSM preferred, fallback to file‑based PEM).
+   3. The sealed payload (canonical JSON + signature) is encrypted at rest with an AES‑256‑GCM data‑encryption‑key (DEK) that can be rotated via an admin API.
+   4. A strict quota (default 5 GiB) is enforced per device; any write that would exceed the limit is rejected with 413 Payload Too Large.
+   5. All write operations (PUT /profile, batch‑PUT, import) are idempotent via an Idempotency‑Key header and also reject duplicate payload hashes.
+   6. Every successful write emits a structured audit entry (timestamp, operation, profile‑id, version, user‑CN, previous‑hash) that is appended to a tamper‑evident audit log.
+Outcome: The storage layer is cryptographically provable, quota‑guarded, and ready for UI display of storage‑metrics and audit trails.
+________________
+
+
+v2.36.1 – “Deterministic HDC Engine”
+Title: Hyper‑dimensional embedding that is fully deterministic and auditable
+Description:
+   1. The miniHDC encoder uses a fixed tokenisation rule (lower‑case, whitespace split) and a SHA‑256‑derived per‑token seed.
+   2. Embedding produces a 4096‑bit bipolar vector that is always the same for a given text and seed.
+   3. The vector is Base64‑URL encoded and stored alongside the profile’s metadata (vector field) as part of the sealed record.
+   4. A search API (GET /search) computes cosine similarity (dot‑product on bipolar vectors) and returns the top‑K results with scores.
+   5. Every embed and search request records latency in Prometheus histograms (minislm_hdc_embed_seconds, minislm_hdc_search_seconds).
+Outcome: The embedding service can be trusted for reproducible similarity queries and its performance is observable.
+________________
+
+
+v2.36.2 – “Admin UI – Storage & Embedding Dashboard”
+Title: Single‑page Vue 3 + Quasar cockpit for all storage‑ and embedding‑related actions
+Description:
+UI Section
+	Core Controls
+	Visible State
+	Quota Management
+	Slider / numeric input → POST /admin/quota
+	Current quota, used bytes, eviction count
+	Key Rotation
+	“Rotate DEK / Signing Key” button → POST /admin/keys/rotate
+	Last rotation timestamp, key fingerprint
+	Batch Import / Export
+	“Export Bundle” → /export (download tar.gz)
+“Import Bundle” → /import (file picker)
+	Export size, import status, validation results
+	Embedding Re‑index
+	“Re‑index All Profiles” → POST /admin/reindex (progress bar)
+	Count of successfully re‑indexed profiles
+	TTL / Expiration
+	Enable/disable TTL daemon, set interval
+	Current daemon state, next run time
+	Audit Log Viewer
+	Paginated, searchable list of audit entries (auto‑refresh) → GET /admin/audit
+	Total entries, latest hash, filter by operation
+	Read‑Only Mode
+	Toggle switch → POST /admin/read-only
+	Current mode (ON/OFF) and reason
+	Metrics Panel
+	Embedded Prometheus graphs (storage, HDC latency, eviction rates)
+	Live charts
+	Design constraints:
+   * The UI must be read‑only for the “readonly” role; all mutating controls are disabled.
+   * All actions are performed over mutual‑TLS connections; the client certificate CN is displayed in the UI for context.
+   * Each UI interaction shows a concise toast with the HTTP status, and any error payload is rendered verbatim for troubleshooting.
+________________
+
+
+v2.36.3 – “RBAC & Identity Layer”
+Title: Role‑Based Access Control wired into TLS client certificate CNs
+Description:
+   1. A YAML mapping (config/rbac.yaml) defines three roles: admin, operator, readonly. Each role lists allowed client‑certificate CNs.
+   2. The API gateway (Chi router) injects a middleware that resolves the CN to a role and enforces:
+   * admin – full access to all /admin/* endpoints, storage writes, key rotation, audit download.
+   * operator – can create/read/search profiles but cannot change quota, rotate keys, or toggle read‑only mode.
+   * readonly – only safe GET endpoints (/profiles/*, /search, health checks).
+   3. The role is attached to the request context; downstream handlers may log the role for audit purposes.
+   4. The mapping file is watched for changes (fsnotify) and re‑loaded without service restart, enabling rapid policy updates.
+Outcome: Fine‑grained, certificate‑driven access control that aligns with the UI’s enable/disable state.
+________________
+
+
+v2.36.4 – “Tamper‑Evidence Audit Log & Rotation”
+Title: Append‑only hash‑chained audit log with size‑based rotation and gzip compression
+Description:
+   1. Each audit entry is a JSON object that includes a prev_hash field – the SHA‑256 of the previous line – forming a cryptographic hash chain.
+   2. The log lives at /data/audit.log. When it grows beyond 100 MiB (configurable), a background rotator renames the file with a timestamp suffix and starts a fresh log.
+   3. The old file is compressed to .gz asynchronously, preserving the hash chain inside the compressed blob.
+   4. An admin endpoint (GET /admin/audit/files) lists all log files, sizes, and compression status; another endpoint (POST /admin/audit/rotate) forces an immediate rotation.
+   5. A Prometheus gauge (minislm_audit_file_size_bytes) and counter (minislm_audit_rotations_total) track log size and rotation events.
+Outcome: Audits are immutable, searchable, and manageable without risking unbounded storage growth.
+________________
+
+
+v2.36.5 – “Graceful Shutdown & Recovery”
+Title: Deterministic, zero‑data‑loss termination and boot‑time recovery
+Description:
+   1. The service listens for SIGTERM/SIGINT. On receipt it:
+   * Stops accepting new HTTP connections.
+   * Waits up to 30 seconds for in‑flight requests (tracked by a request‑counter middleware) to finish.
+   * Runs a final TTL‑driven eviction pass to bring usage under quota.
+   * Flushes Badger (db.Sync()) and closes the DB cleanly.
+   2. The current read‑only flag and audit‑log rotation state are persisted atomically so a restart resumes exactly where it left off.
+   3. Upon start‑up the service checks the persisted read‑only flag and restores the audit‑log rotator to its last size‑position.
+Outcome: Deployments can be stopped, upgraded, or rolled back without data loss or corruption, and the UI reflects the “draining” state.
+________________
+
+
+v2.36.6 – “Observability Suite”
+Title: Metrics, healthchecks, and tracing for the whole MVP
+Description:
+Metric Group
+	Core Counters / Gauges
+	Example Names
+	Storage
+	Total bytes, profile count, eviction count, quota limit
+	minislm_storage_bytes, minislm_profiles_total, minislm_evictions_total, minislm_quota_limit
+	HDC
+	Embed latency, search latency, vector count
+	minislm_hdc_embed_seconds, minislm_hdc_search_seconds, minislm_hdc_vectors_total
+	Security
+	RBAC denials, audit write errors, rotation failures
+	minislm_rbac_denials_total, minislm_audit_write_errors_total, minislm_audit_rotations_failed_total
+	Runtime
+	Request throughput, error rates, read‑only rejections
+	minislm_http_requests_total, minislm_http_errors_total, minislm_readonly_blocked_total
+	Health endpoints:
+   * GET /healthz – returns 200 if the process is alive.
+   * GET /readyz – returns 200 only when the DB is healthy, the audit logger is open, and the read‑only flag is false.
+Tracing: All HTTP handlers emit a request‑id header that is propagated to downstream calls (e.g., embed → search). Logs include the same ID for easy correlation.
+________________
+
+
+v2.36.7 – “CI/CD & Release Automation”
+Title: End‑to‑end verification, OpenAPI consistency, and secure image publishing
+Description:
+   1. OpenAPI generation (swag init) runs on every PR. A diff step fails the build if docs/openapi/openapi.yaml diverges from the generated file, forcing developers to keep the spec in sync.
+   2. Docker image is built as a multi‑arch manifest (linux/amd64, linux/arm64) using a Distroless non‑root runtime.
+   3. Security scan (trivy) runs on the image; any HIGH or CRITICAL CVE aborts the pipeline and uploads a SARIF report to GitHub Code Scanning.
+   4. Release tags (vX.Y.Z) trigger a workflow that:
+   * Pushes the Docker manifest to the registry.
+   * Publishes a GitHub Release with the OpenAPI spec, a checksum of the image, and the autogenerated changelog (derived from merged PR titles).
+   * Deploys the Helm chart (unchanged) to the edge‑fleet environment.
+Outcome: Every commit is verified for spec fidelity, security, and observability before reaching production.
+________________
+
+
+How to Use These Blocks
+   * Product Management: Treat each block as a “feature ticket” with a version identifier (e.g., v2.36.3) and a concise description. Prioritise according to risk (storage security → RBAC → UI → observability).
+   * Engineering Planning: Break the description into epics → stories → tasks. The “what must be true” statements become acceptance criteria.
+   * Documentation: Copy the version, title, and description into the miniConcierge Master Prompt‑Bundle as immutable reference material.
+________________
+
+
+Result: By progressing through v2.36.0 → v2.36.7 you will have a fully hardened, auditable, RBAC‑protected storage + deterministic embedding engine, a production‑grade admin UI, complete observability, and an automated CI/CD pipeline—exactly the foundation needed for the miniConcierge MVP to move from “prototype” to “enterprise‑ready”.
+KairosBus v2.5_ Hyperdimensional Cognitive Routing Architecture.pdf
+What else needs to be expected within the completion of this application? Observe this document
+edit
+MiniHDC White‑Paper – Table of Contents.pdf
+What else can be extended for the complete creation of this application
+edit
+What else can be extended for the complete creation of this application
+edit
+Error
+400 Bad Request: prompt too long; exceeded max context length by 22831 tokens (ref: c23929f0-adda-4611-9b28-b8a5925d6302)

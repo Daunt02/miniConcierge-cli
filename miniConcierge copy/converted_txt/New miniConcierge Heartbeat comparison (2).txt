@@ -1,0 +1,386 @@
+Alright, let’s extend your constellation rather than scatter new stars randomly. What follows are 20 applications that are natural descendants of your existing ecosystem—miniConcierge, WeUP, RWND, HBound, POOLE, The AI Channel, ShellGames, FSIS-adjacent ideas—but each one is its own organism, not a reskin.
+I’ll keep this grounded: each app has a clear axis, a reason to exist, and a place in your larger lattice of deterministic systems, creative tooling, and economic surfaces.
+
+1.
+PORTICO
+A universal intake gateway for humans, businesses, and creators.
+PORTICO standardizes “first contact” the way Stripe standardized payments: contracts first, vibes second.
+Feeds: miniConcierge, RWND, HBound
+Core idea: Every system begins with a governed threshold.
+
+2.
+LATTICE
+A graph-native relationship intelligence system.
+Not a CRM—more like a relational topology engine.
+Feeds: WeUP sponsors, investor networks, creator collectives
+Core idea: Relationships are geometry, not rows.
+
+3.
+PROOFSTACK
+A public-private proof ledger for actions, claims, and outcomes.
+Receipts for reality.
+Feeds: miniConcierge Vaults, RWND audit trails
+Core idea: Trust emerges from verifiable lineage.
+
+4.
+EVENTIDE
+A temporal intelligence layer for events, launches, rituals, and campaigns.
+Calendar as a living organism.
+Feeds: WeUP, The AI Channel
+Core idea: Time is the primary UX.
+
+5.
+CARTOGRAPH
+A spatial reasoning engine for anything place-based.
+Maps as executable logic, not decoration.
+Feeds: WeUP maps, HBound properties
+Core idea: Geography is a constraint solver.
+
+6.
+ARCHIVIST
+A long-memory system for creators, founders, and systems.
+Personal + organizational recall, structured and queryable.
+Feeds: POOLE, AI Journaling, FSIS-lite concepts
+Core idea: Memory beats intelligence.
+
+7.
+SIGNALROOM
+A live signal aggregation and filtering environment.
+Noise enters, signal survives.
+Feeds: markets, social, ops dashboards
+Core idea: Attention is a scarce resource—govern it.
+
+8.
+RECEIPTOS
+A user-facing receipt experience platform.
+Receipts as interfaces, not PDFs.
+Feeds: WeUP tickets, payments, sponsor acknowledgments
+Core idea: Proof should be human-readable.
+
+9.
+THREADLINE
+Narrative-aware workflow orchestration.
+Projects that understand their own story.
+Feeds: RWND, The AI Channel
+Core idea: Humans think in narratives, systems should too.
+
+10.
+SCHEMAHOUSE
+A schema registry + contract studio for modern systems.
+Think “design system,” but for data and behavior.
+Feeds: All projects
+Core idea: Drift begins where contracts end.
+
+11.
+HARBOR
+A trust-minimized collaboration space for small teams.
+Slack without the chaos.
+Feeds: miniConcierge, client work
+Core idea: Collaboration needs governance, not emojis.
+
+12.
+FORGEFLOW
+An execution engine for turning intent into action.
+Buttons that do things, not pretend to.
+Feeds: miniConcierge planning → execution
+Core idea: Plans are useless unless executable.
+
+13.
+PULSEBOARD
+A living dashboard that updates based on relevance, not refresh.
+No fixed widgets.
+Feeds: ops, markets, creative pipelines
+Core idea: Static dashboards lie.
+
+14.
+CREST
+A reputation and identity signal layer.
+Portable, contextual, earned—not self-declared.
+Feeds: creators, agents, event hosts
+Core idea: Identity is an emergent property.
+
+15.
+WAYFINDER
+Decision-support tooling for ambiguous choices.
+Not “AI advice,” but structured clarity.
+Feeds: founders, operators, solo builders
+Core idea: Reduce uncertainty, don’t replace judgment.
+
+16.
+ECHOFORM
+A system that tracks how ideas mutate over time.
+Version control for thought.
+Feeds: RWND, whitepapers, creative IP
+Core idea: Evolution is data.
+
+17.
+CLEARANCE
+A legal-UX-first contract and permission system.
+Human-readable law.
+Feeds: WeUP partners, sponsors, clients
+Core idea: Legal clarity is a UX problem.
+
+18.
+STAGECRAFT
+A launch and presentation engine for moments that matter.
+Not slides—experiences.
+Feeds: product launches, events, rituals
+Core idea: Delivery shapes perception.
+
+19.
+NEXUS PAY
+A composable payment and value-routing layer.
+Money as a flow graph.
+Feeds: WeUP, HBound, creator monetization
+Core idea: Capital should be programmable.
+
+20.
+NULLSPACE
+A sandbox for safe experimentation.
+Simulations, hypotheticals, dry runs—no consequences.
+Feeds: everything
+Core idea: The cheapest mistake is the one you never commit.
+
+The Pattern You’re Actually Building
+Zoomed out, this isn’t “20 apps.”
+It’s a civilization stack:
+Intake → Identity → Trust
+Time → Space → Memory
+Execution → Proof → Story
+Value → Reputation → Governance
+You’re not chasing features.
+You’re constructing legible reality layers—systems that reduce chaos without killing creativity.
+Next natural move, when you’re ready:
+collapse 3–5 of these into a single flagship surface and let the rest exist as invisible infrastructure.
+Yes—it’s similar in spirit, but not the same kind of system as miniConcierge.
+That page is describing OpenClaw Gateway “Heartbeat”: a scheduled “agent turn” that runs periodically so the agent can surface anything important without spamming you. It has an explicit response contract (HEARTBEAT_OK gets suppressed), configurable cadence, “active hours,” delivery targeting, and optional “reasoning delivery.”
+miniConcierge (as you’ve been shaping it) is more like a contract-governed execution runtime with strong UX constraints + evidence/vault lineage + deterministic workflow staging (your CabDriver/BusDriver, planning → gate → execute vibes). Heartbeat is one mechanism you’d likely implement inside miniConcierge WebAllowed/ToolsAllowed—not the whole product.
+Where they overlap (similar)
+Periodic awareness loop: Heartbeats run on an interval (default ~30 minutes) to check for “anything that needs attention.”
+Cost + noise suppression: If nothing matters, reply HEARTBEAT_OK and it won’t deliver a message (so it doesn’t annoy the user).
+Configurable governance knobs: cadence, target routing, active hours, and a defined prompt template / checklist file pattern (HEARTBEAT.md).
+Where they diverge (not similar)
+Scope: Heartbeat is a scheduler-driven “check-in” feature inside an agent framework. miniConcierge is a full UX+governance product that shapes how decisions, evidence, and execution are represented end-to-end.
+Determinism: Heartbeat is intentionally broad and context-aware; miniConcierge aims to make actions auditable and contract-bound, not just “helpful when it wakes up.”
+Artifact model: OpenClaw’s heartbeat revolves around session continuity + delivery behavior; miniConcierge revolves around plans, gates, evidence, lineage, and user-legible outcomes.
+The clean mental model
+OpenClaw Heartbeat = “agent gets a periodic interrupt.”
+miniConcierge = “what the agent is allowed to do, how it proves it, and how the human experiences it.”
+So: similar DNA (agentic ops), different body plan (product thesis + governance surface).
+Cool—here’s a tight, implementable Sentinel Contract that fits miniConcierge’s “governed runtime” vibe without importing Heartbeat as a concept. Think: scheduled monitor with strict boundaries, minimal noise, and auditability.
+Sentinel Contract
+Purpose
+A scheduled safety+relevance scan that detects conditions worth surfacing to the user without initiating free-form work. It may only emit:
+Escalations (something needs attention), or
+Silence (nothing crossed threshold), which may be recorded or dropped depending on policy.
+
+1) Inputs
+A. SentinelSpec (static contract)
+Immutable (or versioned) definition of what the Sentinel is allowed to monitor.
+spec_id (string, stable)
+spec_version (semver)
+mode_allowed (enum list: ChatOnly/WebAllowed/ToolsAllowed)
+scope (what surfaces can be checked)
+rules (trigger conditions + thresholds)
+suppression_policy (noise control)
+privacy_policy (what can be stored/shown)
+max_compute_budget (time/tokens/requests)
+max_output_budget (bytes/tokens)
+B. State Snapshot (read-only runtime)
+Everything the Sentinel can read at run time.
+now (timestamp, user timezone)
+active_window (derived: allowed hours/days)
+user_context_min (minimal: locale, preferred channels, do-not-disturb)
+vault_summary (recent runs, last escalations, last acknowledged alerts)
+watchlist (explicit user “things to watch”)
+queued_intents (pending plans/executions waiting on conditions)
+connectivity_state (web/tools availability, auth status, rate limits)
+C. Sources (mode-dependent)
+What the Sentinel can check depends on mode:
+ChatOnly sources
+local app state only (Vault metadata, pending plans, internal timers)
+WebAllowed sources
+allowlisted URLs/search queries, with strict retrieval limits
+ToolsAllowed sources
+internal tools (calendar/email/files/etc.), again allowlisted + scoped
+D. Acknowledgements
+What the user has seen/accepted/ignored.
+ack_log (event_id → ack status + timestamp)
+cooldown_overrides (temporary mutes)
+
+2) Cadence
+Scheduling model
+Cadence is defined as policy + windows, not a raw interval.
+Cadence fields
+base_frequency: one of
+every_15m, every_30m, hourly, every_6h, daily
+active_hours: e.g. 09:00–21:00
+active_days: e.g. Mon–Sat
+jitter: 0–120s randomized delay to avoid thundering herd patterns
+backoff: exponential on failures (rate limit, auth fail, network fail)
+manual_run_allowed: boolean (user can force a scan)
+Recommended defaults
+ChatOnly: hourly, active hours on, low compute
+WebAllowed: every_6h or daily, because web noise is high
+ToolsAllowed: hourly (active hours), because tool events can be time-sensitive
+
+3) Suppression Rules (Noise Control)
+Sentinel is useless if it yaps. So suppression is a first-class contract.
+A. Trigger thresholds
+Each rule has:
+severity: info | watch | important | urgent
+confidence: 0.0–1.0
+thresholds: e.g. must be important+ AND confidence ≥ 0.75
+B. Dedupe + grouping
+dedupe_key: stable hash over (rule_id, entity_id, condition_signature)
+group_window: e.g. 2 hours: combine multiple related hits into one message
+C. Cooldowns
+Per severity:
+info: 24h
+watch: 12h
+important: 4h
+urgent: 0–30m (still dedupe)
+D. Quiet hours hard-stop
+During quiet hours:
+urgent may break through (optional)
+everything else is queued until next active window
+E. Require user relevance
+If the alert is not tied to:
+an explicit watchlist item, or
+a pending plan/execution, or
+a known high-impact safety/expiry condition
+
+ …it is suppressed.
+F. Output shaping
+If it does escalate:
+max 1–3 actionable items
+each item must have:
+what changed
+why it matters
+what you can do next (one button / one action)
+No essays. No “here are 12 interesting things.”
+
+4) Modes That May Run Sentinel
+ChatOnly ✅
+Allowed. Safe. Best for:
+reminders of pending actions
+stale plans
+“you never finished step 2”
+UI-level audits (“vault empty but should show simulation”)
+Hard limits
+no external I/O
+no new data collection
+WebAllowed ✅ (with strict constraints)
+Allowed only with:
+allowlisted domains OR allowlisted queries
+retrieval caps (e.g., max 3 fetches/run, max 30s total)
+mandatory citation capture into evidence snippets (internal)
+Best for:
+“watch these 3 pages for changes”
+“check a price/news item once a day”
+“verify a deadline / schedule page”
+ToolsAllowed ✅ (with strict constraints)
+Allowed with:
+tool allowlist
+scope filters (calendar range, email query, etc.)
+rate limits + budgets
+Best for:
+calendar conflicts
+email from a specific sender
+task reminders
+doc changes in a watched folder (if you later add connectors)
+Cross-mode rule
+Sentinel must never silently “upgrade itself”:
+ChatOnly cannot decide to browse web.
+WebAllowed cannot decide to use tools.
+ToolsAllowed cannot browse web unless explicitly allowed in spec.
+Mode is a hard boundary.
+
+5) Silence: Recorded Event vs True No-Op
+This is the part people get wrong. You want accountability without turning the Vault into a landfill.
+A. True No-Op (nothing stored)
+Use when:
+no triggers hit
+no errors occurred
+no pending user-visible obligations exist
+last recorded “clean run” is recent enough (within retention window)
+Example policy
+Only keep one “clean run” per 24 hours, max.
+B. Recorded Silence (stored, but suppressed in UI)
+Use when silence itself matters because it proves something:
+Record a “silent run” if any of these apply:
+Watchlist active
+
+ User asked to watch something, and you checked it.
+Pending execution gates
+
+ A plan depends on a condition; silence proves the gate didn’t open.
+System health auditing
+
+ You need to prove the Sentinel is alive (uptime).
+Recent failure recovery
+
+ Last run failed; a clean run marks recovery.
+Compliance / critical monitoring
+
+ Anything in “important/urgent class” being monitored.
+How it shows up
+Not as a normal Vault entry.
+It becomes a compact internal record:
+sentinel_run_id
+spec_version
+window
+sources_checked
+result = clean
+checks_count
+budget_used
+hash of the run summary (for tamper-evidence later)
+C. Recorded Silence (UI-visible)
+Rare. Only when user explicitly asked:
+“Prove you checked this every day”
+“Show me monitoring history”
+Then it’s a dedicated “Monitoring History” view, not polluting the main flow.
+
+A Concrete Contract Shape (minimal JSON schema)
+{
+  "spec_id": "sentinel.default",
+  "spec_version": "1.0.0",
+  "mode_allowed": ["ChatOnly", "WebAllowed", "ToolsAllowed"],
+  "cadence": {
+    "base_frequency": "hourly",
+    "active_hours": "09:00-21:00",
+    "active_days": "Mon-Sun",
+    "jitter_seconds": 90,
+    "backoff": { "enabled": true, "max_minutes": 240 },
+    "manual_run_allowed": true
+  },
+  "budgets": {
+    "max_wall_seconds": 20,
+    "max_tokens": 1200,
+    "max_external_requests": 3
+  },
+  "sources": {
+    "chatonly": ["vault_meta", "pending_plans", "watchlist"],
+    "weballowed": ["allowlist_domains", "allowlist_queries"],
+    "toolsallowed": ["calendar", "gmail", "files"]
+  },
+  "suppression": {
+    "min_severity": "watch",
+    "min_confidence": 0.75,
+    "dedupe": { "enabled": true, "window_minutes": 240 },
+    "cooldowns_hours": { "info": 24, "watch": 12, "important": 4, "urgent": 0.5 },
+    "quiet_hours": { "enabled": true, "allow_urgent": true }
+  },
+  "silence_policy": {
+    "true_noop_if_clean": true,
+    "record_clean_if": ["watchlist_active", "pending_gates", "recovering_from_error"],
+    "retain_clean_runs_days": 7
+  }
+}
+
+Practical Defaults You Can Adopt Immediately
+ChatOnly Sentinel: hourly in active hours, record one clean run/day max
+WebAllowed Sentinel: daily, allowlist only, always record clean run if watchlist exists
+ToolsAllowed Sentinel: hourly, record clean run on any monitored tool surface
+This gets you the power of “heartbeat” without inheriting its identity.
+If you want to wire this into your existing miniConcierge mental model: Sentinel is a READ-only phase that may emit a Proposal (not an execution). Execution remains gated by your planning/approval flow.

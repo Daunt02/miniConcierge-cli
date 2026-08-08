@@ -1,0 +1,14 @@
+{
+  "height": 142,
+  "last_hash": "ba67b63be64a5b34a26249dd564d5c99a1fefee054a2bbb5f43e9e0384c8304f",
+  "merkle_root": "5f5b8e87a09e6fd6d9233a29cb6e702c792883e1376bf95753584bb90419f6e5",
+  "frontier": [
+    "ba67b63be64a5b34a26249dd564d5c99a1fefee054a2bbb5f43e9e0384c8304f",
+    null,
+    null,
+    "995a46e22d2c9724ab898e2526a322ebd3a3d8eaf23abccac86bc22638aa8648",
+    "bbd453e49404cb3eeb890bc33567642d237aec0d292ce7982653e420d0b5acab",
+    "a388c286244faaa8ea9983f8ae39d296a7e373b941bc83eb5488282965a304cf"
+  ],
+  "updated_at": "2026-08-08T00:12:53.000121+00:00"
+}

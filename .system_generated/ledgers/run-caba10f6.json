@@ -1,0 +1,18 @@
+{
+  "run_id": "run-caba10f6",
+  "timestamp": "2026-08-06T15:08:23.413148+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpgo1sjsod\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.2993,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:generic:run\n",
+  "stderr": "",
+  "trace_hash": "cab4df85654b8dccbab7f0a063f54a7a5520fc76161ddfae67fcb7f1cdab0052",
+  "trace_signature": "9fa04e01876911a5923a36a1d65dfb0f0851aa643ea1d36b40a3fa038536ef70263383d302442b2621f41e33bd97bb96c0d52b1b5b824ee8d970a54331755509",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

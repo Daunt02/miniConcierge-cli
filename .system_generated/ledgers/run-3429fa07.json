@@ -1,0 +1,18 @@
+{
+  "run_id": "run-3429fa07",
+  "timestamp": "2026-08-08T00:08:14.745523+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpon_tnxvn\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1238,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:generic:run\n",
+  "stderr": "",
+  "trace_hash": "21661ff1eae329448ae002993d1157d0334f5e7daa205fbe00ed480e2a9d99f2",
+  "trace_signature": "82f7ab9c8df9f00ed921b763845f9ed85196382dc5c7f7a04adbc7ba7ea0b01b8fb550ada49dac00fd883d1ea912b4cbe4c18e7accab5dec0c21816e9cd98407",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

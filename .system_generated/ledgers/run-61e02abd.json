@@ -1,0 +1,18 @@
+{
+  "run_id": "run-61e02abd",
+  "timestamp": "2026-08-08T00:07:57.898826+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpjw6j1vl0\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1161,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:generic:run\n",
+  "stderr": "",
+  "trace_hash": "cee75a2de8f85147789571518757e3fb5c682ba6cc0efbc8682e1eafb343c377",
+  "trace_signature": "2fea32b57831389f989cc2cc5ab4a28a34bb2e5671d5a26dceb28932da745ca9fa3fd0d2cf527ef3b805932d99db289bfe66fa4c391796baf16aff1da5927609",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

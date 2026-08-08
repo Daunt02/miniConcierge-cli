@@ -1,0 +1,72 @@
+{
+  "system_name": "miniConcierge: Edu",
+  "purpose": "Lightweight execution protocol for learning-oriented workflows",
+  "version": "2.0-edu",
+  "educational_adaptations": {
+    "learning_tubs": {
+      "description": "Token Unit Boxes specialized for learning nodes",
+      "required_fields": [
+        "prerequisites[]",
+        "learning_objectives[]",
+        "max_cognitive_load",
+        "proficiency_level",
+        "difficulty_estimate",
+        "scaffolding_hints[]"
+      ],
+      "verifiers": [
+        "PrerequisiteVerify (all deps satisfied)",
+        "CognLoadVerify (bounded complexity)",
+        "AssumptionVerify (all implicit knowledge declared)",
+        "DifficultyVerify (alignment with human data)"
+      ]
+    },
+    "proficiency_guards": {
+      "description": "Enforce skill-level-appropriate reasoning",
+      "guards": {
+        "no_expert_shortcuts": "Prevent intuitive leaps unavailable to learners",
+        "explicit_reasoning": "Every step must be articulatable",
+        "bounded_working_memory": "Limit simultaneous active concepts",
+        "prerequisite_enforcement": "Cannot use knowledge from unsatisfied deps"
+      }
+    },
+    "difficulty_prediction_pipeline": {
+      "steps": [
+        "Extract dependency graph from learning DAG",
+        "Score prerequisite depth for each node",
+        "Estimate cognitive load (working memory slots)",
+        "Assess concept novelty vs. prior knowledge",
+        "Compute composite difficulty score",
+        "Compare with human performance data if available",
+        "Flag misalignment (AI easy, human hard)"
+      ]
+    },
+    "scaffolding_protocol": {
+      "trigger": "When node difficulty exceeds threshold",
+      "action": "Expand node into sub-DAG with intermediate steps",
+      "constraint": "Each sub-node \u2264 max_cognitive_load",
+      "verification": "Scaffolder ensures smooth progression"
+    }
+  },
+  "implementation_phases": {
+    "phase_1_foundation": [
+      "Define Learning TUB schema with educational fields",
+      "Implement PrerequisiteVerify and CognLoadVerify",
+      "Create proficiency level simulator"
+    ],
+    "phase_2_difficulty": [
+      "Build difficulty scoring engine",
+      "Integrate human performance data (USMLE, math, reading)",
+      "Calibrate prediction model (target Spearman r > 0.70)"
+    ],
+    "phase_3_scaffolding": [
+      "Implement Scaffolder role (Rung)",
+      "Create DAG expansion algorithms",
+      "Build metacognitive checkpoint protocol"
+    ],
+    "phase_4_alignment": [
+      "Deploy Explicator (assumption surfacing)",
+      "Implement proficiency guards",
+      "Validate against curse of knowledge scenarios"
+    ]
+  }
+}

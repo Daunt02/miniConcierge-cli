@@ -1,0 +1,18 @@
+{
+  "run_id": "run-31740027",
+  "timestamp": "2026-06-25T03:09:59.061404+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpcyia3bv1\\hvm_payload.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.636,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "Hello from test capsule\n",
+  "stderr": "",
+  "trace_hash": "0d12e5c6edda1b0d8e5bf1522b4b557cf1eb0f1333fe8c4a112b87f6118da477",
+  "trace_signature": "5a10cd692963efa215b27dfbf5b04d58822ca55245715719664f8e48b232c96ec7485ac62e98623dd1e36e963a06cf61582bd773b207e9960c8e3e59a7bf3902",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

@@ -1,0 +1,10 @@
+﻿[bandit]
+exclude_dirs = tests,.venv,node_implementation
+skips =
+    # B603 subprocess_without_shell_equals_true: intentional in execute_sandboxed()
+    # and dag compile/seal commands. Command lists are constructed internally;
+    # no user input reaches subprocess args directly.
+    B603,
+    # B607 start_process_with_partial_path: sys.executable is the trusted
+    # interpreter path resolved by Python itself.
+    B607

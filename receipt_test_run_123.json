@@ -1,0 +1,7 @@
+{
+  "verified_run_id": "test_run_123",
+  "deontic_compliance": "VERIFIED",
+  "verifier_algorithm": "\u03a9\u03a3-CIV Matrix Engine v1.0",
+  "timestamp_issued": "2026-06-25T00:00:00Z",
+  "compliance_signature": "1487f23d9b14c4fb88c8fae9b905c9b99099265b0ce3a03c0de44d3684577700"
+}

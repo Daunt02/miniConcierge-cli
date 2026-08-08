@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from cli.core.dag_ir import DagNode, DagEdge, ExecutionDag, DagValidator, topological_sort
 from cli.core.dag_compiler import compile_intent
 from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from cli.core.digestcapsule import DigestCapsule, ShortDigestCapsule, OmegaSigmaDigestCapsule
+from cli.core.digestcapsule import DigestCapsule, ShortDigestCapsule, DossierCapsule
 from cli.core.crypto import generate_keypair
 
 
@@ -113,7 +113,7 @@ def test_topological_sort():
 def test_compile_intent():
     """Verify compile_intent outputs proper nodes/edges based on text verbs."""
     # 1. Scrape verb
-    scrape_dag = compile_intent("Scrape this website")
+    scrape_dag = compile_intent("Scrape this site")
     assert len(scrape_dag.nodes) == 3
     assert any(n.action == "scrape:fetch" for n in scrape_dag.nodes)
     assert len(scrape_dag.edges) == 2
@@ -197,8 +197,8 @@ def test_digest_capsule(tmp_path):
     assert short_cap["signature"] == "fake_signature"
     assert short_cap["capsule_id"].startswith("CAP-SHORT-")
 
-    # Test OmegaSigmaDigestCapsule
-    long_cap = OmegaSigmaDigestCapsule.produce(
+    # Test DossierCapsule
+    long_cap = DossierCapsule.produce(
         dag=dag,
         execution_trace_hash="fake_trace_hash",
         c4_approval_token="fake_c4_token",
@@ -208,9 +208,9 @@ def test_digest_capsule(tmp_path):
     assert long_cap["executionTraceHash"] == "fake_trace_hash"
     assert long_cap["extended_provenance"]["I_Intent"] == getattr(dag, "intent", "")
     assert long_cap["governance_report"]["overall_status"] == "APPROVED"
-    assert OmegaSigmaDigestCapsule.verify(long_cap, public_key_path=str(pub_path)) is True
+    assert DossierCapsule.verify(long_cap, public_key_path=str(pub_path)) is True
 
-    # Break signature of OmegaSigmaDigestCapsule
+    # Break signature of DossierCapsule
     long_cap["executionTraceHash"] = "tampered_hash"
-    assert OmegaSigmaDigestCapsule.verify(long_cap, public_key_path=str(pub_path)) is False
+    assert DossierCapsule.verify(long_cap, public_key_path=str(pub_path)) is False
 

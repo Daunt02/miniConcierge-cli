@@ -1,0 +1,8 @@
+{
+  "event_type": "TEMPORAL_REVERSION",
+  "target_run_id": "run-c61cca5c",
+  "original_hash": "c6007c9202dc478620b754b97e39aad6f680e15a8f1da3d76e58d636d32c6bb4",
+  "timestamp": "2026-08-05T22:27:40.141832+00:00",
+  "status": "REVERTED",
+  "rationale": "Explicit user-invoked temporal rewind"
+}

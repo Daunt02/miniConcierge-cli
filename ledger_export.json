@@ -1,0 +1,820 @@
+[
+  {
+    "timestamp": "2026-06-19T20:08:40.698782Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:51:38.983268Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:51:49.025767Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:52:15.333170Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:58:33.751066Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:58:42.175557Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-23T23:59:17.940403Z",
+    "event_type": "CLI_START",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false
+    }
+  },
+  {
+    "timestamp": "2026-06-24T00:00:08.356564+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "1996c760-420d-4b24-bff7-021198babc64",
+      "spanId": "1cf5ea40-71d9-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-24T00:01:09.371442+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "33cad01c-82dd-4a2d-9b02-78d1caf1be3a",
+      "spanId": "0b1e18f1-714c-46"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:02:53.607099+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "6dd5417f-99dc-4e95-8d58-e6c946f77000",
+      "spanId": "e886597b-3947-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:05.951574+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "0d706950-040b-4769-8e3f-d00d0016a6d1",
+      "spanId": "6d58dc8b-14d3-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:36.210999+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "0ec209cc-8db1-41be-8703-426c978ca561",
+      "spanId": "f4c8676d-1729-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:36.268784Z",
+    "event_type": "INITIALIZED",
+    "payload": {
+      "status": "success"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:36.426835+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "5d74784e-ab73-47bb-9d87-960d33643924",
+      "spanId": "891e3daf-8167-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:36.710927+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "d2669b05-2e00-4fb0-aa4f-cddb4453ff27",
+      "spanId": "615f68fb-df5e-41"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:37.069384+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "3739a86b-581d-4c4c-82ec-e4670c4e594c",
+      "spanId": "ad8ad3c9-0468-46"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:37.346172+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "e9d1bbd8-da54-491c-9c39-e469bccc43ba",
+      "spanId": "622e9d58-0497-4e"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:38.009335+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "37f69bcd-4d0b-4a73-a711-67baca9fe34b",
+      "spanId": "1cc69a86-c4e9-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:42.001038+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "0a51ba23-5a60-47fc-9723-e3d9a2fab398",
+      "spanId": "ce04bf06-a8fd-42"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:42.374307+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "f6f41fc4-f6f9-4ce8-bcdc-f40d01bb742e",
+      "spanId": "02df5d64-33d6-4d"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:42.833023+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "341972ad-9d52-4eb1-b298-f6a68785ce3e",
+      "spanId": "44103151-1497-4f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:43.747694+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "0e47e804-d679-497c-823f-6c1f68048956",
+      "spanId": "4563df10-f260-41"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:44.131480+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "881372eb-0e63-4a5e-94e9-9c7c8a710c4d",
+      "spanId": "af2c1bfb-7bb4-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:44.187180Z",
+    "event_type": "WORKER_POOL_SCALED",
+    "payload": {
+      "direction": "up",
+      "target": 8
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:44.569682+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "c84c11db-b63b-400a-b35f-d30a09ff558a",
+      "spanId": "3ffe0553-f947-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:45.237061+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "a71cdc24-2a71-438b-bfa4-0baf4e336b26",
+      "spanId": "abc1d291-37fe-41"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:45.522040+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "aa912e61-1b1a-48dc-bc32-89780b19e052",
+      "spanId": "7f023640-8034-49"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:46.145347+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "4049426f-a294-414f-9a3b-ad08126b33b8",
+      "spanId": "6a96fa9a-c690-4f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:46.480610+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "4d02cffe-2d7f-4e4f-8db6-09d3dd292924",
+      "spanId": "f78d1b6e-5d2c-43"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:46.929403+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "06ef109c-c8b3-4503-98e0-f7be34c8a5ae",
+      "spanId": "9c2e2ddd-0b4c-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:47.172610+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "875debee-4b50-49e7-a01d-6de54f964b1c",
+      "spanId": "ace9e9ff-2840-4f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:47.447886+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "d716550e-fb5e-4ddd-9641-b961ef86671c",
+      "spanId": "4efadd94-a66a-4a"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:47.834589+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "74e69bdf-4a0a-46c5-8a0e-0b871e8b0165",
+      "spanId": "aa9c1524-643d-4f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:48.014259+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "0464fab5-8608-4191-b961-d79678bf18d4",
+      "spanId": "ea566e01-3a57-40"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:48.484875+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "3bc8c26f-0699-4851-85d3-6e928d8b72be",
+      "spanId": "1abd48d7-953d-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:49.302838+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "4c427178-f69e-4a4a-99f2-40b39ac6a324",
+      "spanId": "5fe12528-b760-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:49.828064+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "fafed2cc-8f8b-4158-b072-bb3ec9681e71",
+      "spanId": "c6304ddd-3a72-4d"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:50.351385+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "d357b1b8-36ad-492c-932d-d86750752fa9",
+      "spanId": "2cee30f0-9791-48"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:50.572905+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "e3f87536-f07c-4c8c-b23d-71fa3c0e7159",
+      "spanId": "82a6db3a-5906-47"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:51.691217+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "cf8dad6f-dd40-495c-8fbc-28486ff4531d",
+      "spanId": "a05aca7f-c55d-41"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:07:52.491562+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "53861e10-1341-4efd-9fff-d525d0ee227e",
+      "spanId": "94598afd-85b4-47"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:08:36.053009+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "48954f8e-1273-4543-b491-2e8fdee8ab69",
+      "spanId": "1437e974-56a3-48"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:08:36.532108+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "5d535de5-a903-4577-9012-491052373f27",
+      "spanId": "a3f19c67-710a-4b"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:08:37.750577+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "1b31859a-bd4e-41f6-a450-6af55ebdfd06",
+      "spanId": "2af164f5-d0af-47"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:18.578607+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "cd24732b-9eec-48f1-b6f5-8b3e53eb901e",
+      "spanId": "c1963a26-e3ff-40"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:18.591616Z",
+    "event_type": "INITIALIZED",
+    "payload": {
+      "status": "success"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:18.705673+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "596c4024-1aa4-4472-ab37-4c896b878561",
+      "spanId": "398d9583-b4d8-4f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:19.700196+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "f057b4bb-b6cb-4b43-ac3b-0a434249ec40",
+      "spanId": "9d5e0599-c264-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:20.320132+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "19756020-f3e3-438a-a9e2-46d84126b632",
+      "spanId": "89ea24e4-1547-49"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:20.575357+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "48db70c0-c693-4087-b986-0c36261eda74",
+      "spanId": "e500fcde-5553-4b"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.066665+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "e26308a9-2944-4e68-a743-40a7b227a870",
+      "spanId": "b68c2af6-b9c5-43"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.101041+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "96cc3f2e-35a2-49fe-9001-e885ce1261ae",
+      "spanId": "f893a104-6a8c-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.162556+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "268e3535-8dc5-4071-8d31-47f7b686c781",
+      "spanId": "1646833a-5326-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.165174Z",
+    "event_type": "PACK_PUBLISHED",
+    "payload": {
+      "pack_name": "test_pack",
+      "version": "test_pack",
+      "hash": "f983ff089a28c4ec1f4b74fc0a2ceddfb5ad641b0870a014b0e7ec4f2877216f"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.176704+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "07b14e87-1705-4a35-b4c7-24cf9777928a",
+      "spanId": "eb6aa453-9041-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.182319Z",
+    "event_type": "TEMPLATE_PUBLISHED",
+    "payload": {
+      "template_name": "test_pack",
+      "sha256": "f983ff089a28c4ec1f4b74fc0a2ceddfb5ad641b0870a014b0e7ec4f2877216f",
+      "signature": "0bf4c865dc48e4acbebed9bf4e11657536c06f2a27dc57bf6c203ad27929b6f5"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.331096+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "5be80533-7219-458c-9c8b-32a24067515f",
+      "spanId": "679a96cb-d428-4e"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.588713+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "a1e6c9f9-6472-411e-971d-4f20e8ff8dad",
+      "spanId": "c1816871-1ff3-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:22.952915+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "3d5b6531-ac62-4bae-86a7-9cd2ae0bcba4",
+      "spanId": "b9682738-338a-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:23.374577+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "765553b2-24ae-42c4-9181-095f0e0045d5",
+      "spanId": "925c8103-0430-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:24.319232+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "477505b0-aaa8-4b99-a620-88def44c7218",
+      "spanId": "4576b738-38b8-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:24.651520+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "39abf773-01cf-4c2e-825f-9d73fd775692",
+      "spanId": "b44c2fa4-328a-4d"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:24.704573Z",
+    "event_type": "WORKER_POOL_SCALED",
+    "payload": {
+      "direction": "up",
+      "target": 8
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:25.125274+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "8f21d018-d3b4-4c9e-a14b-894f0e5a66b8",
+      "spanId": "57715c20-b061-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:25.490942+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "c461fb0a-eb5c-4c02-b0cf-76488b308a5f",
+      "spanId": "2445fcb6-0086-48"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:25.821173+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "8f3daff9-d9c5-4cb7-9e87-35ac9c1ebcd8",
+      "spanId": "b1dc4ad9-2dbf-48"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:25.931018+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "d2e7f6cb-26ab-4f9d-9be7-aca96bc187af",
+      "spanId": "cbf64511-4952-4e"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:25.944551+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "48904c9e-9e7b-4b97-9d9b-f5887d8e924d",
+      "spanId": "fca6457d-e2cb-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:26.091343+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "85bef519-c5fe-498c-8085-a4fbbc031f2e",
+      "spanId": "17648809-b433-42"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:26.500083+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "969fc4c4-f5a9-46e4-b12f-26648ce338b0",
+      "spanId": "d08492f1-8b89-4d"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:26.537854Z",
+    "event_type": "TEMPORAL_REVERSION",
+    "payload": {
+      "target_run_id": "test_run_123",
+      "timestamp": "2026-06-25T03:10:26.536840+00:00Z",
+      "status": "REVERTED",
+      "rationale": "User-invoked temporal rewind"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:26.824096+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "c804be6b-f172-4293-82ec-499ae61d1a58",
+      "spanId": "d0b9a992-3638-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:27.227095+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "837cb4f1-c131-402d-9200-e1697638873e",
+      "spanId": "98036ff9-5640-44"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:27.620255+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "16160099-7bb2-44b6-9866-d101428e1a5c",
+      "spanId": "57a6d9f5-2d97-46"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:28.080052+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "5255e153-2e6c-4c79-9a27-1273ba1eecf3",
+      "spanId": "f6acdf5a-f6ec-4b"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:29.034719+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "8794fc86-1627-4df6-ab28-1f49638e7245",
+      "spanId": "e18d78ac-7dfc-4c"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:29.472361+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "3c70f1c2-d29d-40e8-b6a1-7408c79c176d",
+      "spanId": "3b628ee7-9e4e-45"
+    }
+  },
+  {
+    "timestamp": "2026-06-25T03:10:30.166101+00:00",
+    "event_type": "CLI_START",
+    "provenance": "E",
+    "payload": {
+      "config_path": "C:\\Users\\yumja\\miniConcierge-cli\\miniconcierge.toml",
+      "verbose": false,
+      "traceId": "a6fadf43-70cf-43b3-9b9d-02107b941f01",
+      "spanId": "dd99978d-9982-44"
+    }
+  }
+]

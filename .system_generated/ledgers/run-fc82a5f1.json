@@ -1,0 +1,18 @@
+{
+  "run_id": "run-fc82a5f1",
+  "timestamp": "2026-08-07T07:33:51.911385+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-189\\test_execution_sandbox_alp_scr0\\test_intent.alp",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.0013,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "Starting ALPOmega script execution...\nAST Evaluation Result:\n{\n  \"env\": {\n    \"SEED\": 42,\n    \"VEC_DIM\": 1024,\n    \"\\u2207 stability\": 0.01,\n    \"\\u2207 fairness\": 0.98,\n    \"\\u2207 drift\": 0.02,\n    \"\\u2207 coherence\": 0.99,\n    \"\\u2207 entropy\": 0.05,\n    \"\\u2207 latency\": 12.5\n  },\n  \"policies\": [\n    {\n      \"action\": \"ALLOW\",\n      \"target\": \"pack_publish\",\n      \"params\": {}\n    }\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"node_1\",\n      \"action\": \"pack_publish\",\n      \"args\": [],\n      \"kwargs\": {},\n      \"status\": \"APPROVED\"\n    }\n  ]\n}\nGovernance Gate Report:\n{\n  \"C0_Syntax\": true,\n  \"C1_Permissions\": true,\n  \"C2_StateSafety\": true,\n  \"C3_LedgerReady\": true,\n  \"C4_SealApproval\": true,\n  \"overall_status\": \"APPROVED\"\n}",
+  "stderr": "",
+  "trace_hash": "283168839be648d92af4d018dde9753bd6a61aaa84577832db1eeefeca865949",
+  "trace_signature": "5b63b18d06c02129375f2f1690c4d918a4b348d868c256997d337d7b0b86eded20e8c03dbf36ad0ae58751f03556eae62402f6c84f3a7090736cf5bc7f63ac02",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

@@ -1,0 +1,18 @@
+{
+  "run_id": "run-67f09f79",
+  "timestamp": "2026-08-07T08:14:00.305918+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-194\\test_execution_sandbox_alp_scr0\\test_intent.alp",
+  "status": "ERROR",
+  "exit_code": -2,
+  "duration_sec": 0.0017,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "",
+  "stderr": "name 'hashlib' is not defined",
+  "trace_hash": "f5f4f6243968a8dc5704101b9f9e7516c8b9609475472c78988ffaa16c1b8ce9",
+  "trace_signature": "9e438466e4b1dc6e7b48bcdffc5c20cdcabc7b8b892905ceb99dec790e4ba36295da5843e1f4b7d53b4cb46d1ceac8560e6ee8bcfa52f34aa08c61b8b0fc5f08",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

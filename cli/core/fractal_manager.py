@@ -61,14 +61,14 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     
     # ── Automatic Build DigestCapsule and Dossier Integration ──
     from cli.core.dag_ir import ExecutionDag, DagNode
-    from cli.core.digestcapsule import OmegaSigmaDigestCapsule
+    from cli.core.digestcapsule import DossierCapsule
     from cli.core.dossier import Dossier
     
     node = DagNode(nodeId="build_node", type="SystemAction", action="minibuild:run")
     dag = ExecutionDag(dagId=f"DAG-BUILD-{version}", nodes=[node], edges=[])
     dag.intentHash = geo_hash
     
-    digest_capsule = OmegaSigmaDigestCapsule.produce(
+    digest_capsule = DossierCapsule.produce(
         dag=dag,
         execution_trace_hash=v_hash,
         c4_approval_token="AUTO-APPROVED-BUILD"

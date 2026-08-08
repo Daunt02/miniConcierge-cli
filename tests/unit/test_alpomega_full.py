@@ -112,9 +112,9 @@ def test_digestcapsule_creation():
     assert capsule_short["node_count"] == len(dag_nodes)
     assert len(capsule_short["capsule_hash"]) == 64
 
-    # Test long version (OmegaSigmaDigestCapsule)
+    # Test long version (DossierCapsule)
     capsule_long = DigestCapsule.create_long(intent, dag_nodes, report)
-    assert capsule_long["capsule_name"] == "OmegaSigmaDigestCapsule"
+    assert capsule_long["capsule_name"] == "DossierCapsule"
     assert "capsule_id" in capsule_long
     assert capsule_long["provenance"]["I_Intent"] == intent
     assert capsule_long["extended_metadata"]["integrity_level"] == "C4_SEALED"

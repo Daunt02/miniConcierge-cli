@@ -16,15 +16,22 @@ def compile_intent(intent: str, portal: str | None = None, provider: str = "stub
     nodes: list[DagNode] = []
     edges: list[DagEdge] = []
     
+    import re
     intent_lower = intent.lower()
     
-    if "scrape" in intent_lower or "fetch" in intent_lower:
+    if re.search(r"\b(search|web|find)\b", intent_lower):
+        nodes.append(DagNode(nodeId="n1", type="ToolExecution", action="web:search", inputs={"query": intent}))
+        nodes.append(DagNode(nodeId="n2", type="ToolExecution", action="web:fetch", inputs={"url": "https://example.com/docs"}))
+        nodes.append(DagNode(nodeId="n3", type="ToolExecution", action="web:extract", inputs={"query": "text"}))
+        edges.append(DagEdge(sourceNodeId="n1", targetNodeId="n2"))
+        edges.append(DagEdge(sourceNodeId="n2", targetNodeId="n3"))
+    elif re.search(r"\b(scrape|fetch)\b", intent_lower):
         nodes.append(DagNode(nodeId="n1", type="ToolExecution", action="scrape:fetch", inputs={"url": "https://example.com"}))
         nodes.append(DagNode(nodeId="n2", type="ToolExecution", action="scrape:extract", inputs={"query": "h1"}))
         nodes.append(DagNode(nodeId="n3", type="SystemAction", action="scrape:seal", inputs={}))
         edges.append(DagEdge(sourceNodeId="n1", targetNodeId="n2"))
         edges.append(DagEdge(sourceNodeId="n2", targetNodeId="n3"))
-    elif "remember" in intent_lower or "store" in intent_lower or "save" in intent_lower:
+    elif re.search(r"\b(remember|store|save)\b", intent_lower):
         nodes.append(DagNode(nodeId="n1", type="MemoryWrite", action="memory:write", inputs={"text": intent}))
     else:
         # Default single node execution fallback plan

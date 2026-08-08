@@ -1,0 +1,17 @@
+{
+  "dagId": "3362fd71-32dd-4af5-817d-e2048cad006d",
+  "version": "1.0",
+  "nodes": [
+    {
+      "nodeId": "n1",
+      "type": "ToolExecution",
+      "action": "generic:run",
+      "inputs": {
+        "intent": "Extract metrics"
+      }
+    }
+  ],
+  "edges": [],
+  "intentHash": "5a30982354a872867c6952d7c250bc7b46016ed2a5471ed15b77fa5da9958934",
+  "createdAt": "2026-08-06T13:13:12.129Z"
+}

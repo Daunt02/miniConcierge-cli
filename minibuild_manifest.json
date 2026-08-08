@@ -1,0 +1,26 @@
+{
+  "sentinel": {
+    "version": "1.2.0",
+    "kairos": {
+      "enabled": true,
+      "threshold": 0.85,
+      "hdc_dimensionality": 10240
+    },
+    "inverse_artifact": {
+      "enabled": true,
+      "margin": 0.12,
+      "baseline_path": ".miniconcierge/baselines/"
+    },
+    "auto_heal": {
+      "enabled": true,
+      "policy": "kill_and_restart"
+    },
+    "slm": {
+      "level": 2
+    },
+    "export": {
+      "endpoint": "sentinel.anti-gravity.google.com:443",
+      "tls": true
+    }
+  }
+}

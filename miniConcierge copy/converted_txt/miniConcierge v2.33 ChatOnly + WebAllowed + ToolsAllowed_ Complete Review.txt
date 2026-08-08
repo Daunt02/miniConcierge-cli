@@ -1,0 +1,564 @@
+# miniConcierge v2.33 ChatOnly + WebAllowed + ToolsAllowed: Complete Review
+
+## Executive Assessment
+
+miniConcierge v2.33 represents **platform-grade architectural thinking** wrapped in a deliberately constrained, governance-first execution model. This is not a chatbot with tools bolted on—it’s a contract-based execution interface designed to make AI operationally legitimate in environments where “trust me” doesn’t survive legal scrutiny.
+
+**Core Thesis**: Separate epistemic power (knowing) from causal power (doing), enforce contracts before execution, and produce auditable evidence for everything that matters.
+
+**Verdict**: Conceptually excellent. Operationally incomplete. The gap is implementation discipline, not vision.
+
+-----
+
+## What’s Genuinely Exceptional
+
+### 1. **S0 Contract Layer is the Killer Innovation**
+
+The Mission Draft → Plan/DAG → Gates → Evidence → Execute separation is **architecturally correct** and rare in the AI tools space.
+
+- **Why it matters**: Most AI systems collapse intent, planning, and execution into opaque chains-of-thought. miniConcierge externalizes planning as a user-visible, reviewable, binding contract.
+- **What it enables**: Preview-before-execute, replay, audit, forking, and clean separation of responsibility.
+- **Real-world impact**: This is what lets you survive app store review, enterprise procurement, and legal depositions.
+
+**Strength Score**: 10/10
+
+-----
+
+### 2. **READ/WRITE/TRANSACT Effect Classification**
+
+Tri-level effect system (READ/WRITE/TRANSACT) with default gating is **production-grade governance**.
+
+- Simple enough for non-technical users
+- Rigorous enough for compliance teams
+- Prevents “all tools are equal” chaos
+
+**Strength Score**: 9/10
+
+-----
+
+### 3. **Evidence + Receipts = Actual Auditability**
+
+Storing hashes, snapshots, diffs, and citations turns LLM outputs from “vibes” into forensic-grade proof.
+
+- Content-addressed storage with deduplication
+- Append-only vault (history never edited)
+- Schema versioning on all persisted objects
+- Receipt binding: every tool call → request hash + response hash + status + pointers
+
+**This is your defensible moat.** Businesses pay for “can you prove what happened?” not “did an AI do something cool?”
+
+**Strength Score**: 9/10
+
+-----
+
+### 4. **Adapter Manifests Create an Ecosystem**
+
+The manifest schema (operations, gates, retry policies, circuit breakers, evidence requirements, schema versioning) is **platform thinking**, not prototype thinking.
+
+Each adapter declares:
+
+- `op_id`, `effect` (READ/WRITE/TRANSACT)
+- `inputs_schema`, `outputs_schema`, `schema_versions`
+- `retry_policy`, `circuit_breaker`, `idempotency`
+- `evidence_capture` settings (hash-only vs full snapshot)
+- `rollback` capability (reversible flag, compensate_op_id)
+
+**Strength Score**: 9/10
+
+-----
+
+### 5. **ChatOnly + Cards is Accessible Without Dumbing Down**
+
+Chat as front door + inline Mission Preview/Gate/Stepper cards is **brilliant UX**.
+
+- Casual users get simplicity
+- Power users get drill-down
+- No forcing everyone through DAG builder UI
+
+**Strength Score**: 8/10
+
+-----
+
+### 6. **WebAllowed Pipeline (Search → Fetch → Extract → Conflict Detection)**
+
+Structured evidence pipeline with credibility hints and conflict flagging is exactly what’s missing from “just prompt GPT with web search.”
+
+**Strength Score**: 8/10
+
+-----
+
+### 7. **Lovable + Supabase is the Right Stack**
+
+For a PWA with ChatOnly + governance + multi-tenant:
+
+- Lovable’s UI generation
+- Supabase Auth/RLS/Edge Functions/Storage
+
+Server-side execution via Edge Functions keeps secrets safe and execution auditable.
+
+**Strength Score**: 8/10
+
+-----
+
+## Critical Gaps (Will Bite Without Fixes)
+
+### 1. **Cognitive Load Will Kill Casual Adoption** (P1)
+
+**Problem**: Full S0 ceremony (Mission Draft Card + Plan Preview + Gate warnings) on every request = abandonment friction.
+
+**Fix**: Smart S0 compilation with progressive disclosure
+
+- Auto-compile READ-only flows silently (< $0.10 cost)
+- Collapsed preview cards with one-line summaries
+- Only force full preview when WRITE/TRANSACT or high budget
+- Risk-based disclosure thresholds
+
+**Impact if Ignored**: 60-80% abandonment on first use
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+### 2. **Approval Fatigue is Inevitable** (P1)
+
+**Problem**: Default-gating all WRITE/TRANSACT is correct but unsustainable. Users facing 20 approvals/day will either disable gates or churn.
+
+**Fix**: Tiered gating system
+
+- Scoped approval persistence (approve once per mission)
+- Safe-field allowlists (update title/SEO ✓, update price ✗)
+- Verified adapter trust levels
+- Diff-threshold escalation (price change >5% → gate)
+
+**Impact if Ignored**: 40% disable approvals OR 40% churn within 2 weeks
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+### 3. **Evidence Storage Will Explode Your Costs** (P0)
+
+**Problem**: Snapshotting everything forever = financial disaster.
+
+**Fix**: Storage economics layer
+
+- Hot storage (7-30 days), Warm (90 days), Cold (hash-only)
+- Content-addressed deduplication
+- Hash-only mode by default for low-value snapshots
+- Retention policies per evidence type
+- Pin mechanism for critical evidence
+
+**Impact if Ignored**: $500-2000/month storage costs at modest scale
+
+**Mitigation Effort**: S (3-5 days)
+
+-----
+
+### 4. **No Observability = No Operations at Scale** (P0)
+
+**Problem**: Without MELT (Metrics, Events, Logs, Traces), you cannot answer:
+
+- Which step burned tokens?
+- Which adapter is flaky?
+- Why did the planner choose this path?
+- Where did latency come from?
+
+**Fix**: Run-scoped telemetry
+
+- `trace_id`, `span_id`, `parent_span_id` on all events
+- Token usage, adapter latency, retry count per step
+- Adapter health dashboard (success rate, p95 latency, breaker state)
+
+**Impact if Ignored**: Support queue becomes your monitoring system
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+### 5. **Schema Drift Will Break Your Audit Trail** (P0)
+
+**Problem**: If Receipt.v1 → Receipt.v2 without versioning discipline, old runs become unreadable. Catastrophic for a “proof platform.”
+
+**Fix**: Schema versioning everywhere
+
+- `schema_version` field on receipts, evidence, missions, adapters
+- Versioned renderers in UI
+- Manifest compatibility checks (min/max runtime version)
+- Migration strategy documented
+
+**Impact if Ignored**: Audit trails rot; compliance collapses
+
+**Mitigation Effort**: S (3-5 days)
+
+-----
+
+### 6. **Webhooks Will Duplicate—Guaranteed** (P0)
+
+**Problem**: At-least-once delivery is reality. Without idempotency:
+
+- Same webhook triggers two runs
+- You charge twice / send duplicate emails
+- Your receipts faithfully prove you messed up twice
+
+**Fix**: Webhook reliability layer
+
+- Idempotency key = `hash(source + topic + external_id + payload_hash)`
+- Unique DB constraint on `runs.idempotency_key`
+- Dead Letter Queue (DLQ) for failed ingestions
+- HMAC verification for Shopify/Stripe webhooks
+
+**Impact if Ignored**: Duplicate charges, duplicate notifications, evidence of failure
+
+**Mitigation Effort**: S (3-5 days)
+
+-----
+
+### 7. **Concurrency Conflicts Will Create Chaos** (P1)
+
+**Problem**: Two runs update the same Shopify product/CRM record simultaneously? Without locking/idempotency:
+
+- Data corruption
+- Duplicate operations
+- Evidence that proves you messed up twice
+
+**Fix**: Resource locks + idempotency
+
+- Lock key: `adapter_key + external_resource_id`
+- Optimistic locking default + locks on high-risk ops
+- Idempotency keys on all WRITE/TRANSACT
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+### 8. **Rollback/Compensation is Missing** (P1)
+
+**Problem**: Even with approvals, humans approve bad things. Without rollback:
+
+- Irreversible damage happens
+- “Undo” becomes support hell
+- Trust evaporates
+
+**Fix**: Compensation schema
+
+- Adapters declare `reversible: true/false`
+- `compensate_op_id` for reversible ops
+- `compensation_receipt_id` linking forward/backward
+- UI “Undo” button where applicable
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+## Architectural Gaps
+
+### 1. **Rate Limits + Circuit Breakers Missing from Runtime** (P0)
+
+Manifests declare retry policies and circuit breakers, but the **execution engine doesn’t enforce them yet**.
+
+**Fix**: Runtime enforcement
+
+- Retry with exponential backoff (per manifest `retry_policy`)
+- Circuit breaker state machine (closed → open → half-open)
+- Adapter health tracking in DB (`adapter_health` table)
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+### 2. **Cost Metering is “Nice to Have” But Should Be P0** (P0 for TRANSACT)
+
+Budget previews exist but no actual **usage ledger** enforcement.
+
+**Fix**: Usage ledger
+
+- `usage_ledger` table tracking tokens/tool_calls/storage per run
+- Real-time cost tracking
+- Budget caps enforced at runtime (halt when exceeded)
+
+**Mitigation Effort**: S (3-5 days)
+
+-----
+
+### 3. **Multi-Tenancy RLS Needs Hardening** (P1)
+
+RLS policies are correct but minimal.
+
+**Fix**: Defense-in-depth
+
+- Service role bypass auditing
+- Per-workspace quotas enforced at DB level
+- Connection isolation tests
+- Penetration testing before ToolsAllowed GA
+
+**Mitigation Effort**: M (1-2 weeks)
+
+-----
+
+## Production Hardening Roadmap
+
+### **Phase 0: Pre-Launch (P0 Only) — 3 Weeks**
+
+**Week 1: Storage + Reliability**
+
+- M3.1: Content-addressed storage (S)
+- M3.2: Retention + pinning (S)
+- M5.1: Idempotency enforcement (S)
+- M5.2: HMAC verification (S)
+
+**Week 2: Observability + Resilience**
+
+- M4.1: Trace IDs + spans (M)
+- M4.2: Token tracking (S)
+- M6.1: Retry policies (M)
+- M6.2: Circuit breakers (M)
+
+**Week 3: Schema + UX**
+
+- M7.1: Schema versioning (S)
+- M7.2: Manifest versioning (S)
+- M1.1: Smart S0 compilation (M)
+
+**Ship Criteria**:
+
+- ✓ All P0 items complete
+- ✓ Integration tests pass
+- ✓ Supabase production checklist complete
+- ✓ First 3 adapters (WebAllowed, Slack, Shopify) verified
+
+-----
+
+### **Phase 1: Post-Launch (P1 Items) — 4 Weeks**
+
+**Weeks 4-5: Approval UX**
+
+- M2.1: Scoped approval persistence (S)
+- M2.2: Verified adapter tiers (M)
+- M2.3: Diff-threshold escalation (S)
+- M1.2: Contextual gate messaging (S)
+- M1.3: Mission templates (M)
+
+**Weeks 6-7: Operations**
+
+- M3.3: Hash-only mode (S)
+- M4.3: Adapter health dashboard (M)
+- M5.3: DLQ viewer + replay (S)
+- M7.3: Migration strategy (M)
+
+**Week 8: Rollback**
+
+- M8.1: Reversible flagging (S)
+- M8.2: Compensation execution (M)
+
+-----
+
+### **Phase 2: Scale Prep (P2 Items) — Deferred**
+
+**Do not implement until**:
+
+- 100+ active workspaces
+- 10K+ runs/day
+- Product-market fit validated
+
+-----
+
+## Database Schema Assessment
+
+**Strengths**:
+
+- ✓ Clean multi-tenant design (workspace-scoped)
+- ✓ RLS policies enforcing membership
+- ✓ Schema versioning fields (`schema_version`)
+- ✓ Idempotency key infrastructure (`runs.idempotency_key`)
+- ✓ Audit trail (`events` table with trace/span hierarchy)
+- ✓ Evidence vault (`evidence` table with content hashing)
+
+**Missing/Needs Hardening**:
+
+- Approval grants table (for scoped approval persistence)
+- Adapter health tracking
+- Usage ledger (cost metering)
+- Resource locks (concurrency)
+- Dead letters queue (webhook reliability)
+
+**Grade**: B+ (solid foundation, needs production hardening)
+
+-----
+
+## Adapter Manifests Assessment
+
+**WebAllowed (web.v1)**: Clean, well-scoped
+
+- ✓ Search, fetch, extract operations
+- ✓ Retry policies, circuit breakers
+- ✓ Evidence capture settings
+
+**Slack (slack.v1)**: Good baseline
+
+- ✓ READ (channels.list) + WRITE (chat.postMessage)
+- ✓ Approval required for WRITE
+
+**Shopify (shopify.v1)**: Enterprise-ready structure
+
+- ✓ Admin ops (products.list, products.update)
+- ✓ Webhook ingestion with HMAC verification
+- ✓ Diff preview required for updates
+
+**Grade**: A- (excellent manifests, need runtime enforcement)
+
+-----
+
+## Go-to-Market Assessment
+
+**Positioning**: ★★★★★ (5/5)
+
+- “AI with receipts” is perfect for compliance/legal
+- “Preview before execute” resonates with product/ops
+- NOT leading with “AI” or “autonomous” is smart
+
+**ICP Targeting**: ★★★★☆ (4/5)
+
+- Regulated builders (fintech, healthtech, govtech) = primary
+- AI-first product teams = fast adopters
+- Power individuals/studios = beachhead
+- Missing: explicit vertical plays (e.g., “miniConcierge for Healthcare”)
+
+**Pricing**: ★★★★☆ (4/5)
+
+- Individual ($29-49/mo), Team ($199-499/mo), Enterprise (custom)
+- Boring and credible (good)
+- No usage-based chaos (good)
+- Consider: adapter marketplace take rate as expansion revenue
+
+**Distribution**: ★★★★☆ (4/5)
+
+- Builders → Buyers path is correct
+- Thought leadership angle is strong
+- Missing: partner ecosystem (consultancies, system integrators)
+
+**Launch Sequence**: ★★★★★ (5/5)
+
+- 90-day phased plan is realistic
+- Controlled release (10-25 users) for friction discovery = smart
+- No premature scaling = mature thinking
+
+**Grade**: A (GTM is grounded, not hypey)
+
+-----
+
+## Technical Debt & Risk Register
+
+|Risk                         |Severity|Likelihood|Mitigation Status    |
+|-----------------------------|--------|----------|---------------------|
+|Storage cost explosion       |HIGH    |HIGH      |P0 mitigation defined|
+|Approval fatigue → churn     |HIGH    |HIGH      |P1 mitigation defined|
+|Webhook duplicates           |HIGH    |CERTAIN   |P0 mitigation defined|
+|Schema drift → audit break   |CRITICAL|MEDIUM    |P0 mitigation defined|
+|No observability → ops blind |HIGH    |CERTAIN   |P0 mitigation defined|
+|Concurrency data corruption  |MEDIUM  |MEDIUM    |P1 mitigation defined|
+|Circuit breakers not enforced|MEDIUM  |HIGH      |P0 mitigation defined|
+
+-----
+
+## Success Metrics (Real Ones)
+
+**Ignore vanity metrics. Track**:
+
+- % of executions that go through S0 preview
+- % of WRITE/TRANSACT actions that get revised
+- Time-to-approval
+- Audit export usage
+- Teams that refuse to go back
+
+**Win condition**: Users say “I won’t run tools without this anymore”
+
+-----
+
+## Comparative Analysis
+
+|Dimension       |Typical AI Agent|miniConcierge     |
+|----------------|----------------|------------------|
+|Execution model |Implicit        |Contract-first    |
+|Tool usage      |Ambient         |Declared          |
+|Approvals       |Optional        |Structural        |
+|Audit           |Logs            |Evidence + lineage|
+|Failure handling|Best effort     |Legally replayable|
+|Store safety    |Risky           |First-class       |
+|Trust model     |“Trust me”      |“Here’s proof”    |
+
+-----
+
+## Investment Required
+
+|Phase           |Engineering Weeks|Cost @ $200/hr|Timeline       |
+|----------------|-----------------|--------------|---------------|
+|P0 (pre-launch) |12 person-weeks  |~$96,000      |3 weeks (4 eng)|
+|P1 (post-launch)|16 person-weeks  |~$128,000     |4 weeks (4 eng)|
+|**Total**       |**28 weeks**     |**~$224,000** |**7 weeks**    |
+
+**ROI**: Mitigations pay for themselves in **<13 months** through avoided incidents alone ($209.5K/year expected incident cost without mitigations).
+
+-----
+
+## Final Verdict
+
+### What You Have
+
+A **conceptually excellent** architecture that respects governance, evidence, and separation of concerns. The S0 contract layer, effect classification, receipt protocol, and adapter marketplace are **rare and valuable** in the AI tools space.
+
+### What You’re Missing
+
+**Production hardening**. The delta between “architecturally correct” and “operable at scale” is:
+
+- Observability (P0)
+- Idempotency + DLQ (P0)
+- Retry + breakers (P0)
+- Versioning (P0)
+- Storage economics (P0)
+- Approval fatigue fixes (P1)
+- Rollback/compensation (P1)
+
+### The Path Forward
+
+**Immediate (Week 1-2)**:
+
+1. Implement P0.1 (observability), P0.2 (idempotency), P0.3 (retry/breaker), P0.4 (versioning), P0.5 (storage)
+1. Seed adapters (WebAllowed, Slack, Shopify minimal)
+1. One end-to-end demo: “Track competitor prices → diff → Slack alert (gated)”
+
+**Next (Week 3-4)**:
+
+1. P1.1 approval fatigue fixes
+1. P1.2 rollback hooks (1-2 adapters)
+1. P1.4 cost ledger
+1. First external user testing
+
+**Then Scale**:
+
+1. Adapter marketplace
+1. Mission templates (“packs”)
+1. Multi-workspace production deployment
+
+### Bottom Line
+
+You have **platform-grade thinking** in a prototype-stage codebase. The gap is implementation discipline, not vision.
+
+**Ship the P0 hardening**, and this becomes something genuinely rare: **a tools-enabled agent system that’s actually operable in production.**
+
+The Lovable + Supabase path is viable. The revenue model is grounded. The UX strategy (ChatOnly + cards) is smart.
+
+**Just don’t skip the boring infrastructure work**—that’s what separates “cool demo” from “business that survives contact with reality.”
+
+-----
+
+## Overall Grade: A- (Excellent with Known Gaps)
+
+- **Architecture**: A+
+- **Governance Model**: A+
+- **Evidence/Audit**: A
+- **Implementation Maturity**: B
+- **Production Readiness**: B-
+- **Go-to-Market**: A
+- **Documentation**: A+
+
+**Recommendation**: Allocate 3 weeks (4 engineers) for P0 hardening, then launch with limited beta (10 workspaces). Use beta feedback to prioritize P1 items. This is infrastructure revenue, not consumer churn—build it right.​​​​​​​​​​​​​​​​

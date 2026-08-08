@@ -939,10 +939,10 @@ class DigestCapsule:
     def create_long(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
         """
         Creates the full, detailed longer version of the DIGESTCAPSULE
-        under the unique name OmegaSigmaDigestCapsule.
+        under the unique name DossierCapsule.
         """
         capsule = {
-            "capsule_name": "OmegaSigmaDigestCapsule",
+            "capsule_name": "DossierCapsule",
             "capsule_id": f"CAP-OS-{uuid.uuid4().hex[:8].upper()}",
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "provenance": {

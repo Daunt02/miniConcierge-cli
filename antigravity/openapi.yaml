@@ -1,0 +1,70 @@
+openapi: 3.0.1
+info:
+  title: MiniConcierge API
+  version: v1
+paths:
+  /api/intent/submit:
+    post:
+      summary: Submit a user intent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                intent: { type: string }
+      responses:
+        '200': { description: "Success" }
+        '400': { description: "ProblemDetails" }
+  /api/execution/run/{dagId}:
+    post:
+      summary: Execute a compiled DAG
+      parameters:
+        - name: dagId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: "Success" }
+        '400': { description: "ProblemDetails" }
+  /api/dag/visualize/{executionId}:
+    get:
+      summary: Get DAG visualization state
+      parameters:
+        - name: executionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: "DagVisualizationResponse"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DagVisualizationResponse'
+  /api/memory/query:
+    get:
+      summary: Query memory context
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: class
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [Transient, Session, Persistent]
+      responses:
+        '200': { description: "MemoryQueryResponse" }
+        '400': { description: "ProblemDetails" }
+components:
+  schemas:
+    DagVisualizationResponse:
+      type: object # Matches dag-ir-schema.json

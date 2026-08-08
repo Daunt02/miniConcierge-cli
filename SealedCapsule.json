@@ -1,0 +1,22 @@
+{
+  "version": "1.0",
+  "dagId": "3362fd71-32dd-4af5-817d-e2048cad006d",
+  "intentHash": "5a30982354a872867c6952d7c250bc7b46016ed2a5471ed15b77fa5da9958934",
+  "createdAt": "2026-08-06T13:13:12.129Z",
+  "nodes": [
+    {
+      "nodeId": "n1",
+      "type": "ToolExecution",
+      "action": "generic:run",
+      "inputs": {
+        "intent": "Extract metrics"
+      }
+    }
+  ],
+  "edges": [],
+  "signer": "default_signer",
+  "timestamp": "2026-08-06T13:13:15.971Z",
+  "manifestHash": "e5aaec0dcae4d4aa6c1c9408261f4205238dfb9c07fa8d24aa262222ba692561",
+  "signature": "7b4b9603c7e8527416be470278fb86c65f9e8908e75d90a6231b1fb84323b07b24f0c443a41a51912316d5ae52ccb2fda1ecf0dfb1cd76009121e5a1be67240d",
+  "signed": "true"
+}

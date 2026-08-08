@@ -1,0 +1,220 @@
+Below is a full, production-grade checklist distilled directly from the review you provided.
+This is written as a launch + scale readiness checklist that engineering, product, ops, and governance can all use without interpretation.
+It is intentionally boring, explicit, and enforceable.
+
+miniConcierge v2.33
+Complete Readiness & Hardening Checklist
+Scope: ChatOnly · WebAllowed · ToolsAllowed
+Use this for: Pre-launch sign-off, beta gate, production hardening
+Legend: ⬜ Not Started · 🟡 In Progress · ✅ Complete
+Severity: P0 (Blocker) · P1 (Required) · P2 (Deferred)
+
+A. Core Architectural Invariants (P0 — BLOCKING)
+These must be true at all times, or the platform loses legitimacy.
+⬜ S0 Contract is mandatory for every run (no bypass paths)
+⬜ Mission Draft → Plan/DAG → Gates → Evidence → Execute separation enforced in code
+⬜ Execution cannot occur without an approved contract
+⬜ Contract is immutable post-approval
+⬜ Replay of a completed run reproduces identical steps and artifacts
+⬜ Forking a run creates a new contract + lineage reference
+⬜ No tool invocation exists outside a declared adapter operation
+
+B. Effect System (READ / WRITE / TRANSACT) (P0)
+⬜ Every adapter operation declares an effect class
+⬜ Effect class is enforced at runtime (not just UI)
+⬜ READ operations cannot mutate state (hard guarantee)
+⬜ WRITE operations require explicit approval
+⬜ TRANSACT operations require elevated approval (dual or explicit irreversible warning)
+⬜ Effect level is visible in:
+Plan preview
+Authorization gate
+Receipts
+Audit logs
+⬜ No effect downgrade possible at runtime
+
+C. S0 UX & Cognitive Load Controls (P1)
+⬜ Smart S0 compilation exists
+⬜ READ-only flows auto-compile with collapsed preview
+⬜ WRITE/TRANSACT flows expand full ceremony
+⬜ Risk-based disclosure thresholds implemented
+⬜ One-line plan summaries available
+⬜ Full DAG visible on demand
+⬜ Casual users are not forced through full ceremony for low-risk actions
+
+D. Approval System & Fatigue Mitigation (P1)
+⬜ Approval persistence scoped to:
+Mission
+Adapter
+Resource
+⬜ Approval grants table exists
+⬜ Safe-field allowlists implemented
+⬜ Diff-threshold escalation rules implemented
+⬜ Adapter trust tiers defined (untrusted / verified / first-party)
+⬜ Approval UX clearly distinguishes:
+First-time approval
+Reused scoped approval
+⬜ Users cannot silently disable approvals
+
+E. Evidence Vault & Storage Economics (P0)
+⬜ Content-addressed storage implemented
+⬜ Hash-based deduplication enabled
+⬜ Storage tiers defined:
+Hot (7–30 days)
+Warm (≤90 days)
+Cold (hash-only)
+⬜ Hash-only mode available per evidence type
+⬜ Pin mechanism for critical evidence
+⬜ Retention policies configurable per workspace
+⬜ Evidence deletion represented as tombstones (not erasure)
+⬜ Storage cost monitoring enabled
+
+F. Receipts & Auditability (P0)
+⬜ Every tool call produces a receipt
+⬜ Receipt includes:
+Request hash
+Response hash
+Status
+Evidence pointers
+Schema version
+⬜ Receipts are append-only
+⬜ Receipts are content-addressed
+⬜ Audit export produces complete lineage
+⬜ Evidence → claim → output binding enforced
+⬜ Missing citation invalidates claim
+
+G. Schema Versioning Discipline (P0)
+⬜ schema_version field exists on:
+Missions
+Plans
+Receipts
+Evidence
+Adapter manifests
+⬜ UI renderers are version-aware
+⬜ Backward compatibility rules documented
+⬜ Manifest declares min/max runtime compatibility
+⬜ Schema migration strategy documented
+⬜ Old runs remain readable indefinitely
+
+H. WebAllowed Pipeline Integrity (P0)
+⬜ Web search → fetch → extract pipeline enforced
+⬜ No “context-only” web reads
+⬜ All web content snapshotted
+⬜ Snapshots hashed and stored
+⬜ Conflict detection implemented
+⬜ Credibility hints surfaced
+⬜ Citation builder enforced
+⬜ WebAllowed cannot mutate state under any circumstance
+
+I. Adapter Runtime Enforcement (P0)
+⬜ Retry policies enforced at runtime
+⬜ Exponential backoff implemented
+⬜ Circuit breaker state machine implemented
+⬜ Adapter health tracked:
+Success rate
+Retry count
+p95 latency
+Breaker state
+⬜ Circuit breakers halt execution when open
+⬜ Adapter failures produce receipts
+
+J. Idempotency & Webhook Reliability (P0)
+⬜ Idempotency keys generated for:
+Webhooks
+WRITE ops
+TRANSACT ops
+⬜ Idempotency key = hash(source + topic + external_id + payload_hash)
+⬜ Unique DB constraint on idempotency keys
+⬜ Duplicate runs rejected safely
+⬜ Dead Letter Queue (DLQ) exists
+⬜ DLQ replay UI exists
+⬜ HMAC verification implemented for external webhooks
+
+K. Concurrency & Resource Locking (P1)
+⬜ Resource lock key defined:
+adapter + external_resource_id
+⬜ Optimistic locking default
+⬜ Hard locks on high-risk operations
+⬜ Concurrent WRITE/TRANSACT conflicts detected
+⬜ Conflicts surfaced to user with explanation
+⬜ Evidence records conflicting attempts
+
+L. Rollback & Compensation (P1)
+⬜ Adapters declare reversible: true/false
+⬜ compensate_op_id defined for reversible ops
+⬜ Compensation receipts linked to original receipt
+⬜ UI exposes Undo only when reversible
+⬜ Compensation execution gated
+⬜ Non-reversible ops explicitly marked irreversible
+
+M. Observability & Telemetry (P0)
+⬜ trace_id on every run
+⬜ span_id on every step
+⬜ Parent-child span relationships tracked
+⬜ Token usage tracked per step
+⬜ Tool latency tracked per step
+⬜ Retry count tracked
+⬜ Planner decisions logged
+⬜ Adapter health dashboard exists
+⬜ Ops team can answer “what happened” without guesswork
+
+N. Cost Metering & Budget Enforcement (P0 for TRANSACT)
+⬜ Usage ledger table exists
+⬜ Tracks:
+Tokens
+Tool calls
+Storage
+⬜ Budget preview shown pre-execution
+⬜ Runtime enforcement halts when budget exceeded
+⬜ Cost surfaced per run
+⬜ Workspace quotas enforced
+
+O. Multi-Tenancy & Security (P1)
+⬜ Supabase RLS policies reviewed and tested
+⬜ Service role access audited
+⬜ Workspace isolation tests written
+⬜ Per-workspace quotas enforced at DB layer
+⬜ Penetration testing completed before ToolsAllowed GA
+⬜ Secrets never exposed to client
+
+P. UI & UX Governance (P0)
+⬜ Chat cannot trigger execution
+⬜ Plan preview always precedes execution
+⬜ Authorization feels ceremonial, not casual
+⬜ TRANSACT actions feel heavy and final
+⬜ Evidence is primary output, not summary text
+⬜ Vault feels immutable, not editable
+⬜ No “AI decided” language anywhere
+
+Q. Launch Readiness Gate
+You may launch beta only if:
+✅ All P0 items complete
+🟡 P1 items planned and scheduled
+⬜ Integration tests pass for:
+WebAllowed
+Slack
+Shopify (or equivalent)
+⬜ One end-to-end demo verified:
+
+ “Web search → diff → gated Slack message → receipt”
+⬜ Supabase production checklist complete
+
+R. Post-Launch Monitoring Checklist
+⬜ % of runs revised after preview tracked
+⬜ Approval time tracked
+⬜ Evidence vault growth tracked
+⬜ Adapter failure rate tracked
+⬜ Users disabling approvals monitored
+⬜ Audit exports usage tracked
+
+Final Ship Test (Non-Negotiable)
+Ask this after every run:
+Can we prove exactly what happened, why it happened,
+who approved it, what it cost, and what did not happen?
+If the answer is not an immediate yes → DO NOT SHIP.
+
+Bottom Line
+This checklist is the difference between:
+A clever AI demo
+And a platform that survives audits, incidents, and scale
+miniConcierge already has the hard ideas right.
+This checklist ensures you don’t lose them to implementation drift.

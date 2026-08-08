@@ -1,0 +1,18 @@
+{
+  "run_id": "run-2a685196",
+  "timestamp": "2026-08-06T14:06:18.438130+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpfckmn_uj\\hvm_payload.py",
+  "status": "TIMEOUT",
+  "exit_code": -1,
+  "duration_sec": 1.0222,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "",
+  "stderr": "Execution timed out after 1 seconds.",
+  "trace_hash": "3180e977c1ad3ff8488e9ee058ec8181ed3af545ca046344faf03a50deb264bf",
+  "trace_signature": "36158314b115f0469ba5cd7b60a2eb076c1062be8312e63303a6da8059ea90823b8d71ff47f18bf8356059c7999239e76ec273d910b5f1025d52521e3715a706",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

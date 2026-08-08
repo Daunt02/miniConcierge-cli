@@ -1,0 +1,18 @@
+{
+  "run_id": "run-d74d6ad2",
+  "timestamp": "2026-06-24T03:46:48.868108+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmp782tsrmx\\hvm_payload.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1394,
+  "sandbox_env": {
+    "PATH": "C:\\Program Files\\Git\\mingw64\\bin;C:\\Program Files\\Git\\usr\\bin;C:\\Users\\yumja\\bin;C:\\Users\\yumja\\AppData\\Local\\Microsoft\\WinGet\\Links;C:\\Users\\yumja\\AppData\\Local\\hermes\\node\\bin;C:\\Users\\yumja\\AppData\\Local\\hermes\\hermes-agent\\venv\\Scripts;C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\;C:\\Windows\\System32\\OpenSSH\\;C:\\Program Files (x86)\\NVIDIA Corporation\\PhysX\\Common;C:\\Program Files\\NVIDIA Corporation\\NVIDIA NvDLISR;C:\\ProgramData\\chocolatey\\bin;C:\\Program Files\\Git\\cmd;C:\\Program Files\\dotnet\\;C:\\Program Files\\Amazon\\AWSCLIV2\\;C:\\Program Files\\Azure Data Studio\\bin;C:\\Program Files\\starship\\bin\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\;C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\;C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\;C:\\Program Files\\Docker\\Docker\\resources\\bin;C:\\Program Files\\nodejs\\;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files (x86)\\QuickTime\\QTSystem\\;C:\\Users\\yumja\\AppData\\Local\\hermes\\bin;C:\\Users\\yumja\\AppData\\Local\\agy\\bin;C:\\Users\\yumja\\.local\\bin;C:\\Users\\yumja\\scoop\\shims;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Scripts\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Launcher\\;C:\\Users\\yumja\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\yumja\\.dotnet\\tools;C:\\Users\\yumja\\AppData\\Local\\GitHubDesktop\\bin;C:\\Users\\yumja\\AppData\\Roaming\\npm;C:\\Users\\yumja\\AppData\\Local\\Programs\\Ollama;C:\\Users\\yumja\\AppData\\Local\\Programs\\Antigravity\\bin;C:\\Users\\yumja\\.lmstudio\\bin;C:\\Users\\yumja\\AppData\\Local\\Programs\\MiKTeX\\miktex\\bin\\x64\\;C:\\Users\\yumja\\AppData\\Local\\Programs\\Antigravity IDE\\bin;C:\\Users\\yumja\\AppData\\Local\\Microsoft\\WinGet\\Packages\\BurntSushi.ripgrep.MSVC_Microsoft.Winget.Source_8wekyb3d8bbwe\\ripgrep-15.1.0-x86_64-pc-windows-msvc;C:\\Users\\yumja\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.1-full_build\\bin",
+    "PYTHONUTF8": "1",
+    "HVM_SANDBOXED": "1"
+  },
+  "stdout": "",
+  "stderr": "",
+  "trace_hash": "bffd34555e82de1ca8a007bc4c6cdcbfc95fed7e66f8a737c52f9e84f9156ab1",
+  "trace_signature": "74f86d586857e6b62e54617fbdb934435fb5b7e1e92857bc3d3efeebaa9afab970c7978b2ea4dce3aeaa7c15f0a11b18d9e8bcd93e1c2619937e25f2bfc5700c",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

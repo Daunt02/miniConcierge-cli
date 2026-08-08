@@ -1,0 +1,1647 @@
+Alright. No mysticism. No over-expansion.
+This is the miniConcierge v2.35 MVP Specification — the smallest deterministic, enforceable, monetizable kernel.
+This is the version that actually ships.
+
+miniConcierge v2.35 — MVP SPECIFICATION
+1. Executive Definition
+miniConcierge v2.35 MVP is:
+A deterministic intake and execution kernel that converts structured evidence + a named runtime contract into a sealed, replayable capsule with receipts.
+It is NOT:
+A swarm framework
+A multi-agent marketplace
+A blockchain runtime
+A live collaboration system
+A general AI operating system
+Those are later layers.
+
+2. Core Architectural Philosophy
+v2.35 MVP is built on 5 invariants:
+Naming is a runtime contract.
+All inputs are evidence.
+All actions produce receipts.
+All execution is policy-bound by Sentinel.
+All outputs are sealed capsules.
+If any of these fail, v2.35 is not valid.
+
+3. Runtime Architecture Overview
+miniConcierge v2.35 MVP contains exactly 6 components:
+Portal Contract Engine (Naming Layer)
+Evidence Bundle Engine
+CabDriver (Structured Intake Planner)
+Sentinel (Policy Enforcement Gateway)
+BusDriver (Deterministic Executor)
+Capsule Engine (Sealing + Replay)
+Everything else is out of scope for MVP.
+
+4. Portal Contract System (Naming Layer)
+4.1 Canonical Portal Name Format
+miniConcierge v2.35 <Mode> [+ Flag] [+ Flag]
+Supported Modes (MVP)
+ChatOnly
+WebAllowed
+ToolsAllowed
+No other modes allowed in MVP.
+
+4.2 Example Valid Names
+miniConcierge v2.35 ChatOnly
+miniConcierge v2.35 ChatOnly + WebAllowed
+miniConcierge v2.35 ChatOnly + ToolsAllowed
+
+4.3 Contract Properties Derived From Name
+From the canonical name, runtime config is derived:
+
+4.4 No Silent Drift Rule
+Must pass:
+name → config → name (identical)
+config → name → config (identical)
+If not, build fails.
+
+5. Evidence Bundle Specification (v0)
+All runtime inputs are evidence.
+5.1 Evidence Schema
+Each evidence item:
+{
+  id: string,
+  type: "text" | "url" | "file_ref" | "image_ref",
+  content: string,
+  metadata: object,
+  hash: string
+}
+
+5.2 Bundle Structure
+{
+  bundle_id: string,
+  version: "v0",
+  items: [EvidenceItem],
+  bundle_hash: string
+}
+
+5.3 Hashing Rules
+Normalize content
+Stable sort items by id
+Hash each item
+Hash bundle from ordered item hashes
+Hash must be reproducible.
+
+6. Effect Model (Policy Layer)
+All actions are categorized as:
+READ
+WRITE
+TRANSACT
+
+6.1 Effect Ceiling by Mode
+TRANSACT is disabled in MVP.
+
+7. Sentinel (Non-Bypassable Enforcement)
+Sentinel is the mandatory gateway for:
+Web fetch
+File write outside capsule directory
+Tool execution
+7.1 Sentinel Request Format
+Sentinel.request({
+  action: string,
+  effect: READ | WRITE | TRANSACT,
+  metadata: object
+})
+Returns:
+{
+  allowed: boolean,
+  reason: string,
+  receipt_id: string
+}
+
+7.2 Sentinel Requirements
+Deny by default
+Every request produces a receipt
+Cannot be bypassed
+Direct tool imports outside Sentinel forbidden
+
+8. CabDriver (Structured Intake Planner)
+CabDriver converts:
+Evidence Bundle + Portal Contract
+→ IntakePlan
+
+8.1 IntakePlan Schema
+{
+  plan_id: string,
+  steps: [
+    {
+      step_id: string,
+      description: string,
+      required_evidence_ids: [],
+      allowed_effects: [],
+      output_schema: object
+    }
+  ],
+  plan_hash: string
+}
+Plan must be deterministic.
+No random ordering.
+No implicit state.
+
+9. BusDriver (Deterministic Execution Engine)
+BusDriver executes IntakePlan step-by-step.
+For each step:
+Validate allowed effects
+Execute task
+Generate output
+Emit receipt
+Append to capsule
+
+9.1 Determinism Requirements
+Stable serialization
+Version-stamped prompt templates
+No randomness
+Explicit step order
+Same inputs must produce same plan + outputs.
+
+10. Receipt System
+Every action emits a receipt.
+10.1 Receipt Schema
+{
+  receipt_id: string,
+  timestamp: ISO8601,
+  action: string,
+  effect: READ | WRITE | TRANSACT,
+  allowed: boolean,
+  reason: string,
+  evidence_refs: [],
+  step_id: string
+}
+No action without receipt.
+
+11. Capsule Specification (v0)
+A capsule is the final sealed execution artifact.
+
+11.1 Capsule Structure
+{
+  capsule_version: "v0",
+  portal_contract: { canonical_name, config },
+  evidence_bundle_hash: string,
+  intake_plan: object,
+  outputs: object,
+  receipts: [],
+  runtime_metadata: {
+    engine_version,
+    timestamp
+  },
+  capsule_hash: string
+}
+
+11.2 Capsule Hash Formula
+Hash over stable serialization of:
+portal_contract
+evidence_bundle_hash
+intake_plan
+outputs
+receipts
+Must be reproducible.
+
+12. Replay Engine
+Command:
+replay --capsule capsule.json
+Must:
+Reconstruct environment
+Re-run plan
+Recompute capsule_hash
+Compare
+Output:
+PASS (identical hash)
+FAIL (diff report)
+
+13. Diff Engine
+Compares two capsules.
+Reports differences in:
+Evidence
+Plan
+Outputs
+Receipts
+No silent deltas allowed.
+
+14. Operator Report
+Human-readable summary auto-generated.
+Must include:
+Portal name
+Evidence summary
+Timeline of steps
+Denied actions (and why)
+Final outputs
+Suggested next steps
+
+15. CLI Surface (MVP)
+Required commands:
+lint --portal "<name>"
+ingest --evidence bundle.json
+run --portal "<name>" --evidence bundle.json
+replay --capsule capsule.json
+diff capsuleA.json capsuleB.json
+No additional surface required.
+
+16. Monetizable Mission Pack (Required for Launch)
+MVP must ship with at least one mission pack:
+Example: Proposal Forge
+Mission Pack includes:
+Portal contract template
+Evidence intake template
+Output template
+Example capsule
+
+17. QA Gate Conditions (Launch Blockers)
+Launch is blocked if:
+Name ↔ config round-trip fails
+Evidence hashing unstable
+Sentinel bypass possible
+Replay fails determinism test
+Capsule sealing unstable
+No monetizable mission included
+
+18. Explicit Non-Goals (MVP)
+The following are intentionally excluded:
+Blockchain anchoring
+Multi-user concurrency
+Live streaming
+Agent swarms
+Adapter marketplace
+HDC layers
+RAG layers
+MCP layers
+3D UI cockpit
+Governance modules
+Those are v2.36+.
+
+19. End State of v2.35 MVP
+When complete, miniConcierge is:
+Deterministic
+Policy-enforced
+Replayable
+Sealed
+Monetizable
+It is no longer conceptual.
+It is a minimal execution machine.
+
+If you want next, we can produce:
+A full directory structure
+The complete JSON schemas
+A C# .NET 8 implementation scaffold
+Or a Python-first runtime scaffold
+Choose the stack and we build it properly.
+Below is a full v2.35 MVP directory structure plus the complete JSON Schemas (PortalConfig, PortalName, EvidenceBundle, IntakePlan, Receipt, Capsule, OperatorReport, ReplayResult, DiffReport, MissionPack). This is intentionally tight: it ships.
+
+1) Full directory structure (miniConcierge v2.35 MVP)
+miniconcierge/
+  README.md
+  LICENSE
+  .gitignore
+
+  docs/
+    00-overview.md
+    01-quickstart.md
+    02-portal-naming.md
+    03-evidence-bundles.md
+    04-sentinel-policy.md
+    05-capsules-and-replay.md
+    06-mission-packs.md
+    07-qa-gates.md
+
+  schemas/
+    portal-name.schema.json
+    portal-config.schema.json
+    evidence-item.schema.json
+    evidence-bundle.schema.json
+    intake-step.schema.json
+    intake-plan.schema.json
+    receipt.schema.json
+    capsule.schema.json
+    operator-report.schema.json
+    replay-result.schema.json
+    diff-report.schema.json
+    mission-pack.schema.json
+
+  examples/
+    portals/
+      v2.35.chatonly.portal.json
+      v2.35.chatonly-weballowed.portal.json
+      v2.35.chatonly-toolsallowed.portal.json
+
+    evidence/
+      proposal-forge.bundle.json
+      resume-pack.bundle.json
+      lead-pack.bundle.json
+
+    plans/
+      proposal-forge.plan.json
+
+    capsules/
+      proposal-forge.capsule.json
+
+    reports/
+      proposal-forge.report.json
+
+    missions/
+      proposal-forge.mission.json
+      resume-pack.mission.json
+      lead-pack.mission.json
+
+  runtime/
+    config/
+      engine.json
+      logging.json
+
+    policies/
+      sentinel.default.policy.json
+      sentinel.weballowed.policy.json
+      sentinel.toolsallowed.policy.json
+
+    templates/
+      prompts/
+        cabdriver.intakeplan.md
+        busdriver.step.md
+      outputs/
+        proposal-forge.output.md
+        resume-pack.output.md
+        lead-pack.output.md
+      reports/
+        operator-report.md
+
+  src/
+    MiniConcierge.Core/
+      MiniConcierge.Core.csproj
+      Contracts/
+        PortalName.cs
+        PortalConfig.cs
+        EvidenceItem.cs
+        EvidenceBundle.cs
+        IntakePlan.cs
+        Receipt.cs
+        Capsule.cs
+        OperatorReport.cs
+        ReplayResult.cs
+        DiffReport.cs
+        MissionPack.cs
+
+      Engine/
+        Canonicalization/
+          PortalNameParser.cs
+          PortalNameNormalizer.cs
+          StableStringify.cs
+
+        Hashing/
+          HashService.cs
+          EvidenceHasher.cs
+          CapsuleSealer.cs
+
+        Lint/
+          PortalLintService.cs
+          LintFindings.cs
+
+        Evidence/
+          EvidenceIngestService.cs
+          EvidenceStore.cs
+
+        Sentinel/
+          SentinelService.cs
+          SentinelPolicy.cs
+          SentinelDecision.cs
+          SentinelReceiptEmitter.cs
+
+        CabDriver/
+          CabDriverService.cs
+          IntakePlanBuilder.cs
+
+        BusDriver/
+          BusDriverService.cs
+          StepExecutor.cs
+          StepContext.cs
+
+        Capsules/
+          CapsuleStore.cs
+          ReplayRunner.cs
+          DiffEngine.cs
+          ReportGenerator.cs
+
+        Missions/
+          MissionPackRunner.cs
+
+      Tests/
+        Core.UnitTests/
+          Core.UnitTests.csproj
+          PortalRoundTripTests.cs
+          EvidenceHashStabilityTests.cs
+          SentinelBypassTests.cs
+          CapsuleSealReplayTests.cs
+          DiffEngineTests.cs
+
+    MiniConcierge.Cli/
+      MiniConcierge.Cli.csproj
+      Commands/
+        LintCommand.cs
+        IngestCommand.cs
+        RunCommand.cs
+        ReplayCommand.cs
+        DiffCommand.cs
+        MissionCommand.cs
+      Program.cs
+
+  data/
+    evidence_store/
+      .gitkeep
+    capsule_store/
+      .gitkeep
+    report_store/
+      .gitkeep
+    receipt_ledger/
+      .gitkeep
+
+  tools/
+    install.sh
+    validate-schemas.sh
+    demo.sh
+
+  .github/
+    workflows/
+      ci.yml
+Notes (MVP discipline):
+schemas/ are the source of truth.
+examples/ are the demo data and golden tests.
+runtime/policies/ are Sentinel policy profiles keyed off portal flags.
+data/ is local persistent storage (you can swap to SQLite later).
+
+2) Complete JSON Schemas (v2.35 MVP)
+All schemas use JSON Schema 2020-12.
+IDs assume local usage; adjust $id if you publish.
+
+2.1
+portal-name.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/portal-name.schema.json",
+  "title": "PortalName (miniConcierge v2.35 MVP)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["system", "version", "mode", "flags", "canonical_name"],
+  "properties": {
+    "system": { "type": "string", "const": "miniConcierge" },
+    "version": { "type": "string", "const": "v2.35" },
+    "mode": { "type": "string", "enum": ["ChatOnly"] },
+    "flags": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["WebAllowed", "ToolsAllowed"] },
+      "uniqueItems": true,
+      "default": []
+    },
+    "canonical_name": {
+      "type": "string",
+      "pattern": "^miniConcierge v2\\.35 ChatOnly( \\+ (WebAllowed|ToolsAllowed))*( \\+ (WebAllowed|ToolsAllowed))*$"
+    }
+  }
+}
+MVP note: mode fixed to ChatOnly; flags add capability.
+
+2.2
+portal-config.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/portal-config.schema.json",
+  "title": "PortalConfig (derived from PortalName)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "portal_id",
+    "portal_name",
+    "deterministic",
+    "effect_ceiling",
+    "sentinel_required",
+    "allowed",
+    "policy_profile",
+    "created_utc"
+  ],
+  "properties": {
+    "portal_id": { "type": "string", "minLength": 8 },
+    "portal_name": { "$ref": "portal-name.schema.json" },
+    "deterministic": { "type": "boolean", "const": true },
+    "effect_ceiling": {
+      "type": "string",
+      "enum": ["READ_ONLY", "READ_WEB", "READ_WRITE_RESTRICTED"]
+    },
+    "sentinel_required": { "type": "boolean", "const": true },
+    "allowed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["web", "tools", "local_write"],
+      "properties": {
+        "web": { "type": "boolean" },
+        "tools": { "type": "boolean" },
+        "local_write": { "type": "boolean", "const": true }
+      }
+    },
+    "policy_profile": {
+      "type": "string",
+      "enum": [
+        "sentinel.default",
+        "sentinel.weballowed",
+        "sentinel.toolsallowed"
+      ]
+    },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "notes": { "type": "string" }
+  }
+}
+
+2.3
+evidence-item.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/evidence-item.schema.json",
+  "title": "EvidenceItem",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "content", "content_hash", "metadata"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9._-]{3,64}$" },
+    "type": { "type": "string", "enum": ["text", "url", "file_ref", "image_ref"] },
+    "content": { "type": "string", "minLength": 1 },
+    "content_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "source": { "type": "string" },
+        "mime": { "type": "string" },
+        "created_utc": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
+
+2.4
+evidence-bundle.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/evidence-bundle.schema.json",
+  "title": "EvidenceBundle v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bundle_id", "bundle_version", "items", "bundle_hash", "created_utc"],
+  "properties": {
+    "bundle_id": { "type": "string", "minLength": 8 },
+    "bundle_version": { "type": "string", "const": "v0" },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "evidence-item.schema.json" }
+    },
+    "bundle_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    }
+  }
+}
+
+2.5
+intake-step.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intake-step.schema.json",
+  "title": "IntakeStep",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "step_id",
+    "description",
+    "required_evidence_ids",
+    "allowed_effects",
+    "output_contract"
+  ],
+  "properties": {
+    "step_id": { "type": "string", "pattern": "^[A-Z0-9_-]{3,32}$" },
+    "description": { "type": "string", "minLength": 3 },
+    "required_evidence_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "allowed_effects": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["READ", "WRITE"] },
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "output_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "fields"],
+      "properties": {
+        "format": { "type": "string", "enum": ["markdown", "json", "text"] },
+        "fields": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}
+
+2.6
+intake-plan.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intake-plan.schema.json",
+  "title": "IntakePlan v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plan_id", "plan_version", "steps", "plan_hash", "created_utc"],
+  "properties": {
+    "plan_id": { "type": "string", "minLength": 8 },
+    "plan_version": { "type": "string", "const": "v0" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "intake-step.schema.json" }
+    },
+    "plan_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "created_utc": { "type": "string", "format": "date-time" }
+  }
+}
+
+2.7
+receipt.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/receipt.schema.json",
+  "title": "Receipt v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "receipt_id",
+    "timestamp_utc",
+    "action",
+    "effect",
+    "allowed",
+    "reason",
+    "step_id",
+    "evidence_refs"
+  ],
+  "properties": {
+    "receipt_id": { "type": "string", "minLength": 8 },
+    "timestamp_utc": { "type": "string", "format": "date-time" },
+    "action": { "type": "string", "minLength": 2 },
+    "effect": { "type": "string", "enum": ["READ", "WRITE", "TRANSACT"] },
+    "allowed": { "type": "boolean" },
+    "reason": { "type": "string" },
+    "step_id": { "type": "string" },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "metadata": { "type": "object", "additionalProperties": true }
+  }
+}
+
+2.8
+capsule.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/capsule.schema.json",
+  "title": "Capsule v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capsule_id",
+    "capsule_version",
+    "portal_config",
+    "evidence_bundle_hash",
+    "intake_plan",
+    "outputs",
+    "receipts",
+    "runtime_metadata",
+    "capsule_hash"
+  ],
+  "properties": {
+    "capsule_id": { "type": "string", "minLength": 8 },
+    "capsule_version": { "type": "string", "const": "v0" },
+    "portal_config": { "$ref": "portal-config.schema.json" },
+    "evidence_bundle_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "intake_plan": { "$ref": "intake-plan.schema.json" },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "receipts": {
+      "type": "array",
+      "items": { "$ref": "receipt.schema.json" }
+    },
+    "runtime_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine_version", "timestamp_utc"],
+      "properties": {
+        "engine_version": { "type": "string", "minLength": 1 },
+        "timestamp_utc": { "type": "string", "format": "date-time" },
+        "build_commit": { "type": "string" }
+      }
+    },
+    "capsule_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+  }
+}
+
+2.9
+operator-report.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/operator-report.schema.json",
+  "title": "OperatorReport v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report_id",
+    "capsule_id",
+    "portal_canonical_name",
+    "summary",
+    "timeline",
+    "denials",
+    "deliverables",
+    "created_utc"
+  ],
+  "properties": {
+    "report_id": { "type": "string", "minLength": 8 },
+    "capsule_id": { "type": "string", "minLength": 8 },
+    "portal_canonical_name": { "type": "string" },
+    "summary": { "type": "string" },
+    "timeline": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["timestamp_utc", "event"],
+        "properties": {
+          "timestamp_utc": { "type": "string", "format": "date-time" },
+          "event": { "type": "string" }
+        }
+      }
+    },
+    "denials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action", "reason", "how_to_allow"],
+        "properties": {
+          "action": { "type": "string" },
+          "reason": { "type": "string" },
+          "how_to_allow": { "type": "string" }
+        }
+      }
+    },
+    "deliverables": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "created_utc": { "type": "string", "format": "date-time" }
+  }
+}
+
+2.10
+replay-result.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/replay-result.schema.json",
+  "title": "ReplayResult v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capsule_id", "replayed_hash", "original_hash", "status", "created_utc"],
+  "properties": {
+    "capsule_id": { "type": "string" },
+    "replayed_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "original_hash": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+    "status": { "type": "string", "enum": ["PASS", "FAIL"] },
+    "diff_report_ref": { "type": "string" },
+    "created_utc": { "type": "string", "format": "date-time" }
+  }
+}
+
+2.11
+diff-report.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/diff-report.schema.json",
+  "title": "DiffReport v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["diff_id", "capsule_a", "capsule_b", "sections", "created_utc"],
+  "properties": {
+    "diff_id": { "type": "string", "minLength": 8 },
+    "capsule_a": { "type": "string" },
+    "capsule_b": { "type": "string" },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["area", "changes"],
+        "properties": {
+          "area": { "type": "string", "enum": ["evidence", "plan", "outputs", "receipts"] },
+          "changes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "created_utc": { "type": "string", "format": "date-time" }
+  }
+}
+
+2.12
+mission-pack.schema.json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/mission-pack.schema.json",
+  "title": "MissionPack v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mission_id",
+    "mission_version",
+    "name",
+    "portal_canonical_name",
+    "evidence_requirements",
+    "deliverable_contract",
+    "acceptance_checks"
+  ],
+  "properties": {
+    "mission_id": { "type": "string", "minLength": 8 },
+    "mission_version": { "type": "string", "const": "v0" },
+    "name": { "type": "string", "minLength": 3 },
+    "portal_canonical_name": { "type": "string" },
+    "evidence_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "type", "description"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string", "enum": ["text", "url", "file_ref", "image_ref"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "deliverable_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "required_sections"],
+      "properties": {
+        "format": { "type": "string", "enum": ["markdown", "json", "text"] },
+        "required_sections": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      }
+    },
+    "acceptance_checks": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 3
+    }
+  }
+}
+
+Quick correction (important)
+In the earlier MVP spec, I said TRANSACT is disabled. The receipt schema still allows TRANSACT as a category, but Sentinel should always deny it in v2.35 MVP. That’s good: you can record attempted TRANSACT events without ever allowing them.
+
+If you want the next step, I can also generate:
+example JSON files for proposal-forge.bundle.json, proposal-forge.plan.json, and a fully valid proposal-forge.capsule.json that passes these schemas.
+Below are ready-to-drop example JSON files that conform to the schemas I gave you.
+I’m giving you a complete “Proposal Forge” demo set plus the 3 portal configs.
+(IDs + hashes are syntactically valid 64-hex; they’re placeholders unless you recompute them in code.)
+
+examples/portals/v2.35.chatonly.portal.json
+{
+  "portal_id": "portal_chatonly_001",
+  "portal_name": {
+    "system": "miniConcierge",
+    "version": "v2.35",
+    "mode": "ChatOnly",
+    "flags": [],
+    "canonical_name": "miniConcierge v2.35 ChatOnly"
+  },
+  "deterministic": true,
+  "effect_ceiling": "READ_ONLY",
+  "sentinel_required": true,
+  "allowed": {
+    "web": false,
+    "tools": false,
+    "local_write": true
+  },
+  "policy_profile": "sentinel.default",
+  "created_utc": "2026-02-08T22:10:00Z",
+  "notes": "MVP base portal: ChatOnly + READ_ONLY. No web/tools."
+}
+
+examples/portals/v2.35.chatonly-weballowed.portal.json
+{
+  "portal_id": "portal_chatonly_web_001",
+  "portal_name": {
+    "system": "miniConcierge",
+    "version": "v2.35",
+    "mode": "ChatOnly",
+    "flags": ["WebAllowed"],
+    "canonical_name": "miniConcierge v2.35 ChatOnly + WebAllowed"
+  },
+  "deterministic": true,
+  "effect_ceiling": "READ_WEB",
+  "sentinel_required": true,
+  "allowed": {
+    "web": true,
+    "tools": false,
+    "local_write": true
+  },
+  "policy_profile": "sentinel.weballowed",
+  "created_utc": "2026-02-08T22:10:00Z",
+  "notes": "MVP optional portal: web reads allowed only via Sentinel."
+}
+
+examples/portals/v2.35.chatonly-toolsallowed.portal.json
+{
+  "portal_id": "portal_chatonly_tools_001",
+  "portal_name": {
+    "system": "miniConcierge",
+    "version": "v2.35",
+    "mode": "ChatOnly",
+    "flags": ["ToolsAllowed"],
+    "canonical_name": "miniConcierge v2.35 ChatOnly + ToolsAllowed"
+  },
+  "deterministic": true,
+  "effect_ceiling": "READ_WRITE_RESTRICTED",
+  "sentinel_required": true,
+  "allowed": {
+    "web": false,
+    "tools": true,
+    "local_write": true
+  },
+  "policy_profile": "sentinel.toolsallowed",
+  "created_utc": "2026-02-08T22:10:00Z",
+  "notes": "MVP optional portal: restricted local write/tooling only via Sentinel."
+}
+
+Proposal Forge Example Set
+examples/missions/proposal-forge.mission.json
+{
+  "mission_id": "mission_proposal_forge_001",
+  "mission_version": "v0",
+  "name": "Proposal Forge Pack",
+  "portal_canonical_name": "miniConcierge v2.35 ChatOnly",
+  "evidence_requirements": [
+    {
+      "id": "client_notes",
+      "type": "text",
+      "description": "Raw client notes, constraints, budget hints, desired outcomes."
+    },
+    {
+      "id": "current_assets",
+      "type": "text",
+      "description": "Existing links/assets (site URL, repo URL, docs links) pasted as text."
+    },
+    {
+      "id": "comparables",
+      "type": "text",
+      "description": "Competitors/examples: 3–5 links or descriptions."
+    }
+  ],
+  "deliverable_contract": {
+    "format": "markdown",
+    "required_sections": [
+      "Executive Summary",
+      "Goals & Success Criteria",
+      "Scope (In/Out)",
+      "Deliverables",
+      "Timeline",
+      "Assumptions & Risks",
+      "Pricing Options",
+      "Next Steps"
+    ]
+  },
+  "acceptance_checks": [
+    "Contains all required sections in deliverable_contract.required_sections",
+    "Includes explicit 'Out of Scope' items",
+    "Includes at least 2 pricing options with rationale"
+  ]
+}
+
+examples/evidence/proposal-forge.bundle.json
+{
+  "bundle_id": "bundle_proposal_forge_001",
+  "bundle_version": "v0",
+  "items": [
+    {
+      "id": "client_notes",
+      "type": "text",
+      "content": "Client wants a small web app MVP in 4-6 weeks. Must include login, dashboard, basic CRUD for listings, and an admin view. Budget target: $3k-$6k. They prefer Vue frontend, .NET backend. Must be mobile-friendly. Wants a proposal by tomorrow.",
+      "content_hash": "a3b1c9d8f0e7a1c2b3d4e5f60718293a4b5c6d7e8f90123456789abcdef01234",
+      "metadata": {
+        "source": "notes",
+        "mime": "text/plain",
+        "created_utc": "2026-02-08T22:00:00Z"
+      }
+    },
+    {
+      "id": "current_assets",
+      "type": "text",
+      "content": "Existing assets: a rough Figma link (not shared here), and a basic domain name purchased. No existing backend. They have a logo and two brand colors. They want Stripe later but not in MVP.",
+      "content_hash": "b4c2d1e0f9a8b7c6d5e40312233445566778899aabbccddeeff00112233445566",
+      "metadata": {
+        "source": "client_email",
+        "mime": "text/plain",
+        "created_utc": "2026-02-08T22:01:00Z"
+      }
+    },
+    {
+      "id": "comparables",
+      "type": "text",
+      "content": "Comparable examples: (1) Simple SaaS dashboard layout with cards + tables. (2) Admin panel style with sidebar nav and activity logs. (3) Mobile-first CRUD experience similar to a lightweight marketplace.",
+      "content_hash": "c5d3e2f1a0b9c8d7e6f51234567890abcdef0123456789abcdef0123456789ab",
+      "metadata": {
+        "source": "operator",
+        "mime": "text/plain",
+        "created_utc": "2026-02-08T22:02:00Z"
+      }
+    }
+  ],
+  "bundle_hash": "d6e4f3a2b1c0d9e8f7a61234567890abcdef0123456789abcdef0123456789cd",
+  "created_utc": "2026-02-08T22:05:00Z",
+  "tags": ["proposal-forge", "demo", "v2.35"]
+}
+
+examples/plans/proposal-forge.plan.json
+{
+  "plan_id": "plan_proposal_forge_001",
+  "plan_version": "v0",
+  "steps": [
+    {
+      "step_id": "S01_PARSE",
+      "description": "Parse client notes and extract goals, constraints, timeline, and implied deliverables.",
+      "required_evidence_ids": ["client_notes"],
+      "allowed_effects": ["READ"],
+      "output_contract": {
+        "format": "json",
+        "fields": ["goals", "constraints", "timeline_guess", "deliverables_guess"]
+      }
+    },
+    {
+      "step_id": "S02_SCOPE",
+      "description": "Define explicit scope: in-scope vs out-of-scope; identify risks and assumptions.",
+      "required_evidence_ids": ["client_notes", "current_assets"],
+      "allowed_effects": ["READ"],
+      "output_contract": {
+        "format": "json",
+        "fields": ["in_scope", "out_of_scope", "assumptions", "risks"]
+      }
+    },
+    {
+      "step_id": "S03_PACKAGE",
+      "description": "Generate proposal markdown using mission template: summary, scope, deliverables, timeline, pricing options, next steps.",
+      "required_evidence_ids": ["client_notes", "current_assets", "comparables"],
+      "allowed_effects": ["READ", "WRITE"],
+      "output_contract": {
+        "format": "markdown",
+        "fields": ["proposal_md"]
+      }
+    }
+  ],
+  "plan_hash": "e7f5a4b3c2d1e0f9a81234567890abcdef0123456789abcdef0123456789ef",
+  "created_utc": "2026-02-08T22:06:00Z"
+}
+
+examples/reports/proposal-forge.report.json
+{
+  "report_id": "report_proposal_forge_001",
+  "capsule_id": "capsule_proposal_forge_001",
+  "portal_canonical_name": "miniConcierge v2.35 ChatOnly",
+  "summary": "Generated a client-ready proposal pack from 3 evidence items. No external tools used. All writes limited to capsule output.",
+  "timeline": [
+    { "timestamp_utc": "2026-02-08T22:07:00Z", "event": "Loaded portal contract and validated naming." },
+    { "timestamp_utc": "2026-02-08T22:07:05Z", "event": "Ingested evidence bundle and verified hashes." },
+    { "timestamp_utc": "2026-02-08T22:07:15Z", "event": "CabDriver produced IntakePlan v0." },
+    { "timestamp_utc": "2026-02-08T22:07:30Z", "event": "BusDriver executed steps S01_PARSE, S02_SCOPE, S03_PACKAGE." },
+    { "timestamp_utc": "2026-02-08T22:08:10Z", "event": "Sealed capsule and generated operator report." }
+  ],
+  "denials": [
+    {
+      "action": "TRANSACT:external_payment",
+      "reason": "TRANSACT effects are disabled in v2.35 MVP.",
+      "how_to_allow": "Upgrade to v2.36+ with TRANSACT-enabled portal + audited adapter."
+    }
+  ],
+  "deliverables": [
+    "outputs.proposal_md",
+    "outputs.scope_json",
+    "outputs.parse_json"
+  ],
+  "created_utc": "2026-02-08T22:08:15Z"
+}
+
+examples/capsules/proposal-forge.capsule.json
+{
+  "capsule_id": "capsule_proposal_forge_001",
+  "capsule_version": "v0",
+  "portal_config": {
+    "portal_id": "portal_chatonly_001",
+    "portal_name": {
+      "system": "miniConcierge",
+      "version": "v2.35",
+      "mode": "ChatOnly",
+      "flags": [],
+      "canonical_name": "miniConcierge v2.35 ChatOnly"
+    },
+    "deterministic": true,
+    "effect_ceiling": "READ_ONLY",
+    "sentinel_required": true,
+    "allowed": {
+      "web": false,
+      "tools": false,
+      "local_write": true
+    },
+    "policy_profile": "sentinel.default",
+    "created_utc": "2026-02-08T22:10:00Z",
+    "notes": "MVP base portal: ChatOnly + READ_ONLY. No web/tools."
+  },
+  "evidence_bundle_hash": "d6e4f3a2b1c0d9e8f7a61234567890abcdef0123456789abcdef0123456789cd",
+  "intake_plan": {
+    "plan_id": "plan_proposal_forge_001",
+    "plan_version": "v0",
+    "steps": [
+      {
+        "step_id": "S01_PARSE",
+        "description": "Parse client notes and extract goals, constraints, timeline, and implied deliverables.",
+        "required_evidence_ids": ["client_notes"],
+        "allowed_effects": ["READ"],
+        "output_contract": {
+          "format": "json",
+          "fields": ["goals", "constraints", "timeline_guess", "deliverables_guess"]
+        }
+      },
+      {
+        "step_id": "S02_SCOPE",
+        "description": "Define explicit scope: in-scope vs out-of-scope; identify risks and assumptions.",
+        "required_evidence_ids": ["client_notes", "current_assets"],
+        "allowed_effects": ["READ"],
+        "output_contract": {
+          "format": "json",
+          "fields": ["in_scope", "out_of_scope", "assumptions", "risks"]
+        }
+      },
+      {
+        "step_id": "S03_PACKAGE",
+        "description": "Generate proposal markdown using mission template: summary, scope, deliverables, timeline, pricing options, next steps.",
+        "required_evidence_ids": ["client_notes", "current_assets", "comparables"],
+        "allowed_effects": ["READ", "WRITE"],
+        "output_contract": {
+          "format": "markdown",
+          "fields": ["proposal_md"]
+        }
+      }
+    ],
+    "plan_hash": "e7f5a4b3c2d1e0f9a81234567890abcdef0123456789abcdef0123456789ef",
+    "created_utc": "2026-02-08T22:06:00Z"
+  },
+  "outputs": {
+    "parse_json": {
+      "goals": [
+        "Deliver a small web app MVP",
+        "Mobile-friendly UX",
+        "Login + dashboard + listings CRUD",
+        "Admin view for management"
+      ],
+      "constraints": [
+        "4-6 week target timeline",
+        "$3k-$6k target budget",
+        ".NET backend + Vue frontend preferred",
+        "Stripe explicitly out of MVP"
+      ],
+      "timeline_guess": "4-6 weeks",
+      "deliverables_guess": [
+        "Auth (login/logout)",
+        "Dashboard UI",
+        "Listings CRUD",
+        "Admin panel",
+        "Deployment guidance"
+      ]
+    },
+    "scope_json": {
+      "in_scope": [
+        "Authentication (basic login)",
+        "Dashboard layout",
+        "Listings CRUD (create/read/update/delete)",
+        "Admin view (manage listings + basic logs)"
+      ],
+      "out_of_scope": [
+        "Stripe payments integration",
+        "Complex roles/permissions beyond admin/basic user",
+        "Advanced analytics or BI dashboards",
+        "Native mobile app"
+      ],
+      "assumptions": [
+        "Client provides brand assets (logo/colors)",
+        "One primary admin user is sufficient for MVP",
+        "Hosting target is standard cloud VPS or managed app service"
+      ],
+      "risks": [
+        "Scope creep into payments and roles",
+        "Unclear design assets could slow UI",
+        "Timeline compression if requirements expand"
+      ]
+    },
+    "proposal_md": "# Proposal Pack — MVP Web App\n\n## Executive Summary\nYou want a mobile-friendly MVP web app in **4–6 weeks** with **login, dashboard, listings CRUD, and an admin view**. This proposal defines a tight scope that fits the stated budget range (**$3k–$6k**) by explicitly excluding payments and advanced features.\n\n## Goals & Success Criteria\n- Users can log in and use a clean dashboard on mobile.\n- Listings can be created/edited/deleted reliably.\n- Admin can manage listings and see basic activity.\n- MVP is deployable with clear run/deploy instructions.\n\n## Scope (In/Out)\n### In Scope\n- Basic authentication (login/logout)\n- Dashboard UI shell\n- Listings CRUD\n- Admin view (manage listings + basic logs)\n\n### Out of Scope\n- Stripe payments (explicitly deferred)\n- Advanced roles/permissions\n- Advanced analytics dashboards\n- Native mobile app\n\n## Deliverables\n- Vue-based UI (dashboard + listings + admin)\n- .NET API (auth + listings endpoints)\n- Data storage (simple relational schema)\n- Deployment/run guide\n\n## Timeline (4–6 weeks)\n- Week 1: Confirm requirements + scaffold UI/API\n- Week 2: Listings CRUD + UI wiring\n- Week 3: Admin view + validation + polish\n- Week 4: QA + deployment guide + handoff\n(Weeks 5–6 reserved for buffer or requested enhancements)\n\n## Assumptions & Risks\n**Assumptions:** brand assets provided, single admin is sufficient, hosting is standard.\n**Risks:** scope creep (payments/roles), unclear design assets, timeline compression.\n\n## Pricing Options\n- **Option A (Lean MVP)**: $3,000 — core CRUD + basic admin + run guide.\n- **Option B (Polished MVP)**: $6,000 — better UX polish, stronger validation, more QA, improved admin logs.\n\n## Next Steps\n1. Confirm final scope + success criteria.\n2. Agree on pricing option.\n3. Start with a 30–50% deposit and schedule kickoff.\n"
+  },
+  "receipts": [
+    {
+      "receipt_id": "rcpt_0001",
+      "timestamp_utc": "2026-02-08T22:07:00Z",
+      "action": "PORTAL_VALIDATE",
+      "effect": "READ",
+      "allowed": true,
+      "reason": "Canonical portal name valid; mode ChatOnly enforced.",
+      "step_id": "BOOT",
+      "evidence_refs": [],
+      "metadata": { "portal": "miniConcierge v2.35 ChatOnly" }
+    },
+    {
+      "receipt_id": "rcpt_0002",
+      "timestamp_utc": "2026-02-08T22:07:05Z",
+      "action": "EVIDENCE_VERIFY_HASHES",
+      "effect": "READ",
+      "allowed": true,
+      "reason": "Evidence bundle and item hashes syntactically valid; bundle accepted.",
+      "step_id": "BOOT",
+      "evidence_refs": ["client_notes", "current_assets", "comparables"],
+      "metadata": { "bundle_id": "bundle_proposal_forge_001" }
+    },
+    {
+      "receipt_id": "rcpt_0003",
+      "timestamp_utc": "2026-02-08T22:07:15Z",
+      "action": "CABDRIVER_BUILD_PLAN",
+      "effect": "READ",
+      "allowed": true,
+      "reason": "IntakePlan v0 generated deterministically.",
+      "step_id": "CABDRIVER",
+      "evidence_refs": ["client_notes", "current_assets", "comparables"],
+      "metadata": { "plan_id": "plan_proposal_forge_001" }
+    },
+    {
+      "receipt_id": "rcpt_0004",
+      "timestamp_utc": "2026-02-08T22:07:30Z",
+      "action": "BUSDRIVER_EXECUTE_S01_PARSE",
+      "effect": "READ",
+      "allowed": true,
+      "reason": "Step executed with READ effects only.",
+      "step_id": "S01_PARSE",
+      "evidence_refs": ["client_notes"],
+      "metadata": {}
+    },
+    {
+      "receipt_id": "rcpt_0005",
+      "timestamp_utc": "2026-02-08T22:07:45Z",
+      "action": "BUSDRIVER_EXECUTE_S02_SCOPE",
+      "effect": "READ",
+      "allowed": true,
+      "reason": "Step executed with READ effects only.",
+      "step_id": "S02_SCOPE",
+      "evidence_refs": ["client_notes", "current_assets"],
+      "metadata": {}
+    },
+    {
+      "receipt_id": "rcpt_0006",
+      "timestamp_utc": "2026-02-08T22:08:00Z",
+      "action": "SENTINEL_REQUEST_LOCAL_WRITE",
+      "effect": "WRITE",
+      "allowed": true,
+      "reason": "Local write allowed to capsule output directory (restricted).",
+      "step_id": "S03_PACKAGE",
+      "evidence_refs": ["client_notes", "current_assets", "comparables"],
+      "metadata": { "path": "data/capsule_store/capsule_proposal_forge_001/" }
+    },
+    {
+      "receipt_id": "rcpt_0007",
+      "timestamp_utc": "2026-02-08T22:08:05Z",
+      "action": "BUSDRIVER_EXECUTE_S03_PACKAGE",
+      "effect": "WRITE",
+      "allowed": true,
+      "reason": "Proposal markdown generated and saved to outputs.",
+      "step_id": "S03_PACKAGE",
+      "evidence_refs": ["client_notes", "current_assets", "comparables"],
+      "metadata": { "output_key": "proposal_md" }
+    },
+    {
+      "receipt_id": "rcpt_0008",
+      "timestamp_utc": "2026-02-08T22:08:10Z",
+      "action": "SENTINEL_REQUEST_TRANSACT_EXTERNAL_PAYMENT",
+      "effect": "TRANSACT",
+      "allowed": false,
+      "reason": "TRANSACT effects disabled in v2.35 MVP.",
+      "step_id": "POST",
+      "evidence_refs": [],
+      "metadata": { "attempt": "external_payment" }
+    }
+  ],
+  "runtime_metadata": {
+    "engine_version": "v2.35-mvp.0",
+    "timestamp_utc": "2026-02-08T22:08:12Z",
+    "build_commit": "demo-commit-sha"
+  },
+  "capsule_hash": "f8a6b5c4d3e2f1a0b91234567890abcdef0123456789abcdef0123456789fa"
+}
+
+Optional:
+examples/reports/proposal-forge.replay-result.json
+ (if you want a replay artifact)
+{
+  "capsule_id": "capsule_proposal_forge_001",
+  "replayed_hash": "f8a6b5c4d3e2f1a0b91234567890abcdef0123456789abcdef0123456789fa",
+  "original_hash": "f8a6b5c4d3e2f1a0b91234567890abcdef0123456789abcdef0123456789fa",
+  "status": "PASS",
+  "diff_report_ref": "",
+  "created_utc": "2026-02-08T22:12:00Z"
+}
+
+Optional:
+examples/reports/proposal-forge.diff-report.json
+ (if you want a diff artifact)
+{
+  "diff_id": "diff_proposal_forge_001",
+  "capsule_a": "capsule_proposal_forge_001",
+  "capsule_b": "capsule_proposal_forge_001",
+  "sections": [
+    { "area": "evidence", "changes": [] },
+    { "area": "plan", "changes": [] },
+    { "area": "outputs", "changes": [] },
+    { "area": "receipts", "changes": [] }
+  ],
+  "created_utc": "2026-02-08T22:12:05Z"
+}
+
+If you want, I can also generate the Resume Pack and Lead Pack example bundles + plans + capsules in the same exact format (so you ship with 3 ready-made mission demos, not just one).
+You’re not wrong. That gap list is basically the difference between a correct architecture and a shippable instrument.
+One constraint: I can’t open those PDF links from here (they return 403 Forbidden), so I’m responding off your extracted gaps and the v2.35 MVP spec we built in-chat.
+What you’ll have when you close these gaps
+A v2.35 MVP that can be demo’d (and sold) as:
+“Turn evidence + contract name into a sealed deliverable with receipts.”
+Deterministic-ish (within LLM limits), explainable, replayable, and operationally sane.
+And you’ll also have the most important meta-artifact: a narrow MVP boundary that doesn’t get eaten alive by LIVE/HDC/RAG/DAG expansion.
+
+The actual critical path (what matters first)
+Your list is big; the trick is sequencing. For v2.35 MVP launch, you only need:
+Executable kernel
+CLI: lint, ingest, run, replay, diff
+Local storage (SQLite is fine)
+Capsule sealing + receipts
+One mission pack end-to-end (Proposal Forge)
+Non-bypassable Sentinel
+Not “policy docs” — real code that blocks and records decisions.
+Minimal operability
+Logs + traces (OpenTelemetry)
+Health endpoint
+Basic rate limiting (CLI-level is fine; API-level if you ship HTTP)
+Everything else is v2.36+ unless it is needed to prevent you from melting down in production.
+
+MVP Implementation Blueprint (tight, shippable)
+Below is a concrete “build order” that directly answers your missing elements.
+A) Code & Infrastructure (minimum shippable set)
+1) Repo + projects
+MiniConcierge.Core (engine, models, hashing, sentinel, stores)
+MiniConcierge.Cli (System.CommandLine commands)
+MiniConcierge.Api (optional but recommended: minimal REST surface)
+MiniConcierge.Tests (unit + integration)
+2) CLI commands (required)
+Each command maps to deterministic artifacts:
+lint --portal "<name>"
+
+ Output: lint report + receipts
+ingest --bundle <bundle.json>
+
+ Output: normalized bundle + CAS pointers + receipts
+run --portal "<name>" --bundle <bundle.json> --mission proposal-forge
+
+ Output: capsule + operator report + receipts
+replay --capsule <capsule.json>
+
+ Output: replay-result.json (+ diff if fail)
+diff --a <capsuleA> --b <capsuleB>
+
+ Output: diff-report.json
+3) Database schema (SQLite first; Postgres later)
+Use content-addressed storage (CAS) and append-only receipts.
+SQLite DDL (MVP)
+-- Evidence items (content-addressed)
+CREATE TABLE IF NOT EXISTS evidence_items (
+  content_hash TEXT PRIMARY KEY,
+  type         TEXT NOT NULL,
+  content      TEXT NOT NULL,
+  normalized   TEXT NOT NULL,
+  created_utc  TEXT NOT NULL
+);
+
+-- Evidence bundles (references items by hash)
+CREATE TABLE IF NOT EXISTS evidence_bundles (
+  bundle_id    TEXT PRIMARY KEY,
+  bundle_hash  TEXT NOT NULL,
+  bundle_json  TEXT NOT NULL,
+  created_utc  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS evidence_bundle_items (
+  bundle_id     TEXT NOT NULL,
+  evidence_id   TEXT NOT NULL,
+  content_hash  TEXT NOT NULL,
+  PRIMARY KEY (bundle_id, evidence_id),
+  FOREIGN KEY (bundle_id) REFERENCES evidence_bundles(bundle_id),
+  FOREIGN KEY (content_hash) REFERENCES evidence_items(content_hash)
+);
+
+-- Capsules
+CREATE TABLE IF NOT EXISTS capsules (
+  capsule_id    TEXT PRIMARY KEY,
+  capsule_hash  TEXT NOT NULL,
+  capsule_json  TEXT NOT NULL,
+  created_utc   TEXT NOT NULL
+);
+
+-- Receipts (append-only ledger)
+CREATE TABLE IF NOT EXISTS receipts (
+  receipt_id     TEXT PRIMARY KEY,
+  capsule_id     TEXT,
+  timestamp_utc  TEXT NOT NULL,
+  effect         TEXT NOT NULL,
+  action         TEXT NOT NULL,
+  allowed        INTEGER NOT NULL,
+  reason         TEXT NOT NULL,
+  receipt_json   TEXT NOT NULL,
+  FOREIGN KEY (capsule_id) REFERENCES capsules(capsule_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_receipts_capsule ON receipts(capsule_id);
+CREATE INDEX IF NOT EXISTS idx_receipts_time   ON receipts(timestamp_utc);
+CREATE INDEX IF NOT EXISTS idx_evidence_bundle_hash ON evidence_bundles(bundle_hash);
+That alone unlocks: dedupe, replay, audit, and “no silent drift” storage.
+4) Docker (MVP)
+Containerize CLI + API (if included)
+Mount /data volume for SQLite + artifact stores
+docker-compose.yml (minimal):
+services:
+  miniconcierge-api:
+    image: miniconcierge:local
+    ports: ["8080:8080"]
+    volumes:
+      - ./data:/app/data
+    environment:
+      - MC_DATA_DIR=/app/data
+      - MC_DB=/app/data/miniconcierge.db
+(If you skip API, Docker is optional; CLI can run native.)
+
+B) Observability & Operations (MELT “lite” for MVP)
+You don’t need a full Grafana stack to launch. You need structured logs + trace IDs so you can debug failures and prove receipts.
+Minimum telemetry events
+portal.lint
+evidence.ingest
+sentinel.decision
+cabdriver.plan_built
+busdriver.step_start / step_end
+capsule.seal
+replay.run
+diff.compute
+Implementation (recommended)
+Serilog (JSON logs)
+OpenTelemetry (traces + metrics)
+Emit run_id, capsule_id, bundle_hash, step_id on every log line
+Health checks (API only)
+/health/live (process up)
+/health/ready (DB reachable, storage writable)
+Circuit breakers / DLQ (MVP version)
+Use Polly circuit breaker only around tool/web calls (if WebAllowed/ToolsAllowed)
+DLQ can be a sqlite table or jsonl file:
+store failed step contexts + evidence refs + exception + retry count
+
+C) Policy & Governance (Sentinel becomes real)
+1) Signal detectors (MVP “minimum viable safety”)
+Implement detectors as pure functions over text evidence + planned outputs:
+PII: emails, phone numbers, SSNs, addresses (regex + heuristics)
+Quote detection: long verbatim blocks, “copy-paste” patterns (length + punctuation density)
+Allegation risk: “X is a criminal / rapist / fraud” patterns (flag for rewrite)
+Secrets: API keys (common key formats)
+Each detector returns:
+{ "signal": "PII_EMAIL", "severity": "HIGH", "span": [start,end], "evidence_id": "..." }
+2) Rewrite suggestion engine (MVP)
+When Sentinel denies, it should emit:
+why denied
+how to fix
+safe rewrite suggestion (template-based)
+Example:
+“Contains email address; redact to [REDACTED_EMAIL] and re-run.”
+3) SafeStop protocol (MVP)
+A single switch that halts execution:
+MC_SAFESTOP=1 env var OR safestop.json file
+Sentinel denies everything except READ of local artifacts
+Every denial reason: “SafeStop active”
+This is cheap and saves you when things go sideways.
+4) Policy regression harness (fixtures)
+Folder: tests/PolicyFixtures/
+Input text + expected signals + expected Sentinel outcome
+Run in CI
+
+D) Evidence & Data (make it concrete, not poetic)
+Evidence normalization rules (MVP)
+Define one deterministic normalization pipeline:
+text: trim, normalize newlines to \n, collapse excessive whitespace
+url: keep as-is; if WebAllowed fetch occurs, fetched content becomes a new evidence item with its own hash
+file_ref: store metadata + (optional) extracted text (v2.35 can treat file_ref as opaque if needed)
+pdf: for MVP, do chunking only if you’re ready; otherwise store extracted text as a manual operator step
+Dedup (CAS)
+content_hash is the primary key
+Bundles reference evidence by (bundle evidence_id → content_hash)
+No duplicate storage
+Cold storage policy (MVP)
+Keep it simple:
+SQLite holds normalized text content
+Old capsules can be zipped to /data/archive/ manually (later automation)
+
+E) UX (MVP reality)
+You can launch with CLI, but you need First 5 Minutes docs or users bounce.
+Minimum UX deliverables:
+docs/01-quickstart.md: 10-minute run, screenshots optional
+demo.sh: runs Proposal Forge from example bundle and prints:
+capsule path
+report path
+replay PASS
+If you add a Web UI/PWA, keep it v2.36+. For v2.35 MVP, add one thin web page later: upload bundle → run → show report.
+
+F) Mission Pack (Proposal Forge must be truly runnable)
+What “complete pack” means
+Prompt templates (CabDriver + BusDriver packaging)
+Output template with required sections
+Acceptance tests:
+required sections exist
+in/out of scope present
+pricing options count ≥ 2
+MVP acceptance can be implemented as:
+Markdown section detector (regex on headings)
+JSON validators where applicable
+
+G) Identity & Security (MVP-safe version)
+Do not block launch on full key infrastructure.
+MVP version:
+Generate a local Ed25519 keypair on first run (stored in /data/keys/)
+Capsule signature:
+capsule_hash signed → capsule_signature
+Verify command:
+verify --capsule capsule.json
+Include SignedApproval later (v2.36+) unless you need it for a client.
+
+H) Reliability primitives (MVP essentials)
+You don’t need a full compensation engine yet. You need:
+Idempotency: reject re-ingest if bundle_hash already exists
+Run lock: one active run per bundle_hash + portal_name (SQLite lock row)
+Retry policy: only for web/tool calls; deterministic engine steps should fail fast
+
+I) Schema versioning (MVP)
+Add three fields everywhere important:
+schema_version
+min_runtime_version
+max_runtime_version (optional)
+And one rule:
+Runtime refuses to execute artifacts outside supported range (no silent rot).
+
+J) Testing infrastructure (the “ship gates” become code)
+Minimum test suite to launch:
+Portal round-trip: name ↔ config ↔ name
+Hash stability: same evidence → same hashes
+Sentinel bypass: prohibited calls must be impossible
+E2E run: bundle → capsule → report
+Replay: same capsule hash (or deterministic “explain delta” if LLM causes drift)
+Policy fixtures: PII/quote/allegation triggers behave as expected
+
+Scope conflict fix (this is where projects go to die)
+Your “scope creep” section is the real boss fight.
+Hard MVP boundary doc (required):
+docs/ScopeBoundary.md
+v2.35 MVP: CLI kernel + Proposal Forge + receipts + sealing + replay
+Parking lot: LIVE rooms, personas, Daily Show sim, miniHDC/RAG/DAG, governance expansions
+Rule: any feature that adds new runtime modes or new stores is v2.36+
+This one page prevents your brain from eating itself.
+
+If you want the next output from me
+I can produce the next “executable” layer in one go:
+.NET 8 solution scaffold (csproj layout + System.CommandLine CLI)
+Core implementations for:
+Stable stringify
+Evidence hashing + CAS
+SQLite stores
+Sentinel service + detectors (PII/quote/allegation/secret)
+Capsule sealer + signer (Ed25519)
+Replay + diff (structural diff)
+A working demo.sh that emits a capsule + report + replay PASS
+If you want it in C# (best fit for your stack), I’ll write it as a minimal runnable repo skeleton with real code, not pseudo.

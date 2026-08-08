@@ -1,0 +1,9 @@
+{
+  "verified_run_id": "run-30fd5c29",
+  "target": "dummy_pack\\alpomega_intent.py",
+  "timestamp_issued": "2026-06-19T19:11:22.645317+00:00",
+  "deontic_compliance": "VERIFIED",
+  "post_flight_status": "COMPLETED",
+  "verifier_algorithm": "\u03a9\u03a3-CIV Matrix Engine v1.0",
+  "compliance_signature": "e129f40d673646c90920cbc10f92595f9f4911631ab80c57a677568d5dd0e7c3"
+}

@@ -1,0 +1,30 @@
+{
+  "block_index": 49,
+  "timestamp": "2026-08-06T15:08:27.928753+00:00",
+  "event_type": "HVM_EXECUTION",
+  "metadata": {
+    "tubz_source": "golden_run_14",
+    "state_drifts_count": 4,
+    "drifts": {
+      "intent": {
+        "size_bytes": 53,
+        "content_hash": "e6f26e7702f6ab3e61ec027b5fab375f1bb87e763fd5774583764467e46f860c"
+      },
+      "tubz_file": {
+        "size_bytes": 18,
+        "content_hash": "5a15ed2147b020c32da777892467746a113ee3c91f9848ee852f3c1722a9e478"
+      },
+      "capsule_hash": {
+        "size_bytes": 64,
+        "content_hash": "137c660381da882075257a1332e72a75a295fc0af2249cd496719d8ec8ebbfda"
+      },
+      "timestamp": {
+        "size_bytes": 32,
+        "content_hash": "cc3fe2f80778adff25bfc75e1b1d4620fcbc2bea23dc6e485b8be2991612c662"
+      }
+    }
+  },
+  "prev_hash": "ae65feedf3196a79e16e1504c0bdf24f0cfdc872fbde1b9f4898855f4864d20b",
+  "block_hash": "d8a99d309f3e4437d34020cead2d5915f6266555272664a44ff2ef1716e03ff7",
+  "merkle_root": "d5762eab25e0fc23bd14ee5d1148dae4a18d5125d77e54293d5439c4ff8b15e1"
+}

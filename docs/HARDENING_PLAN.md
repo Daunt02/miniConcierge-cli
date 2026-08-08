@@ -39,7 +39,7 @@
 ### 4. Expand secret/PII masking in sanitizer
 - Goal: Redact emails, phones, AWS/Azure/GCP keys, PEM blocks outside vault paths.
 - Owner: cli/core
-- Status: pending (blocked by broken file state)
+- Status: completed
 - Verification:
   - Run ledger/matrix commands with sensitive text injected.
   - Confirm `[REDACTED_*]` placeholders in output.
@@ -85,21 +85,21 @@
 ### 10. Formalize DagValidator compliance
 - Goal: Encode `MaxDepth=3`, `MaxNodes=25`, `MaxFanout=3`, cycle check, whitelist enforcement.
 - Owner: cli/core
-- Status: pending
+- Status: completed
 - Verification:
   - `python -m pytest tests/unit/test_dag.py -v`
 
 ### 11. Add execution timeouts and caps
 - Goal: HVM execution cannot exceed time/call/budget ceilings.
 - Owner: cli/core
-- Status: pending
+- Status: completed
 - Verification:
   - End-to-end test triggers timeout and reports clean failure.
 
 ### 12. Worker pool config validation
 - Goal: Do not silently edit `miniconcierge.toml`; validate reads and writes.
 - Owner: cli/core
-- Status: pending
+- Status: completed
 - Verification:
   - Provide malformed TOML; expect clear error.
   - Scale pool and re-read config; expect same value.

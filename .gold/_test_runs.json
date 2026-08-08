@@ -1,0 +1,92 @@
+[
+  {
+    "command": "miniConcierge --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge pack --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge execution --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge ledger --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge civ --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge worker --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py\", line 9, in <module>\n    _ANSI_OSC_RE = re.compile(r\"\\x1b\\][^\\x07]*(?:\\x07|\\x1b\\)\")\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 289, in compile\n    return _compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\__init__.py\", line 350, in _compile\n    p = _compiler.compile(pattern, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_compiler.py\", line 748, in compile\n    p = _parser.parse(p, flags)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 980, in parse\n    p = _parse_sub(source, state, flags & SRE_FLAG_VERBOSE, 0)\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 459, in _parse_sub\n    itemsappend(_parse(source, state, verbose, nested + 1,\n                ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n                       not nested and not items))\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\yumja\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\re\\_parser.py\", line 865, in _parse\n    raise source.error(\"missing ), unterminated subpattern\",\n                       source.tell() - start)\nre.PatternError: missing ), unterminated subpattern at position 14"
+  },
+  {
+    "command": "miniConcierge matrix --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge dag --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge vault --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge run --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge docs --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge system --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge audit --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge keygen --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  },
+  {
+    "command": "miniConcierge minibuild --help",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\main.py\", line 11, in <module>\n    import cli.logging_cfg as logging_cfg\n  File \"C:\\Users\\yumja\\miniConcierge-cli\\cli\\logging_cfg.py\", line 11, in <module>\n    from cli.core.sanitizer import sanitize_event\nImportError: cannot import name 'sanitize_event' from 'cli.core.sanitizer' (C:\\Users\\yumja\\miniConcierge-cli\\cli\\core\\sanitizer.py)"
+  }
+]
