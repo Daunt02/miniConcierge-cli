@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("miniTest_kernel")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5c8109177b8778df6e9876ef450ce62e85ed32b8")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+222a4acdcafbe7e87facad0a1c2148fd6f037d5a")]
 [assembly: System.Reflection.AssemblyProductAttribute("miniTest_kernel")]
 [assembly: System.Reflection.AssemblyTitleAttribute("miniTest_kernel")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

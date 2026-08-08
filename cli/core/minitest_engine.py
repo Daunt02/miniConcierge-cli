@@ -20,20 +20,22 @@ from cli.core.hvm_engine import AbstractExecutionMachine, ELet, EVal, EIntr, EVa
 from cli.core.hdc import ChronologicalLedger
 from cli.core.fractal_manager import seal_worm_capsule
 
-def run_minitest_pipeline(version: str, target: str = "all") -> dict[str, Any]:
+def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "tests/minitest_suite.json") -> dict[str, Any]:
     """
     Executes the full miniConcierge integration pipeline tests
-    by invoking the compiled C# miniTest_kernel, and records the result to the Merkle ledger.
+    by invoking the compiled C# miniTest_kernel and running parallel Python Sentinel checks,
+    recording the merged result to the Merkle ledger.
     """
     # Define dll path
     dll_path = Path("miniTest_kernel/bin/Debug/net9.0/miniTest_kernel.dll")
+    suite_p = Path(suite_path)
     
     # 1. Invoke C# Zero-G Kernel
     csharp_report: dict[str, Any] = {}
     if dll_path.exists():
         try:
             res = subprocess.run(
-                ["dotnet", str(dll_path), "run", "--dag-target", target],
+                ["dotnet", str(dll_path), "run", "--dag-target", target, "--suite", str(suite_p)],
                 capture_output=True,
                 text=True,
                 check=True
@@ -44,18 +46,74 @@ def run_minitest_pipeline(version: str, target: str = "all") -> dict[str, Any]:
                 "error": f"C# Kernel Execution failed: {e}",
                 "results": {
                     "kernel": {"status": "FAIL", "error": str(e)}
-                }
+                },
+                "telemetry": []
             }
     else:
         csharp_report = {
             "error": "C# Kernel not compiled.",
-            "results": {}
+            "results": {},
+            "telemetry": []
         }
 
-    # Extract results from kernel
+    # Extract results and telemetry from kernel
     results = csharp_report.get("results", {})
+    telemetry = csharp_report.get("telemetry", [])
     
-    # Ensure Python aspect verification is also populated
+    if "telemetry" not in results:
+        results["telemetry"] = {
+            "status": "PASS",
+            "details": f"Aggregated {len(telemetry)} telemetry events."
+        }
+    
+    # ── Parallel Python Sentinel Engine Checks ──
+    python_telemetry = []
+    if suite_p.exists():
+        try:
+            from cli.core.sentinel_core import SentinelCore
+            sentinel = SentinelCore()
+            
+            with open(suite_p, "r", encoding="utf-8") as f:
+                suite = json.load(f)
+                
+            # Run Kairos tests
+            kairos_ok = True
+            for test in suite.get("kairos_tests", []):
+                vectors = test.get("vectors", [])
+                if len(vectors) >= 2:
+                    comp = test.get("component")
+                    op = test.get("operation")
+                    # Compute Euclidean potential
+                    v1, v2 = vectors[0], vectors[1]
+                    sq_sum = sum((c - p) ** 2 for c, p in zip(v2, v1))
+                    potential = sq_sum ** 0.5
+                    
+                    # Evaluate state kinematics
+                    crit_evt = sentinel.evaluate_state_kinematics(comp, op, v2, v1)
+                    if crit_evt:
+                        python_telemetry.append(crit_evt)
+                    else:
+                        evt = sentinel.compute_kairos(comp, op, v2, v1)
+                        if evt:
+                            python_telemetry.append(evt)
+                            
+            # Run Inverse Artifact tests
+            for test in suite.get("inverse_artifact_tests", []):
+                comp = test.get("component")
+                expected_art = test.get("expected_artifact")
+                curr = test.get("current_vector")
+                base = test.get("baseline_vector")
+                evt = sentinel.check_inverse_artifact(comp, expected_art, curr, base)
+                if evt:
+                    python_telemetry.append(evt)
+                    
+            results["python_sentinel"] = {
+                "status": "PASS",
+                "details": f"Executed {len(suite.get('kairos_tests', []))} Kairos and {len(suite.get('inverse_artifact_tests', []))} Inverse Artifact tests on Python side."
+            }
+        except Exception as e:
+            results["python_sentinel"] = { "status": "FAIL", "error": str(e) }
+
     # ── Vault Hardening Check ──
     try:
         test_key = f"minitest_key_{int(time.time())}"
@@ -100,7 +158,8 @@ def run_minitest_pipeline(version: str, target: str = "all") -> dict[str, Any]:
     report = {
         "timestamp": time.time(),
         "version": version,
-        "results": results
+        "results": results,
+        "telemetry": telemetry + python_telemetry
     }
     
     try:

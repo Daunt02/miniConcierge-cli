@@ -1,0 +1,52 @@
+{
+  "kairos_tests": [
+    {
+      "name": "Standard State Transition",
+      "component": "GovernorDriver",
+      "operation": "state:transition",
+      "vectors": [
+        [0.1, 0.2, 0.3],
+        [0.15, 0.22, 0.35]
+      ],
+      "expected_outcome": "PASS"
+    },
+    {
+      "name": "High Potential Spike",
+      "component": "VaultDriver",
+      "operation": "credential:write",
+      "vectors": [
+        [0.0, 0.0, 0.0],
+        [0.9, 0.8, 0.7]
+      ],
+      "expected_outcome": "KAIROS_EVENT"
+    },
+    {
+      "name": "Critical Kinematic Trigger",
+      "component": "ImmuneDriver",
+      "operation": "sandbox:initialize",
+      "vectors": [
+        [0.0, 0.0, 0.0],
+        [2.5, 2.5, 2.5]
+      ],
+      "expected_outcome": "KAIROS_TRIGGER"
+    }
+  ],
+  "inverse_artifact_tests": [
+    {
+      "name": "Golden Run Alignment",
+      "component": "IntentDriver",
+      "expected_artifact": "golden_parse",
+      "current_vector": [0.99, 0.01, 0.0],
+      "baseline_vector": [1.0, 0.0, 0.0],
+      "expected_outcome": "PASS"
+    },
+    {
+      "name": "Inverse Artifact Anomaly",
+      "component": "IntentDriver",
+      "expected_artifact": "golden_parse",
+      "current_vector": [0.1, 0.9, 0.0],
+      "baseline_vector": [1.0, 0.0, 0.0],
+      "expected_outcome": "INVERSE_ARTIFACT"
+    }
+  ]
+}

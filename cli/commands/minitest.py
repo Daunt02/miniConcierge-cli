@@ -52,7 +52,8 @@ def print_results_table(results: dict, title: str, border_style: str) -> None:
 @app.command("run")
 def run_pipeline(
     version: str = typer.Argument("1.0.0", help="Semantic version tag for this test run"),
-    dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for")
+    dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for"),
+    suite: str = typer.Option("tests/minitest_suite.json", "--suite", "-s", help="Path to custom test manifest json")
 ):
     """
     Runs the integration compliance tests and seals the report into a .tubz capsule.
@@ -60,7 +61,7 @@ def run_pipeline(
     console.print(f"[bold cyan]Starting miniTest Execution Pipeline (v{version}) for target '{dag_target}'...[/bold cyan]")
     
     try:
-        report = run_minitest_pipeline(version, target=dag_target)
+        report = run_minitest_pipeline(version, target=dag_target, suite_path=suite)
         
         # Output summary in Table
         print_results_table(report["results"], "miniTest Execution Summary", "green")
@@ -77,12 +78,13 @@ def run_pipeline(
 @app.command("execute")
 def execute_pipeline(
     version: str = typer.Option("1.0.0", "--version", help="Semantic version tag for this test run"),
-    dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for")
+    dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for"),
+    suite: str = typer.Option("tests/minitest_suite.json", "--suite", "-s", help="Path to custom test manifest json")
 ):
     """
     Executes a zero-friction test run against the specified DAG target.
     """
-    run_pipeline(version=version, dag_target=dag_target)
+    run_pipeline(version=version, dag_target=dag_target, suite=suite)
 
 
 @app.command("verify")
