@@ -13,3 +13,10 @@ def get_slm_adapter() -> SLMAdapter:
     if _GLOBAL_ADAPTER is None:
         _GLOBAL_ADAPTER = SLMAdapter()
     return _GLOBAL_ADAPTER
+
+def generate_core(prompt: Optional[str] = None) -> Dict[str, Any]:
+    return get_slm_adapter().generate_core(prompt=prompt)
+
+def generate_dossier(prompt: Optional[str] = None) -> Dict[str, Any]:
+    return get_slm_adapter().generate_dossier(prompt=prompt)
+
