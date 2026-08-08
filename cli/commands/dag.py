@@ -9,6 +9,7 @@ from pathlib import Path
 from cli.core.dag_compiler import compile_intent
 from cli.core.dag_ir import DagValidator
 from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from cli.core.cab_driver import PortalParser
 
 app = typer.Typer(help="Manage planning DAG graphs and compliance sealing")
 console = Console()
@@ -40,8 +41,22 @@ def lint(
     Validates structural ceilings and portal configurations.
     """
     console.print(f"[bold yellow]Linting structure limit settings for portal:[/bold yellow] {portal}")
-    # Minimal static mock lint
-    console.print("[bold green][OK] Portal parameters are valid and within constraints.[/bold green]")
+    try:
+        config = PortalParser.parse(portal)
+        config_dict = config.to_dict()
+        config_hash = config.get_config_hash()
+
+        # Write to portal_config.json
+        out_path = Path("portal_config.json")
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(config_dict, f, indent=2)
+
+        console.print(f"[bold green][OK] Portal parameters are valid. Written to portal_config.json[/bold green]")
+        console.print(f"[bold cyan]Config Hash:[/bold cyan] {config_hash}")
+    except Exception as e:
+        console.print(f"[bold red]✖ Lint failed:[/bold red] {e}")
+        raise typer.Exit(code=1)
+
 
 @app.command("compile")
 def compile_cmd(
