@@ -97,9 +97,26 @@ def test_digestcapsule_creation():
     intent = "⊙ pack_publish ⊙ ledger_verify"
     dag_nodes = IntentParser().parse_intent(intent)
     report = CheckpointGate.run_gates(dag_nodes)
+    
+    # Test original create method
     capsule = DigestCapsule.create(intent, dag_nodes, report)
-
     assert "capsule_id" in capsule
     assert "capsule_hash" in capsule
     assert capsule["provenance"]["I_Intent"] == intent
     assert len(capsule["capsule_hash"]) == 64
+
+    # Test short version
+    capsule_short = DigestCapsule.create_short(intent, dag_nodes)
+    assert "capsule_id" in capsule_short
+    assert "intent_hash" in capsule_short
+    assert capsule_short["node_count"] == len(dag_nodes)
+    assert len(capsule_short["capsule_hash"]) == 64
+
+    # Test long version (OmegaSigmaDigestCapsule)
+    capsule_long = DigestCapsule.create_long(intent, dag_nodes, report)
+    assert capsule_long["capsule_name"] == "OmegaSigmaDigestCapsule"
+    assert "capsule_id" in capsule_long
+    assert capsule_long["provenance"]["I_Intent"] == intent
+    assert capsule_long["extended_metadata"]["integrity_level"] == "C4_SEALED"
+    assert len(capsule_long["capsule_hash"]) == 64
+

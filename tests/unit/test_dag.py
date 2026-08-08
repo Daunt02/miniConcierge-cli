@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from cli.core.dag_ir import DagNode, DagEdge, ExecutionDag, DagValidator, topological_sort
 from cli.core.dag_compiler import compile_intent
 from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from cli.core.digestcapsule import DigestCapsule
+from cli.core.digestcapsule import DigestCapsule, ShortDigestCapsule, OmegaSigmaDigestCapsule
 from cli.core.crypto import generate_keypair
 
 
@@ -183,3 +183,34 @@ def test_digest_capsule(tmp_path):
     # Break signature
     capsule["c4ApprovalToken"] = "tampered_token"
     assert DigestCapsule.verify_digest_capsule(capsule, public_key_path=str(pub_path)) is False
+
+    # Test ShortDigestCapsule
+    short_cap = ShortDigestCapsule.produce(
+        dag_id=dag.dagId,
+        intent_hash=dag.intentHash,
+        execution_trace_hash="fake_trace_hash",
+        c4_approval_token="fake_c4_token",
+        signature="fake_signature"
+    )
+    assert short_cap["dagId"] == dag.dagId
+    assert short_cap["intentHash"] == dag.intentHash
+    assert short_cap["signature"] == "fake_signature"
+    assert short_cap["capsule_id"].startswith("CAP-SHORT-")
+
+    # Test OmegaSigmaDigestCapsule
+    long_cap = OmegaSigmaDigestCapsule.produce(
+        dag=dag,
+        execution_trace_hash="fake_trace_hash",
+        c4_approval_token="fake_c4_token",
+        key_path=str(priv_path),
+        governance_report={"overall_status": "APPROVED"}
+    )
+    assert long_cap["executionTraceHash"] == "fake_trace_hash"
+    assert long_cap["extended_provenance"]["I_Intent"] == getattr(dag, "intent", "")
+    assert long_cap["governance_report"]["overall_status"] == "APPROVED"
+    assert OmegaSigmaDigestCapsule.verify(long_cap, public_key_path=str(pub_path)) is True
+
+    # Break signature of OmegaSigmaDigestCapsule
+    long_cap["executionTraceHash"] = "tampered_hash"
+    assert OmegaSigmaDigestCapsule.verify(long_cap, public_key_path=str(pub_path)) is False
+

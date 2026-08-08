@@ -50,13 +50,14 @@ def civ_chat(intent: str = typer.Argument(..., help="Natural language command in
             
         # 3. Seal into DIGESTCAPSULE
         with console.status("[bold yellow]ALPOmega: Sealing DIGESTCAPSULE with E/I/H Provenance...[/bold yellow]"):
-            capsule = DigestCapsule.create(intent, dag_nodes, report)
+            capsule_short = DigestCapsule.create_short(intent, dag_nodes)
+            capsule = DigestCapsule.create_long(intent, dag_nodes, report)
             
         # 4. Output Immutable Capsule
         console.print("[bold green]✔ Schema-Valid DAG Plan Generated & Sealed.[/bold green]")
         
-        capsule_json = json.dumps(capsule, indent=2)
-        console.print(Panel(JSON(capsule_json), title="[bold cyan]DIGESTCAPSULE[/bold cyan]", border_style="cyan"))
+        console.print(Panel(JSON(json.dumps(capsule_short, indent=2)), title="[bold cyan]DIGESTCAPSULE (Short Version)[/bold cyan]", border_style="cyan"))
+        console.print(Panel(JSON(json.dumps(capsule, indent=2)), title="[bold cyan]OmegaSigmaDigestCapsule (Long Version)[/bold cyan]", border_style="cyan"))
         
     except Exception as e:
         console.print(f"[bold red]✖ ALPOmega Fault:[/bold red] {e}")
