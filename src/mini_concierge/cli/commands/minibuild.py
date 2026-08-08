@@ -3,7 +3,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.tree import Tree
 import json
-from cli.core.build_engine import (
+from mini_concierge.cli.core.build_engine import (
     compile_tubz_artifact,
     inspect_tubz_geometry,
     start_daemon,
@@ -20,7 +20,8 @@ console = Console()
 @app.command("run")
 def run(
     source_dir: str = typer.Argument(..., help="Path to the directory to compile"),
-    version: str = typer.Argument(..., help="Semantic version tag (e.g. 1.0.0)")
+    version: str = typer.Argument(..., help="Semantic version tag (e.g. 1.0.0)"),
+    audit_latency: bool = typer.Option(False, "--audit-latency", help="Audit miniSLM latency during build process")
 ):
     """
     Initiates the continuous build compiler, wrapping intent logic into a sealed WORM TUBz.
@@ -30,6 +31,17 @@ def run(
         result = compile_tubz_artifact(source_dir, version)
         console.print(f"[bold green]SUCCESS:[/bold green] Artifact compiled in {result['build_duration_sec']}s")
         console.print(f"Output File: [bold yellow]{result['output_path']}[/bold yellow]")
+        if audit_latency:
+            import time
+            from mini_concierge.cli.core.slm_adapter import get_slm_adapter
+            start_t = time.perf_counter()
+            adapter = get_slm_adapter()
+            adapter.encode("audit test", seed=42)
+            lat = (time.perf_counter() - start_t) * 1000.0
+            if lat > 15.0:
+                console.print(f"[bold red]LATENCY AUDIT FAILED:[/bold red] Reflex latency {lat:.2f}ms exceeds 15ms target budget.")
+                raise Exception("Latency budget violated")
+            console.print(f"[bold green]LATENCY AUDIT PASSED:[/bold green] Reflex latency {lat:.2f}ms conforms to 15ms target.")
     except Exception as e:
         console.print(f"[bold red]Compiler Fault:[/bold red] {str(e)}")
         raise typer.Exit(code=1)

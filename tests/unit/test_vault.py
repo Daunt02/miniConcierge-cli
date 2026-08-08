@@ -3,8 +3,8 @@ import json
 import base64
 import pytest
 from pathlib import Path
-from cli.core.tpm_wrapper import get_tpm_wrapper
-from cli.core.vault_encryption import get_tpm_dek, get_vault_key, set_credential, get_credential
+from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
+from mini_concierge.cli.core.vault_encryption import get_tpm_dek, get_vault_key, set_credential, get_credential
 
 def test_tpm_wrapper_sealing():
     tpm = get_tpm_wrapper()
@@ -29,9 +29,9 @@ def test_tpm_vault_integration(tmp_path, monkeypatch):
     sealed_path = tmp_path / "tpm_dek.sealed"
     vault_file = tmp_path / "miniconcierge.vault"
     
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_SEALED_DEK_PATH", sealed_path)
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_KEY_PATH", tmp_path / "non_existent_key")
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_SEALED_DEK_PATH", sealed_path)
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_KEY_PATH", tmp_path / "non_existent_key")
     
     # Generate and retrieve DEK key
     dek = get_tpm_dek(sealed_path=sealed_path)

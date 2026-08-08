@@ -1,6 +1,6 @@
 import pytest
 import sqlite3
-from cli.core.vector_store import HdcVectorStore
+from mini_concierge.cli.core.vector_store import HdcVectorStore
 
 def test_decay_eviction_sweep(tmp_path):
     db_file = tmp_path / "test_decay.db"

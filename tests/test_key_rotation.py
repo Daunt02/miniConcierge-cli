@@ -1,7 +1,7 @@
 from pathlib import Path
 import json
 
-from cli.core.crypto import generate_keypair, register_keypair, set_current_key, get_current_key_id, sign_payload, verify_payload, get_key_paths
+from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key, get_current_key_id, sign_payload, verify_payload, get_key_paths
 
 
 def test_key_rotation_and_sign_verify(tmp_path: Path):

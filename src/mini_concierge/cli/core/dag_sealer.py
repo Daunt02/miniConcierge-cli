@@ -4,9 +4,9 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from cli.core.dag_ir import ExecutionDag
-from cli.core.crypto import sign_payload, verify_payload
-from cli.core.crypto import get_current_key_id
+from mini_concierge.cli.core.dag_ir import ExecutionDag
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.crypto import get_current_key_id
 from datetime import datetime, timezone
 
 def seal_dag_to_capsule(
@@ -105,7 +105,7 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
 
     Returns list of entries: {signature, matched_key_id, valid_for_current_payload}
     """
-    from cli.core.crypto import get_all_keys, verify_payload
+    from mini_concierge.cli.core.crypto import get_all_keys, verify_payload
 
     p = Path(capsule_path)
     if not p.exists():

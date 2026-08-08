@@ -2,8 +2,8 @@ from __future__ import annotations
 import json
 import hashlib
 from datetime import datetime, timezone
-from cli.core.dag_ir import ExecutionDag
-from cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.dag_ir import ExecutionDag
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 
 class DigestCapsule:
     @staticmethod

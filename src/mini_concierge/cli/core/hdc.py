@@ -101,7 +101,7 @@ class ChronologicalLedger:
         
         self.blocks_dir.mkdir(parents=True, exist_ok=True)
         
-        from cli.core.vector_store import HdcVectorStore
+        from mini_concierge.cli.core.vector_store import HdcVectorStore
         self.vector_store = HdcVectorStore(
             db_path=str(self.ledger_path.parent / (self.ledger_path.stem + "_vector_store.db"))
         )

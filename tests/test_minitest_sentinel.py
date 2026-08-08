@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
-from cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
-from cli.core.build_engine import inspect_tubz_geometry
+from mini_concierge.cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
+from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
 
 def test_minitest_pipeline_execution(tmp_path):
     # Use default suite or create a temporary suite

@@ -4,7 +4,7 @@ import uuid
 import hashlib
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 
 class Dossier:
     def __init__(self, data: Dict[str, Any] | None = None):

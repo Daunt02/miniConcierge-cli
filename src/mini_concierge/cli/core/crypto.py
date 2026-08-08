@@ -11,7 +11,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
-from cli.core.exceptions import IntegrityError
+from mini_concierge.cli.core.exceptions import IntegrityError
 import json
 
 _log = logging.getLogger(__name__)
@@ -176,31 +176,43 @@ def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str 
 
     Behavior
     -------
-    - Preferred path: use a registered Ed25519 key from the local keystore, or
-      an explicit `key_path` if one is provided.
+    - Preferred path: use a registered Ed25519 key from the environment overrides,
+      local keystore, or an explicit `key_path` if one is provided.
     - No insecure HMAC fallback is allowed. Callers must have a registered key
       before signing. Use `cli.commands.keygen` to generate and register one.
     - `secret` is accepted only for backward compatibility with the current
       signature; it is NOT used for signing.
     """
-    resolved_key_path = key_path
-    resolved_pub_path: str | None = None
-    if not resolved_key_path:
-        priv, pub = get_key_paths()
-        resolved_key_path = str(priv) if priv else None
-        resolved_pub_path = str(pub) if pub else None
-
-    if not resolved_key_path or not os.path.exists(resolved_key_path):
-        raise FileNotFoundError(
-            "No signing key is registered for miniConcierge. "
-            "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
-        )
-
     passphrase_str = os.environ.get("MINICONCIERGE_KEY_PASSPHRASE")
     passphrase_bytes = passphrase_str.encode("utf-8") if passphrase_str else None
 
-    with open(resolved_key_path, "rb") as f:
-        private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+    private_key = None
+
+    # 1. Check environment overrides first
+    env_priv = os.environ.get("MINICONCIERGE_PRIVATE_KEY_PEM") or os.environ.get("MINICONCIERGE_PRIVATE_KEY")
+    if env_priv:
+        if env_priv.strip().startswith("-----BEGIN"):
+            private_key = serialization.load_pem_private_key(env_priv.encode("utf-8"), password=passphrase_bytes)
+        elif os.path.exists(env_priv):
+            with open(env_priv, "rb") as f:
+                private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+
+    # 2. Check explicit key_path or keystore paths if not loaded via env
+    if not private_key:
+        resolved_key_path = key_path
+        if not resolved_key_path:
+            priv, _pub = get_key_paths()
+            resolved_key_path = str(priv) if priv else None
+
+        if not resolved_key_path or not os.path.exists(resolved_key_path):
+            raise FileNotFoundError(
+                "No signing key is registered for miniConcierge. "
+                "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
+            )
+
+        with open(resolved_key_path, "rb") as f:
+            private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+
     if isinstance(private_key, ed25519.Ed25519PrivateKey):
         signature = private_key.sign(payload_bytes)
         return signature.hex()
@@ -219,24 +231,48 @@ def verify_payload(
 
     Behavior
     -------
-    - Preferred path: use the public key paired to the registered private key, or
-      an explicit `public_key_path`.
+    - Preferred path: use the public key paired from the environment overrides,
+      registered private key, or an explicit `public_key_path`.
     - No insecure HMAC fallback is allowed.
     """
-    resolved_pub_path = public_key_path
-    if not resolved_pub_path:
-        _priv, pub = get_key_paths()
-        resolved_pub_path = str(pub) if pub else None
+    public_key = None
 
-    if not resolved_pub_path or not os.path.exists(resolved_pub_path):
-        raise FileNotFoundError(
-            "No verification key is registered for miniConcierge. "
-            "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
-        )
+    # 1. Check environment overrides first
+    env_pub = os.environ.get("MINICONCIERGE_PUBLIC_KEY_PEM") or os.environ.get("MINICONCIERGE_PUBLIC_KEY")
+    if env_pub:
+        if env_pub.strip().startswith("-----BEGIN"):
+            try:
+                public_key = serialization.load_pem_public_key(env_pub.encode("utf-8"))
+            except Exception:
+                pass
+        elif os.path.exists(env_pub):
+            try:
+                with open(env_pub, "rb") as f:
+                    public_key = serialization.load_pem_public_key(f.read())
+            except Exception:
+                pass
+
+    # 2. Check explicit path or keystore paths if not loaded via env
+    if not public_key:
+        resolved_pub_path = public_key_path
+        if not resolved_pub_path:
+            _priv, pub = get_key_paths()
+            resolved_pub_path = str(pub) if pub else None
+
+        if not resolved_pub_path or not os.path.exists(resolved_pub_path):
+            raise FileNotFoundError(
+                "No verification key is registered for miniConcierge. "
+                "Generate a keypair first with `python -m cli.main keygen generate <key_id>`."
+            )
+
+        try:
+            with open(resolved_pub_path, "rb") as f:
+                public_key = serialization.load_pem_public_key(f.read())
+        except OSError as exc:
+            _log.warning("verify_payload: key file unreadable — %s", exc)
+            raise
 
     try:
-        with open(resolved_pub_path, "rb") as f:
-            public_key = serialization.load_pem_public_key(f.read())
         if isinstance(public_key, ed25519.Ed25519PublicKey):
             public_key.verify(bytes.fromhex(signature_hex), payload_bytes)
             return True
@@ -246,9 +282,6 @@ def verify_payload(
     except (ValueError, TypeError) as exc:
         _log.debug("verify_payload: bad input — %s", exc)
         return False
-    except OSError as exc:
-        _log.warning("verify_payload: key file unreadable — %s", exc)
-        raise  # surface I/O failures to the caller
 
 
 def verify_signature(

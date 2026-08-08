@@ -1,6 +1,6 @@
 import time
 from pathlib import Path
-from cli.core.hvm import HolographicVirtualMachine
+from mini_concierge.cli.core.hvm import HolographicVirtualMachine
 
 
 def test_execute_plugin_subprocess_timeout(tmp_path: Path):

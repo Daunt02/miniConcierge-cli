@@ -9,8 +9,8 @@ import json
 import pytest
 from pathlib import Path
 
-from cli.core.rewind_engine import execute_temporal_rewind, get_ledger_status
-from cli.exceptions import LedgerError
+from mini_concierge.cli.core.rewind_engine import execute_temporal_rewind, get_ledger_status
+from mini_concierge.cli.exceptions import LedgerError
 
 def test_execute_temporal_rewind_success(populated_ledger):
     """Rewinding an active run creates a tombstone file and marks status as REVERTED."""

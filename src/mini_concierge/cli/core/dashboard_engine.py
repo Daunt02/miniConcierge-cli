@@ -13,9 +13,9 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from cli.core.matrix_engine import run_global_diagnostics
-from cli.core.rewind_engine import get_ledger_status
-from cli.core.worker_engine import execute_spectral_introspection
+from mini_concierge.cli.core.matrix_engine import run_global_diagnostics
+from mini_concierge.cli.core.rewind_engine import get_ledger_status
+from mini_concierge.cli.core.worker_engine import execute_spectral_introspection
 
 STATUS_COLORS = {
     "ONLINE": "bold green",

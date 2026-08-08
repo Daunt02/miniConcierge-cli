@@ -29,17 +29,32 @@ def tmp_ledger_dir(tmp_path, monkeypatch):
     ledger.mkdir(parents=True)
 
     # Patch all engine modules that own a LEDGER_DIR variable
-    import cli.core.hvm_engine as hvm_mod
-    import cli.core.rewind_engine as rewind_mod
-    import cli.core.matrix_engine as matrix_mod
-    import cli.core.worker_engine as worker_mod
-    import cli.core.civ_engine as civ_mod
+    import mini_concierge.cli.core.hvm_engine as hvm_mod
+    import mini_concierge.cli.core.rewind_engine as rewind_mod
+    import mini_concierge.cli.core.matrix_engine as matrix_mod
+    import mini_concierge.cli.core.worker_engine as worker_mod
+    import mini_concierge.cli.core.civ_engine as civ_mod
 
     monkeypatch.setattr(hvm_mod, "LEDGER_DIR", ledger)
     monkeypatch.setattr(rewind_mod, "LEDGER_DIR", ledger)
     monkeypatch.setattr(matrix_mod, "LEDGER_DIR", ledger)
     monkeypatch.setattr(worker_mod, "LEDGER_DIR", ledger)
     monkeypatch.setattr(civ_mod, "LEDGER_DIR", ledger)
+
+    try:
+        import mini_concierge.cli.core.hvm_engine as mc_hvm_mod
+        import mini_concierge.cli.core.rewind_engine as mc_rewind_mod
+        import mini_concierge.cli.core.matrix_engine as mc_matrix_mod
+        import mini_concierge.cli.core.worker_engine as mc_worker_mod
+        import mini_concierge.cli.core.civ_engine as mc_civ_mod
+
+        monkeypatch.setattr(mc_hvm_mod, "LEDGER_DIR", ledger)
+        monkeypatch.setattr(mc_rewind_mod, "LEDGER_DIR", ledger)
+        monkeypatch.setattr(mc_matrix_mod, "LEDGER_DIR", ledger)
+        monkeypatch.setattr(mc_worker_mod, "LEDGER_DIR", ledger)
+        monkeypatch.setattr(mc_civ_mod, "LEDGER_DIR", ledger)
+    except ImportError:
+        pass
 
     return ledger
 
@@ -54,11 +69,20 @@ def dummy_toml(tmp_path, monkeypatch):
     toml_file = tmp_path / "miniconcierge.toml"
     toml_file.write_text("[worker_pool]\nmax_workers = 4\n", encoding="utf-8")
 
-    import cli.core.worker_engine as worker_mod
-    import cli.core.matrix_engine as matrix_mod
+    import mini_concierge.cli.core.worker_engine as worker_mod
+    import mini_concierge.cli.core.matrix_engine as matrix_mod
 
     monkeypatch.setattr(worker_mod, "CONFIG_PATH", toml_file)
     monkeypatch.setattr(matrix_mod, "CONFIG_PATH", toml_file)
+
+    try:
+        import mini_concierge.cli.core.worker_engine as mc_worker_mod
+        import mini_concierge.cli.core.matrix_engine as mc_matrix_mod
+
+        monkeypatch.setattr(mc_worker_mod, "CONFIG_PATH", toml_file)
+        monkeypatch.setattr(mc_matrix_mod, "CONFIG_PATH", toml_file)
+    except ImportError:
+        pass
 
     return toml_file
 
@@ -134,11 +158,18 @@ def setup_keystore(tmp_path, monkeypatch):
     keystore_file = tmp_path / ".miniconcierge" / "keys.json"
     keystore_dir.mkdir(parents=True, exist_ok=True)
     
-    import cli.core.crypto as crypto_mod
+    import mini_concierge.cli.core.crypto as crypto_mod
     monkeypatch.setattr(crypto_mod, "KEYSTORE_DIR", keystore_dir)
     monkeypatch.setattr(crypto_mod, "KEYSTORE_FILE", keystore_file)
+
+    try:
+        import mini_concierge.cli.core.crypto as mc_crypto_mod
+        monkeypatch.setattr(mc_crypto_mod, "KEYSTORE_DIR", keystore_dir)
+        monkeypatch.setattr(mc_crypto_mod, "KEYSTORE_FILE", keystore_file)
+    except ImportError:
+        pass
     
-    from cli.core.crypto import generate_keypair, register_keypair, set_current_key
+    from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key
     priv, pub = generate_keypair()
     register_keypair("default_test_key", priv, pub)
     set_current_key("default_test_key")

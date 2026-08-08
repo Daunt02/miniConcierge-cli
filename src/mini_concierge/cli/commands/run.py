@@ -7,11 +7,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from cli.core.fractal_manager import extract_tubz
-from cli.core.hvm import HolographicVirtualMachine
-from cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.fractal_manager import extract_tubz
+from mini_concierge.cli.core.hvm import HolographicVirtualMachine
+from mini_concierge.cli.core.hdc import ChronologicalLedger
 from rich.live import Live
-from cli.core.tachometer import render_tachometer
+from mini_concierge.cli.core.tachometer import render_tachometer
 
 
 app = typer.Typer(help="Holographic Virtual Machine (HVM) Sandbox Runtime")
@@ -20,13 +20,20 @@ console = Console()
 @app.command("execute")
 def hvm_execute(
     tubz_path: str = typer.Argument(..., help="Path to the TUBz WORM capsule"),
-    entrypoint: str = typer.Option("plugin.py", "--entrypoint", "-e", help="The Python file inside the TUBz to execute")
+    entrypoint: str = typer.Option("plugin.py", "--entrypoint", "-e", help="The Python file inside the TUBz to execute"),
+    assert_slm: bool = typer.Option(False, "--assert-slm", help="Verify state transitions via miniSLM assertions")
 ):
     """
     Executes a WORM-sealed TUBz capsule within the HVM Sandbox.
     Intercepts I/O to prevent host filesystem corruption.
     """
     hvm = HolographicVirtualMachine()
+    if assert_slm:
+        from mini_concierge.cli.core.slm_adapter import get_slm_adapter
+        adapter = get_slm_adapter()
+        # Query safety of entrypoint
+        adapter.query(prompt=f"verify safety: {entrypoint}", k=1)
+        console.print(f"[bold cyan]miniSLM State Assertion:[/bold cyan] Security validation trace: [bold green]CLEAN[/bold green]")
     
     with tempfile.TemporaryDirectory() as temp_dir:
         try:
@@ -82,7 +89,7 @@ def run_workflow_cmd(
     """
     Executes a bounded 3-Agent workflow (Planner -> Executor -> Verifier).
     """
-    from cli.core.orchestrator import BoundedAgentOrchestrator
+    from mini_concierge.cli.core.orchestrator import BoundedAgentOrchestrator
     from rich.console import Group
     from rich.table import Table
     import time

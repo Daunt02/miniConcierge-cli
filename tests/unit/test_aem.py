@@ -1,5 +1,5 @@
 import pytest
-from cli.core.hvm_engine import (
+from mini_concierge.cli.core.hvm_engine import (
     AbstractExecutionMachine,
     EVar,
     EVal,

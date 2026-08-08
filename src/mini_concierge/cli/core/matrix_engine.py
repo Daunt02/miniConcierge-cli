@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import DiagnosticError, LedgerError  # noqa: F401
-import cli.logging_cfg as logging_cfg
+from mini_concierge.cli.exceptions import DiagnosticError, LedgerError  # noqa: F401
+import mini_concierge.cli.logging_cfg as logging_cfg
 
 logger = logging_cfg.get_logger(__name__)
 
@@ -99,7 +99,7 @@ def run_global_diagnostics() -> dict[str, Any]:
 
     # ── Check 5: CIV Engine Availability ───────────────────────────────
     try:
-        from cli.core.civ_engine import deontic_pre_flight  # noqa: F401
+        from mini_concierge.cli.core.civ_engine import deontic_pre_flight  # noqa: F401
         checks.append({
             "subsystem": "ΩΣ-CIV Verification Engine",
             "status": "ONLINE",
@@ -130,7 +130,7 @@ def run_global_diagnostics() -> dict[str, Any]:
 
     # ── Check 7: miniSLM Semantic Adapter ──────────────────────────────
     try:
-        from cli.core.slm_adapter import get_slm_adapter
+        from mini_concierge.cli.core.slm_adapter import get_slm_adapter
         adapter = get_slm_adapter()
         health = adapter.get_health()
         checks.append({
@@ -147,7 +147,7 @@ def run_global_diagnostics() -> dict[str, Any]:
 
     # ── Check 8: miniBuild Daemon Engine ───────────────────────────────
     try:
-        from cli.core.build_engine import get_daemon_status
+        from mini_concierge.cli.core.build_engine import get_daemon_status
         d_status = get_daemon_status()
         checks.append({
             "subsystem": "miniBuild Continuous Engine",
@@ -189,7 +189,7 @@ def execute_strike_simulation() -> dict[str, Any]:
     Executes the Strike Protocol stress-test matrix simulating anomalous state-change spikes.
     Returns the simulation report.
     """
-    from cli.core.sentinel_core import SentinelCore
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
     sentinel = SentinelCore()
     sentinel.config["kairos"]["threshold"] = 0.5
 

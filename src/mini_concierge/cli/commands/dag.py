@@ -1,15 +1,15 @@
 import typer
 import json
 import shutil
-from cli.core.dag_ir import ExecutionDag
-from cli.core.exceptions import IntegrityError
+from mini_concierge.cli.core.dag_ir import ExecutionDag
+from mini_concierge.cli.core.exceptions import IntegrityError
 from rich.console import Console
 from rich.table import Table
 from pathlib import Path
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_ir import DagValidator
-from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from cli.core.cab_driver import PortalParser
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_ir import DagValidator
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from mini_concierge.cli.core.cab_driver import PortalParser
 
 app = typer.Typer(help="Manage planning DAG graphs and compliance sealing")
 console = Console()
@@ -116,7 +116,7 @@ def seal_cmd(
             args = ["node", str(node_cli), "seal", "--plan", plan_file, "--out", out_file]
             resolved_key = key
             if not resolved_key:
-                from cli.core.crypto import get_key_paths
+                from mini_concierge.cli.core.crypto import get_key_paths
                 priv, _pub = get_key_paths()
                 if priv and priv.exists():
                     resolved_key = str(priv)
@@ -162,7 +162,7 @@ def replay_cmd(
             args = ["node", str(node_cli), "replay", "--capsule", capsule_file]
             resolved_key = key
             if not resolved_key:
-                from cli.core.crypto import get_key_paths
+                from mini_concierge.cli.core.crypto import get_key_paths
                 _priv, pub = get_key_paths()
                 if pub and pub.exists():
                     resolved_key = str(pub)
@@ -179,7 +179,7 @@ def replay_cmd(
             console.print("[bold green][OK] Signature VALID. Replaying capsule in sandbox...[/bold green]")
 
             try:
-                from cli.core.dag_replay import execute_dag_replay
+                from mini_concierge.cli.core.dag_replay import execute_dag_replay
 
                 results = execute_dag_replay(capsule)
                 console.print(f"[bold green][OK] Replay executed {len(results)} nodes.[/bold green]")
@@ -211,7 +211,7 @@ def auto_exec_cmd(
     Verifies C0-C4 governance, dispatches nodes sequentially, and records
     execution traces to the miniHDC ledger.
     """
-    from cli.core.orchestrator import DAGExecutor
+    from mini_concierge.cli.core.orchestrator import DAGExecutor
 
     path = Path(capsule_file)
     if not path.exists():

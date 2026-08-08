@@ -4,8 +4,8 @@ import re
 from rich.console import Console
 from rich.table import Table
 from pathlib import Path
-from cli.core.fractal_manager import extract_tubz, seal_worm_capsule
-from cli.core.crypto import verify_payload
+from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
+from mini_concierge.cli.core.crypto import verify_payload
 
 app = typer.Typer(help="Manage secure vault storage, vector syncs, and compliance diffs")
 console = Console()
@@ -70,14 +70,14 @@ def vault_build():
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Check if a key is registered, if not, generate one
-    from cli.core.crypto import get_current_key_id, generate_keypair, register_keypair, set_current_key
+    from mini_concierge.cli.core.crypto import get_current_key_id, generate_keypair, register_keypair, set_current_key
     if not get_current_key_id():
         console.print("[yellow]No cryptographic key found. Generating and registering a default key 'vault_default'...[/yellow]")
         priv, pub = generate_keypair()
         register_keypair("vault_default", priv, pub)
         set_current_key("vault_default")
 
-    from cli.core.build_engine import compile_tubz_artifact
+    from mini_concierge.cli.core.build_engine import compile_tubz_artifact
     import shutil
 
     compiled_any = False
@@ -114,7 +114,7 @@ def vault_view():
     table = Table("Filename", "Version", "Geometry Hash", title="Vault Capsules Detail")
     for f in files:
         # Inspect without extracting
-        from cli.core.build_engine import inspect_tubz_geometry
+        from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
         try:
             insp = inspect_tubz_geometry(str(f))
             manifest = insp.get("manifest", {})
@@ -131,7 +131,7 @@ def vault_validate():
     
     table = Table("Capsule", "Signature Status", title="Integrity Sweep")
     for f in files:
-        from cli.core.build_engine import inspect_tubz_geometry
+        from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
         try:
             insp = inspect_tubz_geometry(str(f))
             manifest = insp.get("manifest", {})
@@ -182,7 +182,7 @@ def sign_capsule(
         console.print(f"[bold red][ERROR] File {capsule_id} not found.[/bold red]")
         raise typer.Exit(code=1)
     try:
-        from cli.core.dag_sealer import resign_capsule_file
+        from mini_concierge.cli.core.dag_sealer import resign_capsule_file
 
         updated = resign_capsule_file(str(path), key_path)
         console.print(f"[bold green][OK] Capsule {path.name} successfully re-signed.[/bold green]")
@@ -231,7 +231,7 @@ def vault_put(
     value: str = typer.Argument(..., help="Setting secret value")
 ):
     """Store setting using TPM-wrapped DEK."""
-    from cli.core.vault_encryption import set_credential, get_vault_key
+    from mini_concierge.cli.core.vault_encryption import set_credential, get_vault_key
     try:
         key = get_vault_key()
         set_credential(name, value, key=key)
@@ -246,7 +246,7 @@ def vault_get(
     name: str = typer.Argument(..., help="Setting key name")
 ):
     """Retrieve setting secret value using TPM-wrapped DEK."""
-    from cli.core.vault_encryption import get_credential, get_vault_key
+    from mini_concierge.cli.core.vault_encryption import get_credential, get_vault_key
     try:
         key = get_vault_key()
         val = get_credential(name, key=key)
@@ -263,15 +263,15 @@ def vault_get(
 @app.command("rotate")
 def vault_rotate():
     """Rotate the TPM-wrapped DEK and log rotation receipt to the ledger."""
-    from cli.core.vault_encryption import (
+    from mini_concierge.cli.core.vault_encryption import (
         DEFAULT_VAULT_PATH,
         DEFAULT_SEALED_DEK_PATH,
         get_vault_key,
         load_vault,
         save_vault
     )
-    from cli.core.tpm_wrapper import get_tpm_wrapper
-    from cli.core.hdc import ChronologicalLedger
+    from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
+    from mini_concierge.cli.core.hdc import ChronologicalLedger
     from datetime import datetime, timezone
     import base64
     import os
@@ -319,7 +319,7 @@ def vault_verify_history(
         raise typer.Exit(code=1)
 
     try:
-        from cli.core.dag_sealer import verify_signature_history
+        from mini_concierge.cli.core.dag_sealer import verify_signature_history
         rows = verify_signature_history(str(path))
         if not rows:
             console.print("[bold yellow]No signature history present.[/bold yellow]")
@@ -340,7 +340,7 @@ def set_credential_cmd(
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
 ):
     """Encrypt and store a local credential in the vault."""
-    from cli.core.vault_encryption import set_credential, derive_key
+    from mini_concierge.cli.core.vault_encryption import set_credential, derive_key
     key = derive_key(password) if password else None
     try:
         set_credential(name, value, key=key)
@@ -356,7 +356,7 @@ def get_credential_cmd(
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
 ):
     """Decrypt and retrieve a local credential from the vault."""
-    from cli.core.vault_encryption import get_credential, derive_key
+    from mini_concierge.cli.core.vault_encryption import get_credential, derive_key
     key = derive_key(password) if password else None
     try:
         val = get_credential(name, key=key)
@@ -377,7 +377,7 @@ def encrypt_config_cmd(
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
 ):
     """Encrypt a full TOML config file into an encrypted vault file."""
-    from cli.core.vault_encryption import get_vault_key, init_vault_key, derive_key, save_vault
+    from mini_concierge.cli.core.vault_encryption import get_vault_key, init_vault_key, derive_key, save_vault
     import sys
     
     if sys.version_info >= (3, 11):
@@ -416,7 +416,7 @@ def decrypt_config_cmd(
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
 ):
     """Decrypt an encrypted vault file back to TOML format."""
-    from cli.core.vault_encryption import get_vault_key, derive_key, load_vault
+    from mini_concierge.cli.core.vault_encryption import get_vault_key, derive_key, load_vault
     
     in_path = Path(encrypted_vault_path)
     if not in_path.exists():

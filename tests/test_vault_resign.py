@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 from typer.testing import CliRunner
 
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule
-from cli.commands.keygen import app as keygen_app
-from cli.commands.vault import app as vault_app
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
+from mini_concierge.cli.commands.keygen import app as keygen_app
+from mini_concierge.cli.commands.vault import app as vault_app
 
 
 def test_vault_resign_flow(tmp_path: Path, monkeypatch):
@@ -34,6 +34,6 @@ def test_vault_resign_flow(tmp_path: Path, monkeypatch):
     assert len(updated['signature_history']) >= 1
 
     # Verify history via CLI
-    res = runner.invoke(__import__('cli.commands.vault', fromlist=['app']).app, ['verify-history', str(capsule_path)])
+    res = runner.invoke(vault_app, ['verify-history', str(capsule_path)])
     assert res.exit_code == 0
     assert 'Signature History' in res.output

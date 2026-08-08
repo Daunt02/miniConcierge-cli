@@ -6,7 +6,7 @@ try:
 except ImportError:
     pytest.skip("hypothesis is not installed", allow_module_level=True)
 
-from cli.core.sanitizer import sanitize_text, sanitize_event
+from mini_concierge.cli.core.sanitizer import sanitize_text, sanitize_event
 
 @given(st.text(max_size=2000))
 def test_sanitize_text_never_raises(s: str):

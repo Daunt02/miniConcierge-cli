@@ -9,7 +9,7 @@ import os
 import pytest
 from pathlib import Path
 
-from cli.core.config_loader import load_config, redact_config, get_config_value
+from mini_concierge.cli.core.config_loader import load_config, redact_config, get_config_value
 
 def test_load_config_missing(tmp_path):
     """Loading a missing config path returns an empty/default structure."""

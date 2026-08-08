@@ -1,0 +1,18 @@
+{
+  "run_id": "run-8340ee05",
+  "timestamp": "2026-08-08T05:22:48.295255+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-270\\test_execution_sandbox_alp_scr0\\test_intent.alp",
+  "status": "ERROR",
+  "exit_code": -2,
+  "duration_sec": 0.0835,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "",
+  "stderr": "name 'baseline_vector' is not defined",
+  "trace_hash": "4cc4148e67d7f73771bff52405da86e762a427f36e37e62d9cc68e0c34715fc7",
+  "trace_signature": "9e1138425dcb63f11862a64b40b84ba2855fb39077cf29c9d61ac5ccfeefcaa7a5dfcce31d6c69727569bb165b9ac24c6e6a5b4bb6d5910e878dfef754aeaf01",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

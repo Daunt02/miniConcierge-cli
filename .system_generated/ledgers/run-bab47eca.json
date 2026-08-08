@@ -1,0 +1,18 @@
+{
+  "run_id": "run-bab47eca",
+  "timestamp": "2026-08-08T05:11:47.743449+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmptakjpixy\\hvm_payload.py",
+  "status": "TIMEOUT",
+  "exit_code": -1,
+  "duration_sec": 1.0399,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "",
+  "stderr": "Execution timed out after 1 seconds.",
+  "trace_hash": "6181b7f5c91127923ee0aaa73abf53846dd65ddd182e805e25f95ff3a3081c8c",
+  "trace_signature": "4030eff112fd6e06467810eeda8608f972ea4986f40b3ffd63bd92025e8cce13b45811a606aedd8019e9622d890fd75092581e87bcc1c22fa1cf0e8ee8ab8d07",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

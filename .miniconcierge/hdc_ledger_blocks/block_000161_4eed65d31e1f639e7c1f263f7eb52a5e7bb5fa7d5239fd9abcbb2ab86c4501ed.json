@@ -1,0 +1,18 @@
+{
+  "block_index": 161,
+  "timestamp": "2026-08-08T05:22:01.976873+00:00",
+  "event_type": "HVM_EXECUTION",
+  "metadata": {
+    "tubz_source": "minitest_pipeline_v3.0.0-test",
+    "state_drifts_count": 1,
+    "drifts": {
+      "minitest_run.json": {
+        "size_bytes": 4188,
+        "content_hash": "ed3516543d77c46cbf1bae14eb445224d251547730ddf42ec5fc2fcd72105c60"
+      }
+    }
+  },
+  "prev_hash": "654a27e25c628cb9b97b61f03360b21aa45fe38325468aa0d6197b7393f284ac",
+  "block_hash": "4eed65d31e1f639e7c1f263f7eb52a5e7bb5fa7d5239fd9abcbb2ab86c4501ed",
+  "merkle_root": "c45ae1f7c270268ca1ed13f95b442a9fe6653e019a429e86ffef97a6111bd8cb"
+}

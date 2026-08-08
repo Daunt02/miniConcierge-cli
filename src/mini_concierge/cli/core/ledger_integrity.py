@@ -5,7 +5,7 @@ import hashlib
 import json
 from typing import Any, Callable
 
-from cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 
 _INTEGRITY_FIELDS = {"trace_hash", "trace_signature", "integrity_algorithm"}
 

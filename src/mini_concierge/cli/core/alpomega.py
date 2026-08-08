@@ -814,12 +814,16 @@ class CheckpointGate:
             "C3_LedgerReady": True,
             "C4_SealApproval": True,
             "overall_status": "APPROVED",
-            "telemetry": []
+            "telemetry": [],
+            "vector_dim": 100,
+            "convergence_history": [],
+            "final_coherence": 1.0,
+            "fixed_point_vector": []
         }
 
         # Initialize Sentinel & SLM Translator
-        from cli.core.sentinel_core import SentinelCore
-        from cli.core.mini_slm_translator import MiniSLMTranslator
+        from mini_concierge.cli.core.sentinel_core import SentinelCore
+        from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
         
         sentinel = SentinelCore()
         
@@ -846,19 +850,92 @@ class CheckpointGate:
                             report["overall_status"] = f"REJECTED_POLICY_DENIED_{target}"
                             return report
 
-        # Execute Sentinel Telemetry Hooks (Kairos & Inverse-Artifact checks)
-        # Mock high-dimensional state vectors for execution steps
+        # -------------------------------------------------------------------
+        # ΩΣ-CIV Calculus: HDC Intent Vectors & Banach Contraction Fixed-Point Convergence
+        # -------------------------------------------------------------------
         import random
+        import math
+
+        # 1. Initialize stable deterministic vectors from a hash of actions
+        def generate_stable_vector(seed_str: str, dim: int = 100) -> List[float]:
+            h = hashlib.sha256(seed_str.encode("utf-8")).digest()
+            rng = random.Random(int.from_bytes(h, "big"))
+            vec = [rng.gauss(0, 1) for _ in range(dim)]
+            norm = math.sqrt(sum(x**2 for x in vec)) or 1.0
+            return [x / norm for x in vec]
+
+        # Create vectors for each action node in the DAG
+        dim = 100
+        node_vectors = []
+        for node in dag_nodes:
+            action = node.get("action", "unknown")
+            node_vectors.append(generate_stable_vector(action, dim))
+
+        # Target vector represents the aggregate goal of these actions aligned with baseline target
+        baseline_target = generate_stable_vector("target_intent_coherence", dim)
+        target_sum = list(baseline_target)
+        for vec in node_vectors:
+            for idx in range(dim):
+                target_sum[idx] += vec[idx]
+        
+        norm_t = math.sqrt(sum(x**2 for x in target_sum)) or 1.0
+        target_vec = [x / norm_t for x in target_sum]
+
+        # Initial state vector v_0 (genesis baseline)
+        v_curr = generate_stable_vector("genesis_baseline", dim)
+        
+        # Banach iteration parameters: alpha contraction weight
+        alpha = 0.6
+        convergence_history = []
+        max_iters = 15
+        
+        for iteration in range(max_iters):
+            # Compute convex bundling/sum: Sum w_i * v_i
+            # Equal weights for nodes in our simple calculus model
+            w = 1.0 / len(node_vectors) if node_vectors else 1.0
+            bundled = [0.0] * dim
+            for vec in node_vectors:
+                for idx in range(dim):
+                    bundled[idx] += w * vec[idx]
+            
+            # Normalize the aggregated bundled vector
+            norm_b = math.sqrt(sum(x**2 for x in bundled)) or 1.0
+            bundled_norm = [x / norm_b for x in bundled]
+            
+            # Apply Banach contraction map: v_{t+1} = alpha * v_t + (1 - alpha) * bundled_norm
+            v_next = []
+            for idx in range(dim):
+                v_next.append(alpha * v_curr[idx] + (1.0 - alpha) * bundled_norm[idx])
+                
+            # Normalize next state vector
+            norm_n = math.sqrt(sum(x**2 for x in v_next)) or 1.0
+            v_next = [x / norm_n for x in v_next]
+            
+            # Compute Euclidean delta from previous iteration
+            delta = math.sqrt(sum((v_next[idx] - v_curr[idx])**2 for idx in range(dim)))
+            convergence_history.append(delta)
+            
+            v_curr = v_next
+            if delta < 1e-6:
+                break
+
+        # Compute Coherence bound against target_vec: Cosine similarity
+        coherence = sum(v_curr[idx] * target_vec[idx] for idx in range(dim))
+        
+        report["convergence_history"] = convergence_history
+        report["final_coherence"] = coherence
+        report["fixed_point_vector"] = v_curr
+
+        # Enforce ΩΣ-CIV Coherence Gate (Tau threshold = 0.55)
+        tau = 0.55
+        if coherence < tau:
+            report["C2_StateSafety"] = False
+            report["overall_status"] = "REJECTED_COHERENCE_BOUND_VIOLATED"
+            return report
+
+        # Execute Sentinel Telemetry Hooks (for compatibility & audit log verification)
         rng = random.Random(42)
-        
-        # Baseline vector representing stable execution
-        baseline_vector = [rng.gauss(0, 1) for _ in range(100)]
-        # Make it unit length
-        norm_b = math.sqrt(sum(x**2 for x in baseline_vector)) or 1.0
-        baseline_vector = [x / norm_b for x in baseline_vector]
-        
-        prev_vector = list(baseline_vector)
-        
+        prev_vector = list(v_curr)
         for idx, node in enumerate(dag_nodes):
             action = node.get("action", "unknown")
             

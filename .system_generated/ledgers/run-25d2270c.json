@@ -1,0 +1,18 @@
+{
+  "run_id": "run-25d2270c",
+  "timestamp": "2026-08-08T05:09:59.830102+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-262\\test_execution_sandbox_alp_scr0\\test_intent.alp",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1063,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "Starting ALPOmega script execution...\nAST Evaluation Result:\n{\n  \"env\": {\n    \"SEED\": 42,\n    \"VEC_DIM\": 1024,\n    \"\\u2207 stability\": 0.01,\n    \"\\u2207 fairness\": 0.98,\n    \"\\u2207 drift\": 0.02,\n    \"\\u2207 coherence\": 0.99,\n    \"\\u2207 entropy\": 0.05,\n    \"\\u2207 latency\": 12.5\n  },\n  \"policies\": [\n    {\n      \"action\": \"ALLOW\",\n      \"target\": \"pack_publish\",\n      \"params\": {}\n    }\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"node_1\",\n      \"action\": \"pack_publish\",\n      \"args\": [],\n      \"kwargs\": {},\n      \"status\": \"APPROVED\"\n    }\n  ]\n}\nGovernance Gate Report:\n{\n  \"C0_Syntax\": true,\n  \"C1_Permissions\": true,\n  \"C2_StateSafety\": true,\n  \"C3_LedgerReady\": true,\n  \"C4_SealApproval\": true,\n  \"overall_status\": \"APPROVED\",\n  \"telemetry\": [\n    {\n      \"sequence\": 1,\n      \"source_id\": \"d02bcdb0-ae82-44b8-92e8-2f396e28e4c8\",\n      \"timestamp\": {\n        \"seconds\": [REDACTED_PHONE],\n        \"nanos\": 1\n      },\n      \"version\": \"1.2.0\",\n      \"payload_type\": \"artifact\",\n      \"payload\": {\n        \"component\": \"governance\",\n        \"expected_artifact\": \"pack_publish_release\",\n        \"observed_pattern\": \"427d5e0530615f9fd87ac189164bd242afbbd2a4bd2f476db8ac21261028b420\",\n        \"deviation\": 0.3269213295473957,\n        \"slm_comment\": \"RESOURCE LEAK ALERT: Expected lock release 'pack_publish_release' is missing in component governance. Cosine similarity deviation is 0.3269.\"\n      },\n      \"signature\": \"1ffd70700e214cc565e6844a68515d05c9ab7ed36c885114de6c63491cbc9c8195820ecb9c12076df6968d567edc85d1a0ffebcd6a03d73958c89525dc6ead05\"\n    }\n  ]\n}",
+  "stderr": "",
+  "trace_hash": "97c51716613c785682b72d27a67e538b0431d3f8b894ea79a71e24c03adc6246",
+  "trace_signature": "ef1da02071a45852cfb79da25e2996d1a49507b4438dd560cd77f604736b18406f3aac490581a26d018b698160f7da0bc80ec6b75f9e96d32e50118783be1807",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

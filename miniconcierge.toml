@@ -1,2 +1,2 @@
 [worker_pool]
-max_workers = 28
+max_workers = 1

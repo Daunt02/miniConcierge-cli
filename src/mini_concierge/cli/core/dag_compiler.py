@@ -2,7 +2,7 @@ from __future__ import annotations
 import uuid
 import hashlib
 from datetime import datetime, timezone
-from cli.core.dag_ir import ExecutionDag, DagNode, DagEdge
+from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode, DagEdge
 
 def compile_intent(intent: str, portal: str | None = None, provider: str = "stub") -> ExecutionDag:
     """

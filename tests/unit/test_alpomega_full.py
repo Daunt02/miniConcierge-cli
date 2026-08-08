@@ -2,7 +2,7 @@
 Unit tests for the complete ALPOmega Lexer, Parser, AST Evaluator, Governance Gates, and DigestCapsule.
 """
 import pytest
-from cli.core.alpomega import (
+from mini_concierge.cli.core.alpomega import (
     ALPOmegaLexer,
     ALPOmegaParser,
     ALPOmegaInterpreter,

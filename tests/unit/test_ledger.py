@@ -1,5 +1,5 @@
 import pytest
-from cli.core.hdc import ChronologicalLedger, build_merkle_tree, get_merkle_proof
+from mini_concierge.cli.core.hdc import ChronologicalLedger, build_merkle_tree, get_merkle_proof
 
 def test_merkle_tree_empty():
     root, levels = build_merkle_tree([])

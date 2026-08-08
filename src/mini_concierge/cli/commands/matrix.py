@@ -3,7 +3,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.text import Text
-from cli.core.matrix_engine import run_global_diagnostics
+from mini_concierge.cli.core.matrix_engine import run_global_diagnostics
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -95,6 +95,6 @@ def dashboard(
     """
     Launch a real-time, interactive terminal dashboard monitoring matrix health.
     """
-    from cli.core.dashboard_engine import start_dashboard_loop
+    from mini_concierge.cli.core.dashboard_engine import start_dashboard_loop
     start_dashboard_loop(refresh_interval=refresh)
 

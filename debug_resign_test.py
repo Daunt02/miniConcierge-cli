@@ -1,7 +1,7 @@
 import json
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule, resign_capsule_file
-from cli.commands.keygen import app as keygen_app
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, resign_capsule_file
+from mini_concierge.cli.commands.keygen import app as keygen_app
 from typer.testing import CliRunner
 
 # Create capsule

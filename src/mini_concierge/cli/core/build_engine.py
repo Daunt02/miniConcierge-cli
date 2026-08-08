@@ -8,8 +8,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import SandboxError
-from cli.core.fractal_manager import seal_worm_capsule
+from mini_concierge.cli.exceptions import SandboxError
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule
 
 DAEMON_PID_FILE = "minibuild_daemon.pid"
 DAEMON_STATE_FILE = ".miniconcierge/minibuild_daemon.json"

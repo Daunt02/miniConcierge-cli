@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
 
 
 def test_seal_and_verify_roundtrip(tmp_path: Path):

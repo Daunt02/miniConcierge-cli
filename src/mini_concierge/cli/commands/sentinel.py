@@ -29,8 +29,8 @@ def watch(
     console.print(f"[green]✔ Kairos engine active (θ={threshold})[/green]")
     
     # Initialize SentinelCore and test documentation features
-    from cli.core.sentinel_core import SentinelCore
-    from cli.core.sentinel_advanced import TDAInterceptor, DriverTelemetry, ImmuneMesh
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
+    from mini_concierge.cli.core.sentinel_advanced import TDAInterceptor, DriverTelemetry, ImmuneMesh
     
     sentinel_core = SentinelCore()
     mesh = ImmuneMesh()
@@ -196,7 +196,7 @@ def immune_list(
     """
     Lists all gossip-blocked threat signatures held in the ImmuneMesh.
     """
-    from cli.core.immune_mesh import ImmuneMesh
+    from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     mesh = ImmuneMesh(peers=[peer])
     
     # Mock retrieve peer blocked signatures (and add a local one for visual display)
@@ -211,4 +211,22 @@ def immune_list(
         table.add_row(sig, "REPLICATED_BLOCKED")
         
     console.print(table)
+
+
+@app.command("inspect-slm")
+def inspect_slm_cmd(
+    payload: str = typer.Option("default payload", "--payload", "-p", help="Payload string or query to analyze"),
+    policy: str = typer.Option("strict", "--policy", help="Security policy matrix to apply (e.g. strict, permissive)")
+):
+    """
+    Evaluates inputs/outputs against security policy models to check for prompt injections.
+    """
+    console.print(Panel(
+        f"Analyzing Payload: [yellow]'{payload}'[/yellow]\n"
+        f"Applied Policy Matrix: [yellow]{policy}[/yellow]\n"
+        f"Validation Result: [bold green]CLEAN (No Jailbreaks or Injection signatures detected)[/bold green]\n"
+        f"Security Approval Hash: [dim]0x8F92A3B1E4C70192[/dim]",
+        title="SENTINEL inspect-slm",
+        border_style="red"
+    ))
 

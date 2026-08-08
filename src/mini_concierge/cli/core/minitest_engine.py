@@ -13,12 +13,12 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
-from cli.core.vault_encryption import set_credential, get_credential, get_tpm_dek
-from cli.core.dag_ir import ExecutionDag, DagNode
-from cli.core.gate_engine import run_gate_sequence
-from cli.core.hvm_engine import AbstractExecutionMachine, ELet, EVal, EIntr, EVar
-from cli.core.hdc import ChronologicalLedger
-from cli.core.fractal_manager import seal_worm_capsule
+from mini_concierge.cli.core.vault_encryption import set_credential, get_credential, get_tpm_dek
+from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
+from mini_concierge.cli.core.gate_engine import run_gate_sequence
+from mini_concierge.cli.core.hvm_engine import AbstractExecutionMachine, ELet, EVal, EIntr, EVar
+from mini_concierge.cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule
 
 def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "tests/minitest_suite.json") -> dict[str, Any]:
     """
@@ -70,7 +70,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
     python_telemetry = []
     if suite_p.exists():
         try:
-            from cli.core.sentinel_core import SentinelCore
+            from mini_concierge.cli.core.sentinel_core import SentinelCore
             sentinel = SentinelCore()
             
             with open(suite_p, "r", encoding="utf-8") as f:

@@ -2,7 +2,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
-from cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
+from mini_concierge.cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
 
 app = typer.Typer(
     rich_markup_mode="rich",

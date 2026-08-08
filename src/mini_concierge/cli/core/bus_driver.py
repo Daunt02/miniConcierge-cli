@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import threading
 from typing import Any, List, Optional
-from cli.core.dag_ir import DagNode
+from mini_concierge.cli.core.dag_ir import DagNode
 
 class BusDriverCircularQueue:
     """

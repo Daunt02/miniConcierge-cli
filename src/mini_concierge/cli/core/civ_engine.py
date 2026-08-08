@@ -8,8 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import LedgerError, VerificationError
-from cli.core.crypto import sign_payload
+from mini_concierge.cli.exceptions import LedgerError, VerificationError
+from mini_concierge.cli.core.crypto import sign_payload
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from cli.core.tpm_wrapper import get_tpm_wrapper
+from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
 
 DEFAULT_VAULT_PATH = Path("miniconcierge.vault")
 DEFAULT_KEY_PATH = Path(".vault_key")

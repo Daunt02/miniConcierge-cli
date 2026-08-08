@@ -9,8 +9,8 @@ import json
 import pytest
 from pathlib import Path
 
-from cli.core.fractal_manager import seal_worm_capsule, extract_tubz
-from cli.exceptions import SandboxError, IntegrityError
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.exceptions import SandboxError, IntegrityError
 
 def test_seal_worm_capsule_success(tmp_path):
     """seal_worm_capsule creates a valid signed archive and manifest."""

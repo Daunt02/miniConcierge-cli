@@ -12,10 +12,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from cli.exceptions import LedgerError, SandboxError
-from cli.core.civ_engine import deontic_pre_flight
-from cli.core.ledger_integrity import seal_ledger_record, verify_ledger_record
-from cli.core.sanitizer import sanitize_text
+from mini_concierge.cli.exceptions import LedgerError, SandboxError
+from mini_concierge.cli.core.civ_engine import deontic_pre_flight
+from mini_concierge.cli.core.ledger_integrity import seal_ledger_record, verify_ledger_record
+from mini_concierge.cli.core.sanitizer import sanitize_text
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 
@@ -72,7 +72,7 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
     start_time = time.time()
 
     # Sentinel state kinematics check
-    from cli.core.sentinel_core import SentinelCore
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
     import random
     sentinel = SentinelCore()
     rng = random.Random(99)
@@ -82,7 +82,7 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
 
     try:
         if target.suffix.lower() == ".alp":
-            from cli.core.alpomega import ALPOmegaInterpreter, CheckpointGate
+            from mini_concierge.cli.core.alpomega import ALPOmegaInterpreter, CheckpointGate
             with open(target, "r", encoding="utf-8") as f:
                 code = f.read()
             interpreter = ALPOmegaInterpreter()

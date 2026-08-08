@@ -10,8 +10,8 @@ import json
 import pytest
 from pathlib import Path
 
-from cli.core.build_engine import compile_tubz_artifact, inspect_tubz_geometry
-from cli.exceptions import SandboxError
+from mini_concierge.cli.core.build_engine import compile_tubz_artifact, inspect_tubz_geometry
+from mini_concierge.cli.exceptions import SandboxError
 
 def test_compile_tubz_artifact_success(tmp_path):
     """Compiling a valid directory builds a sealed .tubz artifact containing a manifest."""

@@ -1,5 +1,5 @@
 import pytest
-from cli.core.orchestrator import (
+from mini_concierge.cli.core.orchestrator import (
     PlannerAgent,
     ExecutorAgent,
     VerifierAgent,

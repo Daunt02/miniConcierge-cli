@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 # Optional subprocess sandbox runner
-from cli.core import hvm_engine
+from mini_concierge.cli.core import hvm_engine
 
 class HolographicVirtualMachine:
     """

@@ -9,8 +9,8 @@ import json
 import pytest
 from pathlib import Path
 
-from cli.core.civ_engine import deontic_pre_flight, generate_compliance_receipt
-from cli.exceptions import VerificationError, LedgerError
+from mini_concierge.cli.core.civ_engine import deontic_pre_flight, generate_compliance_receipt
+from mini_concierge.cli.exceptions import VerificationError, LedgerError
 
 def test_deontic_pre_flight_clean(tmp_path):
     """A clean script without forbidden patterns passes deontic check."""
@@ -74,7 +74,7 @@ def test_generate_compliance_receipt_reverted(populated_ledger, tmp_path, monkey
     """A reverted run trace is rejected for compliance receipt generation."""
     monkeypatch.chdir(tmp_path)
     
-    from cli.core.rewind_engine import execute_temporal_rewind
+    from mini_concierge.cli.core.rewind_engine import execute_temporal_rewind
     execute_temporal_rewind("run-aabbccdd")
     
     with pytest.raises(VerificationError, match="reverted"):

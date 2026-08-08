@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from cli.core.dag_ir import DagNode, DagEdge, ExecutionDag
-from cli.core.gate_engine import (
+from mini_concierge.cli.core.dag_ir import DagNode, DagEdge, ExecutionDag
+from mini_concierge.cli.core.gate_engine import (
     C0_intake,
     C1_integrity,
     C2_budget,

@@ -3,7 +3,7 @@ import random
 import re
 from typing import List
 
-from cli.core.prng import get_deterministic_bipolar_vector
+from mini_concierge.cli.core.prng import get_deterministic_bipolar_vector
 
 def get_base_vector(token: str, d: int = 1024, use_xorshift: bool = False) -> List[int]:
     """Generates a deterministic bipolar base hypervector for a token."""

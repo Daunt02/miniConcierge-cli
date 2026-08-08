@@ -4,8 +4,8 @@ from __future__ import annotations
 import json
 import logging
 
-import cli.logging_cfg as logging_cfg
-from cli.core.sanitizer import sanitize_event, sanitize_text
+import mini_concierge.cli.logging_cfg as logging_cfg
+from mini_concierge.cli.core.sanitizer import sanitize_event, sanitize_text
 
 
 def test_sanitize_text_strips_ansi_and_control_sequences():

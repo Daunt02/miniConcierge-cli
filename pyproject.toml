@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-miniConcierge = "cli.main:app"
+miniConcierge = "mini_concierge.cli_main:app"
 
 [project.optional-dependencies]
 dev = [
@@ -50,11 +50,12 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "--cov=cli --cov-report=term-missing --cov-fail-under=55"
+pythonpath = ["src", "."]
 
 [tool.coverage.run]
-source = ["cli"]
+source = ["src/mini_concierge"]
 omit = ["tests/*"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["cli", "miniHDC", "miniSLM"]
+packages = ["mini_concierge"]
 

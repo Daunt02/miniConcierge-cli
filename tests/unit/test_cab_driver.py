@@ -2,8 +2,8 @@
 Unit tests for the CabDriver PortalConfig, PortalParser, and Sentinel state kinematics engine.
 """
 import pytest
-from cli.core.cab_driver import PortalParser, PortalConfig
-from cli.core.sentinel_core import SentinelCore
+from mini_concierge.cli.core.cab_driver import PortalParser, PortalConfig
+from mini_concierge.cli.core.sentinel_core import SentinelCore
 
 def test_portal_parser_canonical_chat_only():
     portal_name = "miniConcierge v2.35 ChatOnly"
@@ -41,6 +41,26 @@ def test_portal_config_stable_hash():
     
     assert c1.get_config_hash() == c2.get_config_hash()
 
+
+def test_cab_driver_educator():
+    from mini_concierge.cli.core.cab_driver import CabDriverEducator
+    from rich.panel import Panel
+
+    # Uneducated intents
+    assert CabDriverEducator.is_uneducated_or_incomplete("hello") is True
+    assert CabDriverEducator.is_uneducated_or_incomplete("what is a DAG?") is True
+    assert CabDriverEducator.is_uneducated_or_incomplete("") is True
+    assert CabDriverEducator.is_uneducated_or_incomplete("help me") is True
+
+    # Complete/Educated intents
+    assert CabDriverEducator.is_uneducated_or_incomplete("pack_publish + hvm_execute") is False
+    assert CabDriverEducator.is_uneducated_or_incomplete("ledger_verify + scrub_sensitive_keys") is False
+
+    # Panel generation
+    panel = CabDriverEducator.generate_guidance_panel("what is this?")
+    assert isinstance(panel, Panel)
+    assert "[CabDriver-ED]" in panel.renderable.markup
+
 def test_sentinel_state_kinematics_below_threshold():
     sentinel = SentinelCore()
     # Mock stable transition (low deviation)
@@ -66,7 +86,7 @@ def test_sentinel_state_kinematics_above_threshold_trigger():
     assert event["payload_type"] == "kairos_trigger"
 
 def test_dynamic_polling_interval():
-    from cli.core.worker_engine import get_dynamic_polling_interval
+    from mini_concierge.cli.core.worker_engine import get_dynamic_polling_interval
     # 1. Low potential deviation -> sleep interval should be close to t_max (2.0)
     v1 = [1.0] * 10
     v2 = [1.02] * 10
@@ -79,7 +99,7 @@ def test_dynamic_polling_interval():
     assert t_poll_spike == 0.01
 
 def test_bus_driver_circular_queue():
-    from cli.core.bus_driver import BusDriverCircularQueue
+    from mini_concierge.cli.core.bus_driver import BusDriverCircularQueue
     queue = BusDriverCircularQueue(capacity=3)
     
     assert queue.is_empty() is True
@@ -108,7 +128,7 @@ def test_sentinel_project_system_state():
     assert abs(norm - 1.0) < 1e-6
 
 def test_strike_simulation_executes():
-    from cli.core.matrix_engine import execute_strike_simulation
+    from mini_concierge.cli.core.matrix_engine import execute_strike_simulation
     report = execute_strike_simulation()
     
     assert report["status"] == "SUCCESS"
@@ -117,7 +137,7 @@ def test_strike_simulation_executes():
     assert report["detail"]["threat_potential"] > 1.5
 
 def test_immune_mesh_gossip_network():
-    from cli.core.immune_mesh import ImmuneMesh
+    from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     # Node A setup
     node_a = ImmuneMesh(host="127.0.0.1", port=0)
     node_a.start_gossip_receiver()
@@ -141,7 +161,7 @@ def test_immune_mesh_gossip_network():
     node_a.stop()
 
 def test_tachometer_rendering():
-    from cli.core.tachometer import render_tachometer
+    from mini_concierge.cli.core.tachometer import render_tachometer
     from rich.panel import Panel
     
     p1 = render_tachometer(potential=0.1, threshold=0.85)
@@ -153,7 +173,7 @@ def test_tachometer_rendering():
     assert "CRITICAL" in str(p2.renderable)
 
 def test_circular_queue_backpressure():
-    from cli.core.bus_driver import BusDriverCircularQueue
+    from mini_concierge.cli.core.bus_driver import BusDriverCircularQueue
     queue = BusDriverCircularQueue(capacity=10)
     
     # 1. Fill to 70% occupancy
@@ -167,6 +187,21 @@ def test_circular_queue_backpressure():
     queue.enqueue("task_8")
     assert queue.get_occupancy_ratio() == 0.9
     assert queue.trigger_backpressure() is True
+
+
+def test_portal_guide_cli():
+    from typer.testing import CliRunner
+    from mini_concierge.cli.main import app
+    
+    runner = CliRunner()
+    # Mock standard inputs:
+    # 1. Version: 2.35
+    # 2. ChatOnly: y
+    # 3. Proceed to step 2: n (exit early)
+    result = runner.invoke(app, ["portal", "guide"], input="2.35\ny\nn\n")
+    assert result.exit_code == 0
+    assert "CabDriver Onboarding" in result.stdout
+    assert "Step 1: The capability Portal Naming Boundary" in result.stdout
 
 
 

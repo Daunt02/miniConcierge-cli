@@ -1,5 +1,5 @@
 import pytest
-from cli.core.prng import Xorshift128Plus, get_deterministic_bipolar_vector
+from mini_concierge.cli.core.prng import Xorshift128Plus, get_deterministic_bipolar_vector
 
 def test_xorshift128plus_reproducibility():
     """Verify that same seed produces identical sequences across instances."""

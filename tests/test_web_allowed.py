@@ -1,9 +1,9 @@
 import pytest
 import time
-from cli.core.web_adapter import WebSearchAdapter, WebFetchAdapter, WebExtractAdapter
-from cli.core.orchestrator import BoundedAgentOrchestrator
-from cli.core.dag_ir import DagNode
-from cli.core.memory_guard import ExecutionStateGuard, ExecutionState
+from mini_concierge.cli.core.web_adapter import WebSearchAdapter, WebFetchAdapter, WebExtractAdapter
+from mini_concierge.cli.core.orchestrator import BoundedAgentOrchestrator
+from mini_concierge.cli.core.dag_ir import DagNode
+from mini_concierge.cli.core.memory_guard import ExecutionStateGuard, ExecutionState
 
 def test_web_search_adapter():
     results = WebSearchAdapter.search("test query")

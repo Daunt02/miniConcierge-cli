@@ -5,7 +5,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.json import JSON
 from rich.table import Table
-from cli.core.dossier import Dossier
+from mini_concierge.cli.core.dossier import Dossier
 
 app = typer.Typer(help="Manage high-resolution Dossiers and perform interactive/non-interactive updates")
 console = Console()

@@ -12,7 +12,7 @@ import json
 import hashlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 
 class HybridLogicalClock:
     """

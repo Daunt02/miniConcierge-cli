@@ -1,7 +1,7 @@
 """Unit tests for tamper-evident ledger records."""
 from __future__ import annotations
 
-from cli.core.ledger_integrity import (
+from mini_concierge.cli.core.ledger_integrity import (
     compute_ledger_hash,
     seal_ledger_record,
     verify_ledger_record,

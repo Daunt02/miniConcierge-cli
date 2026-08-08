@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.hdc import ChronologicalLedger
 
 def main():
     ledger_path = ".miniconcierge/hdc_ledger.json"

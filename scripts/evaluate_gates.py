@@ -5,9 +5,9 @@ through the full C0 to C4 gate pipeline, outputting detailed evaluation logs.
 import os
 import json
 from pathlib import Path
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_ir import ExecutionDag, DagNode
-from cli.core.gate_engine import run_gate_sequence
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
+from mini_concierge.cli.core.gate_engine import run_gate_sequence
 
 # 20 Unique Intakes
 INTENTS = [

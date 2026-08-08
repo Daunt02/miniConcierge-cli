@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import LedgerError
+from mini_concierge.cli.exceptions import LedgerError
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 

@@ -12,18 +12,18 @@ import math
 from pathlib import Path
 from datetime import datetime, timezone
 
-from cli.core.crypto import (
+from mini_concierge.cli.core.crypto import (
     generate_keypair,
     register_keypair,
     set_current_key,
     get_current_key_id,
     get_key_paths
 )
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule
-from cli.core.dag_replay import execute_dag_replay
-from cli.core.fractal_manager import seal_worm_capsule
-from cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
+from mini_concierge.cli.core.dag_replay import execute_dag_replay
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule
+from mini_concierge.cli.core.hdc import ChronologicalLedger
 from miniHDC.engine import Hypervector, HDCMemory
 from miniSLM.encoder import SemanticEncoder
 

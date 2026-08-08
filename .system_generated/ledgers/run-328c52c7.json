@@ -1,0 +1,18 @@
+{
+  "run_id": "run-328c52c7",
+  "timestamp": "2026-08-08T05:02:51.281343+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-256\\test_execute_sandboxed_returns0\\hello.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1559,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "hello\n",
+  "stderr": "",
+  "trace_hash": "b422ead5247b07d6466f57295335a8dbb9fe3257c6cb1d1e1b44173b3f267205",
+  "trace_signature": "74bdbb0836d8fedda3c1054ba3392f4a822a4fe30a8499d94899116a28095dfb3ab5cb1b6ba027f28be1497e51c6922bbaba7565cebd6918aaf5f0dc88c00102",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

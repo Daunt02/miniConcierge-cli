@@ -2,7 +2,7 @@ import pytest
 import json
 import zipfile
 from pathlib import Path
-from cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
+from mini_concierge.cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
 
 def test_minitest_pipeline_execution():
     report = run_minitest_pipeline("3.0.0-test", target="auth-module")

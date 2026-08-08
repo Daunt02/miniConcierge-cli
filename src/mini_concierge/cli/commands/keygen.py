@@ -1,7 +1,7 @@
 import typer
 from rich.console import Console
 from pathlib import Path
-from cli.core.crypto import generate_keypair, register_keypair, set_current_key, get_key_paths
+from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key, get_key_paths
 
 app = typer.Typer(help='Manage Ed25519 cryptographic keys')
 console = Console()
@@ -18,7 +18,7 @@ def generate(
     local keystore.
     """
     try:
-        from cli.core.crypto import get_current_key_id, _ensure_keystore, get_all_keys
+        from mini_concierge.cli.core.crypto import get_current_key_id, _ensure_keystore, get_all_keys
         _ensure_keystore()
         if key_id in get_all_keys() and not force:
             console.print(f'[bold red][ERROR] Key id already exists: {key_id}. Use --force to rotate.[/bold red]')
@@ -90,7 +90,7 @@ def rotate(
 def current():
     """Show the current active key id and paths."""
     try:
-        from cli.core.crypto import get_current_key_id, get_key_paths
+        from mini_concierge.cli.core.crypto import get_current_key_id, get_key_paths
         kid = get_current_key_id()
         priv, pub = get_key_paths()
         console.print(f'Current key id: [cyan]{kid}[/cyan]')

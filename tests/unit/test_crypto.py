@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from cli.core.crypto import (
+from mini_concierge.cli.core.crypto import (
     generate_geometry_hash,
     sign_payload,
     verify_signature,
     redact_config,
 )
-from cli.core.exceptions import IntegrityError
+from mini_concierge.cli.core.exceptions import IntegrityError
 
 
 # ---------------------------------------------------------------------------
@@ -68,7 +68,7 @@ def test_geometry_hash_not_a_dir(tmp_path: Path):
 
 
 def _write_temp_keypair(tmp_path: Path) -> tuple[Path, Path]:
-    from cli.core.crypto import generate_keypair, register_keypair, set_current_key
+    from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key
 
     private_pem, public_pem = generate_keypair()
     key_dir = register_keypair("testkey1", private_pem, public_pem, base_dir=tmp_path)
@@ -111,10 +111,10 @@ def test_verify_signature_invalid(tmp_path: Path):
 
 
 def test_sign_without_registered_key_raises(monkeypatch, tmp_path: Path):
-    from cli.core.crypto import _ensure_keystore
+    from mini_concierge.cli.core.crypto import _ensure_keystore
 
     keystore = tmp_path / "keystore_empty.json"
-    monkeypatch.setattr("cli.core.crypto.KEYSTORE_FILE", keystore)
+    monkeypatch.setattr("mini_concierge.cli.core.crypto.KEYSTORE_FILE", keystore)
     _ensure_keystore()
 
     with pytest.raises(FileNotFoundError):
@@ -140,3 +140,19 @@ def test_redact_config_preserves_non_secret():
 
     assert "4" in result
     assert "max_workers" in result
+
+
+def test_env_based_signing_and_verification(monkeypatch):
+    from mini_concierge.cli.core.crypto import generate_keypair
+    priv_pem, pub_pem = generate_keypair()
+
+    monkeypatch.setenv("MINICONCIERGE_PRIVATE_KEY_PEM", priv_pem.decode("utf-8"))
+    monkeypatch.setenv("MINICONCIERGE_PUBLIC_KEY_PEM", pub_pem.decode("utf-8"))
+
+    payload = b"env override payload test"
+    sig = sign_payload(payload)
+
+    assert len(sig) == 128
+    assert verify_signature(payload, sig) is True
+    assert verify_signature(b"different payload", sig) is False
+

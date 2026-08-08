@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 from rich.layout import Layout
 
-from cli.core.dashboard_engine import generate_dashboard_layout
+from mini_concierge.cli.core.dashboard_engine import generate_dashboard_layout
 
 
 def test_generate_dashboard_layout_structure(tmp_ledger_dir, dummy_toml):

@@ -8,32 +8,32 @@ from typing import Optional
 import typer
 from rich.console import Console
 
-import cli.logging_cfg as logging_cfg
-from cli.core.exceptions import ConfigError
+import mini_concierge.cli.logging_cfg as logging_cfg
+from mini_concierge.cli.core.exceptions import ConfigError
 
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 # Import namespace commands
-from cli.commands import pack
-from cli.commands import run
-from cli.commands import ledger
-from cli.commands import civ
-from cli.commands import execution
-from cli.commands import worker
-from cli.commands import minibuild
-from cli.commands import matrix
-from cli.commands import keygen
-from cli.commands import dag
-from cli.commands import vault
-from cli.commands import audit
-from cli.commands import docs_cmd
-from cli.commands import system_cmd
-from cli.commands import hdc
-from cli.commands import slm
-from cli.commands import sentinel
-from cli.commands import portal
-from cli.commands import minitest
-from cli.commands import dossier
+from mini_concierge.cli.commands import pack
+from mini_concierge.cli.commands import run
+from mini_concierge.cli.commands import ledger
+from mini_concierge.cli.commands import civ
+from mini_concierge.cli.commands import execution
+from mini_concierge.cli.commands import worker
+from mini_concierge.cli.commands import minibuild
+from mini_concierge.cli.commands import matrix
+from mini_concierge.cli.commands import keygen
+from mini_concierge.cli.commands import dag
+from mini_concierge.cli.commands import vault
+from mini_concierge.cli.commands import audit
+from mini_concierge.cli.commands import docs_cmd
+from mini_concierge.cli.commands import system_cmd
+from mini_concierge.cli.commands import hdc
+from mini_concierge.cli.commands import slm
+from mini_concierge.cli.commands import sentinel
+from mini_concierge.cli.commands import portal
+from mini_concierge.cli.commands import minitest
+from mini_concierge.cli.commands import dossier
 
 
 
@@ -45,9 +45,15 @@ class CategorizedGroup(TyperGroup):
         from rich.console import Console
         from rich.panel import Panel
         from rich.table import Table
+        from mini_concierge.cli.core.cab_driver import CabDriverEducator
 
         console = Console()
         console.print()
+        
+        # Display the CabDriver Educator Panel
+        console.print(CabDriverEducator.generate_guidance_panel("CLI Help Invitation"))
+        console.print()
+
         console.print(Panel.fit(
             "[bold cyan]miniConcierge CLI Suite[/bold cyan]\n"
             "[dim]Hyper-Dimensional Deterministic Orchestrator[/dim]",

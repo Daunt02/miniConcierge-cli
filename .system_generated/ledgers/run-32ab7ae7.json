@@ -1,0 +1,18 @@
+{
+  "run_id": "run-32ab7ae7",
+  "timestamp": "2026-08-08T05:02:00.375729+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-256\\test_execution_sandbox_alp_scr0\\test_intent.alp",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.0553,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "Starting ALPOmega script execution...\nAST Evaluation Result:\n{\n  \"env\": {\n    \"SEED\": 42,\n    \"VEC_DIM\": 1024,\n    \"\\u2207 stability\": 0.01,\n    \"\\u2207 fairness\": 0.98,\n    \"\\u2207 drift\": 0.02,\n    \"\\u2207 coherence\": 0.99,\n    \"\\u2207 entropy\": 0.05,\n    \"\\u2207 latency\": 12.5\n  },\n  \"policies\": [\n    {\n      \"action\": \"ALLOW\",\n      \"target\": \"pack_publish\",\n      \"params\": {}\n    }\n  ],\n  \"nodes\": [\n    {\n      \"id\": \"node_1\",\n      \"action\": \"pack_publish\",\n      \"args\": [],\n      \"kwargs\": {},\n      \"status\": \"APPROVED\"\n    }\n  ]\n}\nGovernance Gate Report:\n{\n  \"C0_Syntax\": true,\n  \"C1_Permissions\": true,\n  \"C2_StateSafety\": true,\n  \"C3_LedgerReady\": true,\n  \"C4_SealApproval\": true,\n  \"overall_status\": \"APPROVED\",\n  \"telemetry\": [\n    {\n      \"sequence\": 1,\n      \"source_id\": \"4e1effee-99fb-464a-944f-78ce2fbb655e\",\n      \"timestamp\": {\n        \"seconds\": [REDACTED_PHONE],\n        \"nanos\": 1\n      },\n      \"version\": \"1.2.0\",\n      \"payload_type\": \"artifact\",\n      \"payload\": {\n        \"component\": \"governance\",\n        \"expected_artifact\": \"pack_publish_release\",\n        \"observed_pattern\": \"427d5e0530615f9fd87ac189164bd242afbbd2a4bd2f476db8ac21261028b420\",\n        \"deviation\": 0.3269213295473957,\n        \"slm_comment\": \"RESOURCE LEAK ALERT: Expected lock release 'pack_publish_release' is missing in component governance. Cosine similarity deviation is 0.3269.\"\n      },\n      \"signature\": \"39dbb44df89f8bd2f7b757c3d282deb25cc3b11285fc8bc3a53c6d1df7143303994168cda39203269771b2718008e995da4d3962f0b7112cbdf19dcbc2a7af0e\"\n    }\n  ]\n}",
+  "stderr": "",
+  "trace_hash": "c23fc55b2d309fd6a50211ed15b2c07c3d95eddddf823e08fde7f6405ad0ef47",
+  "trace_signature": "fb46a8d3918c046fe47e01c6f162916350c3457a2cb51f5fe15aec8baa58d44e642a87130aa160f9579bfc30debeb9de0a7aa7f526d0bc98f265777c9b49850d",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

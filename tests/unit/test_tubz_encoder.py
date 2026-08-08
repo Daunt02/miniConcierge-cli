@@ -1,5 +1,5 @@
 import pytest
-from cli.core.tubz_encoder import (
+from mini_concierge.cli.core.tubz_encoder import (
     get_base_vector,
     permute,
     bind,

@@ -1,7 +1,7 @@
 import typer
 from rich.console import Console
 from rich.table import Table
-from cli.core.worker_engine import adjust_worker_pool, execute_spectral_introspection
+from mini_concierge.cli.core.worker_engine import adjust_worker_pool, execute_spectral_introspection
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -62,7 +62,7 @@ def self_heal_cmd():
     Triggers automated self-healing across the ledger.
     Issues cryptographic tombstones for any detected Spectral Gaps.
     """
-    from cli.core.worker_engine import heal_spectral_gaps
+    from mini_concierge.cli.core.worker_engine import heal_spectral_gaps
     console.print("[bold cyan]Initiating Automated Spectral Self-Healing...[/bold cyan]")
     try:
         results = heal_spectral_gaps()

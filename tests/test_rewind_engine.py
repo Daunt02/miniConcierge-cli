@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from cli.core.rewind_engine import execute_temporal_rewind, get_ledger_status
+from mini_concierge.cli.core.rewind_engine import execute_temporal_rewind, get_ledger_status
 
 
 def test_execute_temporal_rewind_and_status(tmp_ledger_dir):

@@ -5,7 +5,7 @@ Covers: domain exceptions hierarchy and exit codes
 """
 from __future__ import annotations
 
-from cli.exceptions import (
+from mini_concierge.cli.exceptions import (
     MiniConciergeError,
     ConfigError,
     LedgerError,

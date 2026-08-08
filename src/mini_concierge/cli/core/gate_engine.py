@@ -2,9 +2,9 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from cli.core.dag_ir import ExecutionDag, DagValidator, DagNode, DagEdge
-from cli.exceptions import VerificationError
-from cli.core.error import generate_signed_error_receipt
+from mini_concierge.cli.core.dag_ir import ExecutionDag, DagValidator, DagNode, DagEdge
+from mini_concierge.cli.exceptions import VerificationError
+from mini_concierge.cli.core.error import generate_signed_error_receipt
 
 class GateResult:
     def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict | None = None):
@@ -141,7 +141,7 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     trace = []
     
     # Initialize Sentinel check
-    from cli.core.sentinel_core import SentinelCore
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
     import random
     sentinel = SentinelCore()
     rng = random.Random(42)
@@ -192,7 +192,7 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     # Generate Capsule with C4 Approval Token
     c4_token = f"C4-APPROVED-{hashlib.sha256(trace_hash.encode('utf-8')).hexdigest()[:8]}"
     
-    from cli.core.digestcapsule import DigestCapsule
+    from mini_concierge.cli.core.digestcapsule import DigestCapsule
     capsule = DigestCapsule.produce_digest_capsule(
         dag=dag,
         execution_trace_hash=trace_hash,

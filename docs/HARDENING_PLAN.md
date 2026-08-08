@@ -111,7 +111,7 @@
 ### 13. Key management redesign
 - Goal: Move toward env-based or OS-backed key references instead of repo-bound keystore.
 - Owner: infra
-- Status: pending
+- Status: completed
 - Verification:
   - Repo-located private keys are no longer required for normal operation.
 

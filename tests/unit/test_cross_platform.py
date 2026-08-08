@@ -11,9 +11,9 @@ import subprocess
 import pytest
 from pathlib import Path
 
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from cli.core.crypto import generate_keypair
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from mini_concierge.cli.core.crypto import generate_keypair
 
 
 def test_python_sealed_capsule_replays_in_node(tmp_path):

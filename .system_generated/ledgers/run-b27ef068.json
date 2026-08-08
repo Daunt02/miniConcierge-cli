@@ -1,0 +1,18 @@
+{
+  "run_id": "run-b27ef068",
+  "timestamp": "2026-08-08T05:02:53.498140+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-256\\test_execute_sandboxed_timeout0\\infinite_loop.py",
+  "status": "TIMEOUT",
+  "exit_code": -1,
+  "duration_sec": 1.0293,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "",
+  "stderr": "Execution timed out after 1 seconds.",
+  "trace_hash": "bc8d2321ec9310739ba4dab641450107324ea5c451ff8898438074ee3b4c6964",
+  "trace_signature": "dfd33667f6278e22187d37ecae8a59898034cc2d32c1765bedcfa02d1c7fc90e0bcd774440bf42da1c55fbe8c7dd858d66af3a0608092e2bb8a16df6433d4e08",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

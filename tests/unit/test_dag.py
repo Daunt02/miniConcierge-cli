@@ -6,11 +6,11 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from cli.core.dag_ir import DagNode, DagEdge, ExecutionDag, DagValidator, topological_sort
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from cli.core.digestcapsule import DigestCapsule, ShortDigestCapsule, DossierCapsule
-from cli.core.crypto import generate_keypair
+from mini_concierge.cli.core.dag_ir import DagNode, DagEdge, ExecutionDag, DagValidator, topological_sort
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from mini_concierge.cli.core.digestcapsule import DigestCapsule, ShortDigestCapsule, DossierCapsule
+from mini_concierge.cli.core.crypto import generate_keypair
 
 
 def test_dag_node_pydantic_validation():

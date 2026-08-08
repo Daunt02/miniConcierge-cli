@@ -10,9 +10,9 @@ import json
 
 import pytest
 
-import cli.core.hvm_engine as hvm_mod
-from cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
-from cli.exceptions import SandboxError, VerificationError
+import mini_concierge.cli.core.hvm_engine as hvm_mod
+from mini_concierge.cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
+from mini_concierge.cli.exceptions import SandboxError, VerificationError
 
 
 # ---------------------------------------------------------------------------

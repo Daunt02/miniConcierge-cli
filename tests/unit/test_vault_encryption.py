@@ -9,7 +9,7 @@ import json
 import pytest
 from pathlib import Path
 
-from cli.core.vault_encryption import (
+from mini_concierge.cli.core.vault_encryption import (
     derive_key,
     encrypt_data,
     decrypt_data,
@@ -20,7 +20,7 @@ from cli.core.vault_encryption import (
     set_credential,
     get_credential,
 )
-from cli.core.config_loader import load_config, get_config_value
+from mini_concierge.cli.core.config_loader import load_config, get_config_value
 
 
 def test_key_derivation():
@@ -49,8 +49,8 @@ def test_symmetric_encryption_decryption():
 def test_init_and_get_vault_key(tmp_path, monkeypatch):
     """Verify loading, generating, and caching of vault keys locally."""
     key_file = tmp_path / ".vault_key"
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_KEY_PATH", key_file)
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_SEALED_DEK_PATH", tmp_path / "non_existent_dek")
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_KEY_PATH", key_file)
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_SEALED_DEK_PATH", tmp_path / "non_existent_dek")
 
     # 1. Initially no key
     assert get_vault_key() is None
@@ -89,7 +89,7 @@ def test_credential_helpers(tmp_path, monkeypatch):
     vault_file = tmp_path / "miniconcierge.vault"
     key = derive_key("secret")
 
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
 
     # Set credentials
     set_credential("db_password", "super_secure_pass", vault_path=vault_file, key=key)
@@ -107,8 +107,8 @@ def test_config_loader_vault_overlay(tmp_path, monkeypatch):
     key = derive_key("secret")
 
     # Patch paths in both modules
-    monkeypatch.setattr("cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
-    monkeypatch.setattr("cli.core.config_loader.DEFAULT_CONFIG_PATH", tmp_path / "miniconcierge.toml")
+    monkeypatch.setattr("mini_concierge.cli.core.vault_encryption.DEFAULT_VAULT_PATH", vault_file)
+    monkeypatch.setattr("mini_concierge.cli.core.config_loader.DEFAULT_CONFIG_PATH", tmp_path / "miniconcierge.toml")
 
     # Write dummy toml config
     toml_file = tmp_path / "miniconcierge.toml"

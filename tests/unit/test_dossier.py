@@ -1,8 +1,8 @@
 from __future__ import annotations
 import pytest
 from pathlib import Path
-from cli.core.dossier import Dossier
-from cli.core.crypto import generate_keypair
+from mini_concierge.cli.core.dossier import Dossier
+from mini_concierge.cli.core.crypto import generate_keypair
 
 def test_dossier_initialization():
     dossier = Dossier()

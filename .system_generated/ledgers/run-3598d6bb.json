@@ -1,0 +1,18 @@
+{
+  "run_id": "run-3598d6bb",
+  "timestamp": "2026-08-08T05:02:54.902957+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\pytest-of-yumja\\pytest-256\\test_get_forensic_trace_reject0\\hello.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1809,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "hello\n",
+  "stderr": "",
+  "trace_hash": "ca840e01a05397026a48aacdcc8106b25f9a029ab369250e8879b8cb2f962b38",
+  "trace_signature": "842010b083af1192ec971ccdb30e656a26861b000025affd2cb0f08e0034db9af1b26626fff458560bed0c36f8efc613fe4ae9e7ee2f7b1e253952873aa1580d",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

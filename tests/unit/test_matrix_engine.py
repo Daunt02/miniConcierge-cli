@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import cli.core.matrix_engine as matrix_mod
-from cli.core.matrix_engine import run_global_diagnostics
+import mini_concierge.cli.core.matrix_engine as matrix_mod
+from mini_concierge.cli.core.matrix_engine import run_global_diagnostics
 
 
 # ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cli.core.sanitizer import sanitize_event
+from mini_concierge.cli.core.sanitizer import sanitize_event
 
 _AUDIT_DIR = Path(".system_generated/diagnostics")
 

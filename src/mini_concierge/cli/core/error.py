@@ -5,8 +5,8 @@ Generates cryptographically signed ErrorReceipt objects.
 
 import json
 from datetime import datetime, timezone
-from cli.core.tpm_wrapper import get_tpm_wrapper
-from cli.core.crypto import get_current_key_id, sign_payload
+from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
+from mini_concierge.cli.core.crypto import get_current_key_id, sign_payload
 
 def generate_signed_error_receipt(stage: str, reason: str) -> dict:
     """
@@ -23,7 +23,7 @@ def generate_signed_error_receipt(stage: str, reason: str) -> dict:
     try:
         tpm = get_tpm_wrapper()
         # Fetch current private key if registered
-        from cli.core.crypto import KEYSTORE_DIR, KEYSTORE_FILE
+        from mini_concierge.cli.core.crypto import KEYSTORE_DIR, KEYSTORE_FILE
         if KEYSTORE_FILE.exists():
             with open(KEYSTORE_FILE, "r") as f:
                 ks = json.load(f)

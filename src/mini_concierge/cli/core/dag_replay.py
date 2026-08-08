@@ -4,9 +4,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from cli.core.dag_ir import ExecutionDag, topological_sort
-from cli.core.dag_sealer import verify_capsule_signature
-from cli.core.hvm_engine import execute_sandboxed
+from mini_concierge.cli.core.dag_ir import ExecutionDag, topological_sort
+from mini_concierge.cli.core.dag_sealer import verify_capsule_signature
+from mini_concierge.cli.core.hvm_engine import execute_sandboxed
 
 LEDGER_DIR = Path('.system_generated/ledgers')
 

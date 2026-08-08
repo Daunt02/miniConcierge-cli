@@ -6,8 +6,8 @@ from rich.panel import Panel
 from rich.tree import Tree
 from pathlib import Path
 
-from cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
-from cli.core.build_engine import inspect_tubz_geometry
+from mini_concierge.cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
+from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
 
 app = typer.Typer(
     rich_markup_mode="rich",

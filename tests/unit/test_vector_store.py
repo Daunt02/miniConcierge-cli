@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import MagicMock, patch
-from cli.core.vector_store import HdcVectorStore
+from mini_concierge.cli.core.vector_store import HdcVectorStore
 
 def test_sqlite_fallback_indexing_and_search(tmp_path):
     db_file = tmp_path / "test_vector.db"
@@ -34,18 +34,18 @@ def test_sqlite_fallback_indexing_and_search(tmp_path):
         assert len(results_by_file) >= 1
         assert results_by_file[0]["block_index"] == 1
 
-@patch("cli.core.vector_store.QDRANT_AVAILABLE", True)
+@patch("mini_concierge.cli.core.vector_store.QDRANT_AVAILABLE", True)
 def test_qdrant_indexing_and_search(tmp_path):
     mock_client = MagicMock()
     # Mock collection list call to simulate successful connection
     mock_client.get_collections.return_value = MagicMock()
-    
+
     db_file = tmp_path / "test_vector.db"
-    
-    with patch("cli.core.vector_store.QdrantClient", return_value=mock_client), \
-         patch("cli.core.vector_store.VectorParams", MagicMock()), \
-         patch("cli.core.vector_store.Distance", MagicMock()), \
-         patch("cli.core.vector_store.PointStruct", MagicMock()):
+
+    with patch("mini_concierge.cli.core.vector_store.QdrantClient", return_value=mock_client), \
+         patch("mini_concierge.cli.core.vector_store.VectorParams", MagicMock()), \
+         patch("mini_concierge.cli.core.vector_store.Distance", MagicMock()), \
+         patch("mini_concierge.cli.core.vector_store.PointStruct", MagicMock()):
         with HdcVectorStore(db_path=str(db_file), qdrant_url="http://mockhost:6333") as store:
             # Verify qdrant recreation of collection was invoked
             assert store.qdrant_client is not None

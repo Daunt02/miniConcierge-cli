@@ -1,5 +1,5 @@
 import pytest
-from cli.core.memory_guard import (
+from mini_concierge.cli.core.memory_guard import (
     ExecutionState,
     ExecutionStateGuard,
     InvalidStateTransitionError,

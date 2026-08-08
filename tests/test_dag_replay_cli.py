@@ -3,9 +3,9 @@ import json
 
 from typer.testing import CliRunner
 
-from cli.core.dag_compiler import compile_intent
-from cli.core.dag_sealer import seal_dag_to_capsule
-from cli.commands.dag import app as dag_app
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
+from mini_concierge.cli.commands.dag import app as dag_app
 
 
 def test_dag_replay_cli_success(tmp_path: Path):
@@ -20,7 +20,7 @@ def test_dag_replay_cli_success(tmp_path: Path):
     runner = CliRunner()
     res = runner.invoke(dag_app, ["replay", str(capsule_path)])
     assert res.exit_code == 0
-    assert "Signature is VALID" in res.output
+    assert "Signature VALID" in res.output
 
 
 def test_dag_replay_cli_tampered_fails(tmp_path: Path):

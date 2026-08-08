@@ -4,7 +4,7 @@ CLI tests for ALPOmega commands: civ chat, civ parse, civ eval, and execution sa
 import os
 import pytest
 from typer.testing import CliRunner
-from cli.main import app
+from mini_concierge.cli.main import app
 
 runner = CliRunner()
 

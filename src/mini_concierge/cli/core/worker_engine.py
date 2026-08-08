@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import ConfigError
-from cli.core.ledger_integrity import verify_ledger_record
+from mini_concierge.cli.exceptions import ConfigError
+from mini_concierge.cli.core.ledger_integrity import verify_ledger_record
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 CONFIG_PATH = Path("miniconcierge.toml")
@@ -107,7 +107,7 @@ def heal_spectral_gaps() -> list[dict[str, Any]]:
     Scans the ledger for Spectral Gaps and automatically self-heals desynchronizations
     by issuing cryptographic tombstones to strike chaotic runs from the active matrix.
     """
-    from cli.core.rewind_engine import execute_temporal_rewind
+    from mini_concierge.cli.core.rewind_engine import execute_temporal_rewind
     gaps = execute_spectral_introspection()
     healed: list[dict[str, Any]] = []
 

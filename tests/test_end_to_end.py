@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from cli.core.fractal_manager import seal_worm_capsule, extract_tubz
-from cli.core.hvm import HolographicVirtualMachine
-from cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.hvm import HolographicVirtualMachine
+from mini_concierge.cli.core.hdc import ChronologicalLedger
 
 
 def test_seal_extract_execute_and_ledger(tmp_path: Path):

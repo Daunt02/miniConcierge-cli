@@ -11,12 +11,12 @@ import hashlib
 from typing import Dict, List, Any, Callable, Optional
 from datetime import datetime, timezone
 
-from cli.core.dag_ir import ExecutionDag, DagNode, DagEdge, DagValidator, topological_sort
-from cli.core.dag_compiler import compile_intent
-from cli.core.crypto import generate_geometry_hash
-from cli.core.fractal_manager import seal_worm_capsule, extract_tubz
-from cli.core.hdc import ChronologicalLedger
-from cli.core.memory_guard import (
+from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode, DagEdge, DagValidator, topological_sort
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.crypto import generate_geometry_hash
+from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.memory_guard import (
     ExecutionState,
     ExecutionStateGuard,
     MemoryWriteGuard,
@@ -83,7 +83,7 @@ class ExecutorAgent:
         for layer in layers:
             for node in layer:
                 # Sentinel state kinematics check
-                from cli.core.sentinel_core import SentinelCore
+                from mini_concierge.cli.core.sentinel_core import SentinelCore
                 import random
                 sentinel = SentinelCore()
                 rng = random.Random(hash(node.nodeId))
@@ -144,7 +144,7 @@ class ExecutorAgent:
         text = node.inputs.get("text", "")
         pii_flags = MemoryWriteGuard.scan_pii(text)
 
-        from cli.core.slm_adapter import get_slm_adapter
+        from mini_concierge.cli.core.slm_adapter import get_slm_adapter
         adapter = get_slm_adapter()
         res = adapter.insert(
             record_id=f"mem-{node.nodeId}",
@@ -169,7 +169,7 @@ class ExecutorAgent:
         return {"manifest": manifest, "output_path": output}
 
     def _handle_hvm_execute(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
-        from cli.core.hvm import HolographicVirtualMachine
+        from mini_concierge.cli.core.hvm import HolographicVirtualMachine
         import tempfile, os
 
         tubz = self.shared_context.get("last_tubz")
@@ -208,7 +208,7 @@ class ExecutorAgent:
         return {"chain_length": len(chain), "integrity": "VERIFIED"}
 
     def _handle_web_search(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
-        from cli.core.web_adapter import WebSearchAdapter
+        from mini_concierge.cli.core.web_adapter import WebSearchAdapter
         query = node.inputs.get("query", "news")
         results = WebSearchAdapter.search(query)
         self.shared_context["search_results"] = results
@@ -218,7 +218,7 @@ class ExecutorAgent:
 
     def _handle_web_fetch(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
         import time
-        from cli.core.web_adapter import WebFetchAdapter
+        from mini_concierge.cli.core.web_adapter import WebFetchAdapter
         
         url = self.shared_context.get("first_url")
         if not url:
@@ -251,7 +251,7 @@ class ExecutorAgent:
         }
 
     def _handle_web_extract(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
-        from cli.core.web_adapter import WebExtractAdapter
+        from mini_concierge.cli.core.web_adapter import WebExtractAdapter
         content = self.shared_context.get("fetched_content", "")
         query = node.inputs.get("query", "text")
         res = WebExtractAdapter.extract(content, query)

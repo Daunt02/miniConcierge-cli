@@ -7,7 +7,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-from cli.core.exceptions import ConfigError
+from mini_concierge.cli.core.exceptions import ConfigError
 
 # Use tomllib or tomli fallback for older Python versions
 if sys.version_info >= (3, 11):
@@ -71,7 +71,7 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
         config["vault"] = {}
 
     # Load encrypted vault overlay
-    from cli.core.vault_encryption import load_vault, DEFAULT_VAULT_PATH
+    from mini_concierge.cli.core.vault_encryption import load_vault, DEFAULT_VAULT_PATH
     try:
         vault_data = load_vault(DEFAULT_VAULT_PATH)
         if vault_data:

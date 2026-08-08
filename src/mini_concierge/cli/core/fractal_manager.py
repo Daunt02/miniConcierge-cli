@@ -8,8 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cli.exceptions import IntegrityError, SandboxError
-from cli.core.crypto import generate_geometry_hash, sign_payload, verify_payload
+from mini_concierge.cli.exceptions import IntegrityError, SandboxError
+from mini_concierge.cli.core.crypto import generate_geometry_hash, sign_payload, verify_payload
 
 
 def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> dict[str, Any]:
@@ -29,7 +29,7 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
             except Exception:
                 pass
                 
-    from cli.core.tubz_encoder import encode_text
+    from mini_concierge.cli.core.tubz_encoder import encode_text
     doc_vec = encode_text(combined_text, n=3, d=1024)
     
     # Compress 1024-dimension bipolar vector into 128 bytes (1 bit per dimension)
@@ -60,9 +60,9 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     geo_hash = generate_geometry_hash(source_dir)
     
     # ── Automatic Build DigestCapsule and Dossier Integration ──
-    from cli.core.dag_ir import ExecutionDag, DagNode
-    from cli.core.digestcapsule import DossierCapsule
-    from cli.core.dossier import Dossier
+    from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
+    from mini_concierge.cli.core.digestcapsule import DossierCapsule
+    from mini_concierge.cli.core.dossier import Dossier
     
     node = DagNode(nodeId="build_node", type="SystemAction", action="minibuild:run")
     dag = ExecutionDag(dagId=f"DAG-BUILD-{version}", nodes=[node], edges=[])
