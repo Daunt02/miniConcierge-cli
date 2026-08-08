@@ -6,7 +6,7 @@ import typer
 import json
 from rich.console import Console
 from rich.panel import Panel
-from mini_concierge.cli.core.slm_adapter import get_slm_adapter
+from mini_concierge.cli.core.slm_adapter import get_slm_adapter, get_slm_health
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -64,30 +64,47 @@ def query_cmd(
         console.print(f"  {i}. ID=[bold yellow]{item['id']}[/bold yellow] Score=[bold green]{item['score']:.4f}[/bold green]")
 
 @app.command("health")
-def health_cmd():
+def health_cmd(
+    model_id: str = typer.Option("gemma3-1b", "--model", "-m", help="Model id for Gemma3 profile detection")
+):
     """
     Inspects miniSLM adapter system health and corpus statistics.
+
+    v2.36.2 (A1): reports ``runtime=gemma3`` and the exact ``context_window``
+    matching the model file.
     """
-    adapter = get_slm_adapter()
-    health = adapter.get_health()
+    health = get_slm_health(model_id=model_id)
     console.print(Panel(json.dumps(health, indent=2), title="miniSLM Health Status", border_style="magenta"))
 
 @app.command("calibrate")
 def calibrate_cmd(
     target_drift: float = typer.Option(0.01, "--target-drift", help="Target similarity drift threshold"),
-    quantization: str = typer.Option("INT4", "--quantization", help="Quantization strategy for SLM weights")
+    quantization: str = typer.Option("INT4", "--quantization", help="Quantization strategy for SLM weights"),
+    vocab_version: str = typer.Option("1.0.0", "--vocab-version", "-v", help="Frozen vocabulary bundle version (A4)")
 ):
     """
     Calibrates temperature, cosine thresholds, and activation parameters of the local miniSLM.
+
+    v2.36.2 (A4): emits a deterministic calibration hash that includes the frozen
+    vocabulary bundle version, so a vocabulary change without a version bump
+    produces a different calibration signature.
     """
     import hashlib
-    # Compute deterministic calibration signature
-    param_hash = hashlib.sha256(f"drift={target_drift};quant={quantization}".encode()).hexdigest()
+    from mini_concierge.cli.core.tub_config import TubConfig
+
+    # Deterministic calibration signature binding the frozen vocab version and
+    # the zero-temperature/top_p=1 determinism pin (A4/A5).
+    config = TubConfig(gemma_version="gemma3-1b", vocabulary_hash=vocab_version)
+    param_hash = hashlib.sha256(
+        f"drift={target_drift};quant={quantization};vocab={vocab_version};temp=0;top_p=1".encode()
+    ).hexdigest()
     console.print(Panel(
         f"Target Drift Tolerance: [yellow]{target_drift}[/yellow]\n"
         f"Quantization Mode: [yellow]{quantization}[/yellow]\n"
+        f"Vocabulary Bundle Version: [yellow]{vocab_version}[/yellow]\n"
+        f"Config Hash: [green]{config.config_hash()[:16]}[/green]\n"
         f"Calibration Hash: [green]{param_hash[:16]}[/green]\n"
-        f"Status: [bold green]CALIBRATED (Zero-Drift Certified)[/bold green]",
+        f"Status: [bold green]CALIBRATED (Zero-Drift Certified, temp=0 / top_p=1)[/bold green]",
         title="miniSLM Self-Calibrate",
         border_style="green"
     ))

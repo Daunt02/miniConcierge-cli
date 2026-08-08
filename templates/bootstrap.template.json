@@ -1,0 +1,7 @@
+{
+  "kairos": "Component {component} executed operation {operation} with potential {potential} against threshold {threshold}.",
+  "artifact": "Expected artifact '{expected_artifact}' in component {component} registered deviation {deviation}.",
+  "capsule": "Render capsule '{capsule_id}' for topic '{topic}'. Confidence {confidence}.",
+  "dossier": "Render dossier for topic '{topic}'. Deep-dive across {sections} sections. Confidence {confidence}.",
+  "default": "System event observed: {summary}."
+}

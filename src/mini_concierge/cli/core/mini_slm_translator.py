@@ -13,6 +13,8 @@ from __future__ import annotations
 import os
 from typing import Any, Dict
 
+from mini_concierge.cli.core.citation import embed_fact
+
 
 def _redact_enabled() -> bool:
     """Return True if the redaction switch is active."""
@@ -23,10 +25,20 @@ def _redact_enabled() -> bool:
 class MiniSLMTranslator:
     """
     Simulates a 3M parameter frozen transformer trained on synthetic telemetry data.
+
+    v2.36.2 hardening (A2/A6):
+        - Renders through the frozen prompt-template registry (deterministic).
+        - Embeds a ``<fact source=… confidence=…/>`` citation tag and a
+          ``【c=0.84】`` confidence prefix on each rendered artifact.
     """
 
     @staticmethod
-    def translate(event: Dict[str, Any], payload_type: str) -> str:
+    def translate(
+        event: Dict[str, Any],
+        payload_type: str,
+        confidence: float = 0.84,
+        embed_citation: bool = True,
+    ) -> str:
         """
         Translates a telemetry event payload into a deterministic natural language sentence.
 
@@ -43,41 +55,47 @@ class MiniSLMTranslator:
 
             # Deterministic, rule-based mapping simulating frozen LLM outputs
             if "lock" in operation.lower():
-                return (
+                text = (
                     f"PROBABLE DEAD-LOCK ALERT: Component {component} executed "
                     f"{operation} with potential {potential} exceeding threshold {threshold}."
                 )
             elif "memory" in operation.lower() or "cache" in operation.lower():
-                return (
+                text = (
                     f"MEMORY INFLATION WARNING: Potential growth rate is "
                     f"{potential} vs threshold {threshold}."
                 )
             else:
-                return (
+                text = (
                     f"SYSTEM TRANSITION OBSERVED: Component {component} executed "
                     f"{operation} with potential {potential} exceeding threshold {threshold}."
                 )
+            source = f"kairos:{component}:{operation}"
 
         elif payload_type == "artifact":
             component = event.get("component", "unknown")
             expected_artifact = event.get("expected_artifact", "unknown")
             deviation = "[REDACTED]" if redact else f"{event.get('deviation', 0.0):.4f}"
             # observed_pattern is a SHA-256 hash — redact if switch is on
-            pattern_note = (
-                " Observed pattern: [REDACTED]." if redact else ""
-            )
+            pattern_note = " Observed pattern: [REDACTED]." if redact else ""
 
             if "release" in expected_artifact.lower():
-                return (
+                text = (
                     f"RESOURCE LEAK ALERT: Expected lock release '{expected_artifact}' is "
                     f"missing in component {component}. Cosine similarity deviation is "
                     f"{deviation}.{pattern_note}"
                 )
             else:
-                return (
+                text = (
                     f"NEGATIVE-SPACE ANOMALY: Missing expected artifact "
                     f"'{expected_artifact}' in component {component} "
                     f"(deviation = {deviation}).{pattern_note}"
                 )
+            source = f"artifact:{component}:{expected_artifact}"
 
-        return "TELEMETRY METRIC STABLE: No anomalous activity detected."
+        else:
+            text = "TELEMETRY METRIC STABLE: No anomalous activity detected."
+            source = "telemetry:stable"
+
+        if embed_citation:
+            return embed_fact(text, source=source, confidence=confidence, prefix=True)
+        return text

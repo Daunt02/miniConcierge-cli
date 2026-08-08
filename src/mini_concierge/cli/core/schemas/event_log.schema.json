@@ -45,7 +45,41 @@
       "description": "SHA-256 of the canonical event payload"
     },
     "deterministic": { "type": "boolean", "default": true },
-    "nondeterministic_reason": { "type": ["string", "null"], "default": null }
+    "nondeterministic_reason": { "type": ["string", "null"], "default": null },
+    "extra": {
+      "type": "object",
+      "description": "Supplemental, non-hashed context. For TUB_WRITE events, carries {tenant_id, tub_id, hv, config_hash, timestamp}.",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "description": "Tenant namespace (Epic 3 C1)"
+        },
+        "tub_id": {
+          "type": "string",
+          "description": "Token-Unit-Box id (Epic 4 D1)"
+        },
+        "hv": {
+          "description": "Hypervector values (bytes or list) (Epic 4 D1)"
+        },
+        "config_hash": {
+          "type": "string",
+          "description": "Canonical TUB hardening config hash (Epic 4 D2)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Logical clock timestamp"
+        }
+      }
+    },
+    "properties_doc": {
+      "TUB_WRITE_payload": {
+        "tenant_id": "string - tenant namespace",
+        "tub_id": "string - Token-Unit-Box id",
+        "hv": "hypervector values",
+        "config_hash": "canonical TUB hardening config hash (D2)",
+        "timestamp": "logical clock timestamp"
+      }
+    }
   },
   "additionalProperties": true
 }
