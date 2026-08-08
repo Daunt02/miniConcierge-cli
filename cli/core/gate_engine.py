@@ -140,25 +140,49 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     """
     trace = []
     
+    # Initialize Sentinel check
+    from cli.core.sentinel_core import SentinelCore
+    import random
+    sentinel = SentinelCore()
+    rng = random.Random(42)
+    prev_vector = [rng.gauss(0, 1) for _ in range(100)]
+    
     # C0
+    current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C0", current_vector, prev_vector)
+    prev_vector = current_vector
+
     r0 = C0_intake(dag)
     trace.append(r0.to_dict())
     if not r0.allowed:
         return None, trace
 
+
     # C1
+    current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C1", current_vector, prev_vector)
+    prev_vector = current_vector
+
     r1 = C1_integrity(dag)
     trace.append(r1.to_dict())
     if not r1.allowed:
         return None, trace
 
     # C2
+    current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C2", current_vector, prev_vector)
+    prev_vector = current_vector
+
     r2 = C2_budget(dag)
     trace.append(r2.to_dict())
     if not r2.allowed:
         return None, trace
 
     # C3
+    current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C3", current_vector, prev_vector)
+    prev_vector = current_vector
+
     r3 = C3_execute(dag)
     trace.append(r3.to_dict())
     
@@ -177,6 +201,10 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     )
     
     # C4
+    current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C4", current_vector, prev_vector)
+    prev_vector = current_vector
+
     r4 = C4_finalize(capsule)
     trace.append(r4.to_dict())
     

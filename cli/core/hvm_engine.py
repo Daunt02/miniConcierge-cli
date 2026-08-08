@@ -71,6 +71,15 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
 
     start_time = time.time()
 
+    # Sentinel state kinematics check
+    from cli.core.sentinel_core import SentinelCore
+    import random
+    sentinel = SentinelCore()
+    rng = random.Random(99)
+    prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
+    current_vector = [v + rng.gauss(0.01, 0.005) for v in prev_vector]
+    sentinel.evaluate_state_kinematics("hvm_engine", f"sandbox_pre_execute_{run_id}", current_vector, prev_vector)
+
     try:
         if target.suffix.lower() == ".alp":
             from cli.core.alpomega import ALPOmegaInterpreter, CheckpointGate

@@ -813,9 +813,16 @@ class CheckpointGate:
             "C2_StateSafety": True,
             "C3_LedgerReady": True,
             "C4_SealApproval": True,
-            "overall_status": "APPROVED"
+            "overall_status": "APPROVED",
+            "telemetry": []
         }
 
+        # Initialize Sentinel & SLM Translator
+        from cli.core.sentinel_core import SentinelCore
+        from cli.core.mini_slm_translator import MiniSLMTranslator
+        
+        sentinel = SentinelCore()
+        
         # Check C0_Syntax
         if not dag_nodes:
             report["C0_Syntax"] = False
@@ -838,6 +845,48 @@ class CheckpointGate:
                             report["C1_Permissions"] = False
                             report["overall_status"] = f"REJECTED_POLICY_DENIED_{target}"
                             return report
+
+        # Execute Sentinel Telemetry Hooks (Kairos & Inverse-Artifact checks)
+        # Mock high-dimensional state vectors for execution steps
+        import random
+        rng = random.Random(42)
+        
+        # Baseline vector representing stable execution
+        baseline_vector = [rng.gauss(0, 1) for _ in range(100)]
+        # Make it unit length
+        norm_b = math.sqrt(sum(x**2 for x in baseline_vector)) or 1.0
+        baseline_vector = [x / norm_b for x in baseline_vector]
+        
+        prev_vector = list(baseline_vector)
+        
+        for idx, node in enumerate(dag_nodes):
+            action = node.get("action", "unknown")
+            
+            # Generate a state-change potential using a mock next-state vector
+            # Introduce transition spike if certain action names are encountered
+            spike = 0.95 if "lock" in action or "hvm" in action else 0.1
+            current_vector = [p + rng.gauss(spike, 0.05) for p in prev_vector]
+            norm_c = math.sqrt(sum(x**2 for x in current_vector)) or 1.0
+            current_vector = [x / norm_c for x in current_vector]
+            
+            # Compute Kairos
+            kairos_env = sentinel.compute_kairos("governance", f"gate_eval_{action}", current_vector, prev_vector)
+            if kairos_env:
+                # Add SLM comment to payload
+                comment = MiniSLMTranslator.translate(kairos_env["payload"], "kairos")
+                kairos_env["payload"]["slm_comment"] = comment
+                report["telemetry"].append(kairos_env)
+                
+            # Compute Inverse Artifact Check if baseline is configured
+            # Assume expected lock release is required for any gate evaluation
+            expected = f"{action}_release"
+            artifact_env = sentinel.check_inverse_artifact("governance", expected, current_vector, baseline_vector)
+            if artifact_env:
+                comment = MiniSLMTranslator.translate(artifact_env["payload"], "artifact")
+                artifact_env["payload"]["slm_comment"] = comment
+                report["telemetry"].append(artifact_env)
+                
+            prev_vector = current_vector
 
         return report
 
@@ -868,3 +917,47 @@ class DigestCapsule:
         capsule_bytes = json.dumps(capsule, sort_keys=True).encode('utf-8')
         capsule["capsule_hash"] = hashlib.sha256(capsule_bytes).hexdigest()
         return capsule
+
+    @staticmethod
+    def create_short(intent_text: str, dag_nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """
+        Creates a compact, minimal version of DigestCapsule containing only the core identity,
+        cryptographic hashes, and validation tokens.
+        """
+        intent_hash = hashlib.sha256(intent_text.encode('utf-8')).hexdigest()
+        capsule = {
+            "capsule_id": f"CAP-SHORT-{uuid.uuid4().hex[:8].upper()}",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "intent_hash": intent_hash,
+            "node_count": len(dag_nodes)
+        }
+        capsule_bytes = json.dumps(capsule, sort_keys=True).encode('utf-8')
+        capsule["capsule_hash"] = hashlib.sha256(capsule_bytes).hexdigest()
+        return capsule
+
+    @staticmethod
+    def create_long(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Creates the full, detailed longer version of the DIGESTCAPSULE
+        under the unique name OmegaSigmaDigestCapsule.
+        """
+        capsule = {
+            "capsule_name": "OmegaSigmaDigestCapsule",
+            "capsule_id": f"CAP-OS-{uuid.uuid4().hex[:8].upper()}",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "provenance": {
+                "E_Evidence": "ALPOmega LL(1) Lexer & Parser Engine v2.35",
+                "I_Intent": intent_text,
+                "H_Hypothesis": f"Execution will trigger {len(dag_nodes)} node(s) through C0-C4 gates"
+            },
+            "dag_plan": dag_nodes,
+            "governance": checkpoint_report,
+            "extended_metadata": {
+                "engine_version": "v2.35-omega",
+                "integrity_level": "C4_SEALED"
+            }
+        }
+        capsule_bytes = json.dumps(capsule, sort_keys=True).encode('utf-8')
+        capsule["capsule_hash"] = hashlib.sha256(capsule_bytes).hexdigest()
+        return capsule
+

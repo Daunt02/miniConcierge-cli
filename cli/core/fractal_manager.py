@@ -45,7 +45,64 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     import hashlib
     v_hash = hashlib.sha256(v_bytes).hexdigest()
 
+    # Load minibuild_manifest.json if available
+    sentinel_config = {}
+    manifest_file = Path("minibuild_manifest.json")
+    if manifest_file.exists():
+        try:
+            with open(manifest_file, "r", encoding="utf-8") as f:
+                manifest_data = json.load(f)
+                if "sentinel" in manifest_data:
+                    sentinel_config = manifest_data["sentinel"]
+        except Exception:
+            pass
+
     geo_hash = generate_geometry_hash(source_dir)
+    
+    # ── Automatic Build DigestCapsule and Dossier Integration ──
+    from cli.core.dag_ir import ExecutionDag, DagNode
+    from cli.core.digestcapsule import OmegaSigmaDigestCapsule
+    from cli.core.dossier import Dossier
+    
+    node = DagNode(nodeId="build_node", type="SystemAction", action="minibuild:run")
+    dag = ExecutionDag(dagId=f"DAG-BUILD-{version}", nodes=[node], edges=[])
+    dag.intentHash = geo_hash
+    
+    digest_capsule = OmegaSigmaDigestCapsule.produce(
+        dag=dag,
+        execution_trace_hash=v_hash,
+        c4_approval_token="AUTO-APPROVED-BUILD"
+    )
+    
+    dossier_data = {
+        "BaseCapsule": digest_capsule,
+        "AnalysisEngineOutput": {
+            "CurrentState": "Build completed and WORM sealed.",
+            "Drivers": ["Continuous Integration", "Geometric Determinism"],
+            "Risks": ["Source integrity drift", "Dependency update changes"],
+            "Opportunities": ["100% build replayability", "Verifiable provenance"]
+        },
+        "FutureProjection": {
+            "6M": "Periodic validation of sealed package status",
+            "12M": "Replaying build in independent clean environment",
+            "18M": "Deployment to trustless multi-agent clusters"
+        },
+        "ActionIntelligence": {
+            "RecommendedActions": [
+                "Deploy sealed package to sandbox",
+                "Verify signature chain matches origin keys"
+            ]
+        },
+        "provenance": {
+            "E_Evidence": f"WORM sealed build output (Geometry hash: {geo_hash})",
+            "I_Intent": f"Package executable code and configuration into version {version}",
+            "H_Hypothesis": "Geometric layout is deterministic and has no unintended file anomalies."
+        }
+    }
+    dossier = Dossier(dossier_data)
+    dossier.sign()
+    dossier_dict = dossier.to_dict()
+
     manifest: dict[str, Any] = {
         "version": version,
         "geometry_hash": geo_hash,
@@ -53,7 +110,8 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
         "seal_algorithm": "Ed25519",
         "status": "SEALED_WORM",
         "hypervector_dimension": 1024,
-        "hypervector_hash": v_hash
+        "hypervector_hash": v_hash,
+        "sentinel_telemetry": sentinel_config
     }
 
     manifest_bytes = json.dumps(manifest, sort_keys=True).encode("utf-8")
@@ -62,6 +120,8 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     with zipfile.ZipFile(output_tubz_path, "w", zipfile.ZIP_DEFLATED) as zipf:
         zipf.writestr("TUB_MANIFEST.json", json.dumps(manifest, indent=2))
         zipf.writestr("TUB_GEOMETRY.bin", bytes(v_bytes))
+        zipf.writestr("TUB_DIGEST_CAPSULE.json", json.dumps(digest_capsule, indent=2))
+        zipf.writestr("TUB_DOSSIER.json", json.dumps(dossier_dict, indent=2))
         for filepath in src_path.rglob("*"):
             if filepath.is_file():
                 arcname = f"payload/{filepath.relative_to(src_path).as_posix()}"

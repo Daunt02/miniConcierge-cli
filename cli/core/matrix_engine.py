@@ -176,6 +176,44 @@ def run_global_diagnostics() -> dict[str, Any]:
         "checks": checks
     }
 
-    logger.info(f"diagnostics_complete: matrix_state={matrix_state}")
+    try:
+        logger.info(f"diagnostics_complete: matrix_state={matrix_state}")
+    except (ValueError, OSError, Exception):
+        pass
 
     return result
+
+
+def execute_strike_simulation() -> dict[str, Any]:
+    """
+    Executes the Strike Protocol stress-test matrix simulating anomalous state-change spikes.
+    Returns the simulation report.
+    """
+    from cli.core.sentinel_core import SentinelCore
+    sentinel = SentinelCore()
+    sentinel.config["kairos"]["threshold"] = 0.5
+
+    # Test Case 1: Benign step
+    prev_benign = [1.0] + [0.0]*99
+    curr_benign = [1.0] + [0.02]*99 # very small deviation
+    event_benign = sentinel.evaluate_state_kinematics("strike_matrix", "benign_step", curr_benign, prev_benign)
+
+    # Test Case 2: Threat spike (escalation)
+    prev_threat = [1.0] + [0.0]*99
+    curr_threat = [0.0] + [2.0]*99 # large deviation
+    event_threat = sentinel.evaluate_state_kinematics("strike_matrix", "escalation_spike", curr_threat, prev_threat)
+
+    trigger_fired = event_threat is not None and event_threat.get("payload_type") == "kairos_trigger"
+
+    return {
+        "status": "SUCCESS",
+        "simulation": "Strike Protocol red-teaming simulation",
+        "trigger_fired_on_threat": trigger_fired,
+        "trigger_fired_on_benign": event_benign is not None,
+        "detail": {
+            "threat_potential": event_threat["payload"]["potential"] if trigger_fired else 0.0,
+            "threshold": 0.5,
+            "critical_threshold": 1.5
+        }
+    }
+

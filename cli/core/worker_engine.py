@@ -132,3 +132,28 @@ def heal_spectral_gaps() -> list[dict[str, Any]]:
 
     return healed
 
+
+def get_dynamic_polling_interval(
+    current_vector: list[float],
+    prev_vector: list[float],
+    threshold: float = 0.85,
+    t_min: float = 0.01,
+    t_max: float = 2.0
+) -> float:
+    """
+    Computes dynamic polling interval T_poll based on state-change velocity (||dV/dt||).
+    T_poll = max(t_min, t_max * (1.0 - min(1.0, potential / threshold)))
+    """
+    import math
+    if len(current_vector) != len(prev_vector):
+        return t_max
+
+    sq_sum = sum((c - p) ** 2 for c, p in zip(current_vector, prev_vector))
+    potential = math.sqrt(sq_sum)
+
+    # Scale dynamically between t_min and t_max
+    factor = 1.0 - min(1.0, potential / threshold)
+    t_poll = t_max * factor
+    return max(t_min, t_poll)
+
+
