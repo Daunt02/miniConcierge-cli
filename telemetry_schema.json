@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MiniConcierge Telemetry Event",
+  "type": "object",
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "event_type": { "type": "string" },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "user_consent": { "type": "boolean" },
+    "anonymized": { "type": "boolean" }
+  },
+  "required": ["event_id", "timestamp", "event_type", "user_consent", "anonymized"],
+  "additionalProperties": false
+}

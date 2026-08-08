@@ -1,0 +1,37 @@
+[
+  {
+    "name": "miniConcierge",
+    "category": "orchestration",
+    "tags": ["deterministic", "ai", "cli", "auditable"],
+    "description": "The miniConcierge core runtime: sealed capsule execution, ECDSA-P256 receipt signing, and C0-C4 gate enforcement.",
+    "url": "https://github.com/Daunt02/miniConcierge-cli"
+  },
+  {
+    "name": "AetherFlow",
+    "category": "orchestration",
+    "tags": ["deterministic", "ai", "dag", "streaming"],
+    "description": "AetherFlow: stream-native DAG orchestration with back-pressure propagation and deterministic replay guarantees.",
+    "url": "https://github.com/Daunt02/miniConcierge-cli/blob/main/whitepapers/AetherFlow_Whitepaper.md"
+  },
+  {
+    "name": "ALPOmega",
+    "category": "language-calculus",
+    "tags": ["hyperdimensional", "multi-agent", "decentralized", "deterministic"],
+    "description": "ALPOmega: a verified, decentralised language-calculus for hyper-dimensional multi-agent systems.",
+    "url": "https://github.com/Daunt02/miniConcierge-cli"
+  },
+  {
+    "name": "Kairos Engine",
+    "category": "telemetry",
+    "tags": ["sentinel", "hdc", "kairos", "event-potential"],
+    "description": "Kairos-Potentiate telemetry: Euclidean state-potential monitoring with dual-threshold anomaly detection.",
+    "url": "https://github.com/Daunt02/miniConcierge-cli/blob/main/SENTINEL_FEATURES.md"
+  },
+  {
+    "name": "CabDriver Non-Chat-Only",
+    "category": "core",
+    "tags": ["cabdriver", "busdriver", "non-chat-only", "dag"],
+    "description": "The full CabDriver execution engine: intent compilation, topological DAG dispatch, and receipt sealing.",
+    "url": "https://github.com/Daunt02/miniConcierge-cli"
+  }
+]

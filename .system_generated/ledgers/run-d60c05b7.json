@@ -1,0 +1,18 @@
+{
+  "run_id": "run-d60c05b7",
+  "timestamp": "2026-08-08T07:31:23.153353+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmpptmtwqnc\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1586,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:memory:write\n",
+  "stderr": "",
+  "trace_hash": "c7b2ea5b1ac6cf6b1ad847d212019f7ab747e30f8e58a318fce56e93c4bd2633",
+  "trace_signature": "45b2e7154c766817720151ba250c917e5d2f07ef760af8ebf6f296ac81853c06138f89e2c1972c7f37fd2b196b0e965c54970c0d34711e531ac04e36b4641c09",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

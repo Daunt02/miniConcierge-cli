@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/drift_point.schema.json",
+  "title": "MC-050 DriftPoint",
+  "description": "Forensic drift taxonomy. Drift must never be generic and must map to EventLog seq.",
+  "type": "object",
+  "required": [
+    "category",
+    "artifact_path",
+    "expected_hash",
+    "actual_hash",
+    "nondeterminism_source",
+    "event_seq"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "enum": [
+        "SCHEMA",
+        "CONTENT",
+        "ORDER",
+        "DOM",
+        "TOOL",
+        "BUDGET",
+        "POLICY",
+        "MEMORY"
+      ]
+    },
+    "artifact_path": { "type": "string" },
+    "expected_hash": {
+      "type": "string",
+      "description": "SHA-256 of expected artifact"
+    },
+    "actual_hash": {
+      "type": "string",
+      "description": "SHA-256 of actual artifact"
+    },
+    "nondeterminism_source": {
+      "type": "string",
+      "description": "Source of nondeterminism, e.g. 'live_web'"
+    },
+    "event_seq": {
+      "type": "integer",
+      "description": "Maps the drift to the EventLog seq"
+    }
+  },
+  "additionalProperties": true
+}

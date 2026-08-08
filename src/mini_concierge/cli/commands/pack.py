@@ -1,9 +1,12 @@
+from typing import Optional
 import typer
 from rich.console import Console
 from rich.table import Table
+from rich.panel import Panel
 from pathlib import Path
 from mini_concierge.cli.core.crypto import generate_geometry_hash
 from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.utils import get_private_key_path
 
 app = typer.Typer(help="Manage Prompt Packs and WORM Capsules")
 console = Console()
@@ -99,17 +102,18 @@ def pack_ci_pipeline_init():
 @app.command("seal-slm")
 def seal_slm_cmd(
     bundle_id: str = typer.Option("pack-default", "--bundle-id", help="Target prompt bundle identifier"),
-    key: str = typer.Option("private.pem", "--key", help="Path to Ed25519 signing key")
+    key: Optional[str] = typer.Option(None, "--key", help="Path to Ed25519 signing key")
 ):
     """
     Seals prompt packages, adapter weights, and configurations into signed .tubz containers.
     """
     import hashlib
+    key_path = key or str(get_private_key_path())
     # Compute mock signature
     bundle_hash = hashlib.sha256(bundle_id.encode()).hexdigest()
     console.print(Panel(
         f"Target Bundle ID: [yellow]{bundle_id}[/yellow]\n"
-        f"Signing Key Path: [yellow]{key}[/yellow]\n"
+        f"Signing Key Path: [yellow]{key_path}[/yellow]\n"
         f"Computed Bundle Hash: [green]{bundle_hash}[/green]\n"
         f"Ed25519 Cryptographic Signature: [bold green]b5e5a9f0c77241ac932d3e76835f67c5cb124034... (SIGNED)[/bold green]",
         title="FORGE seal-slm",

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/adapter_manifest.schema.json",
+  "title": "MC-040 AdapterManifest",
+  "description": "Deterministic adapter pinning manifest. Required for ScrapeAllowed and ToolsAllowed.",
+  "type": "object",
+  "required": [
+    "adapter_id",
+    "adapter_version",
+    "schema_hash",
+    "effect_class",
+    "idempotent",
+    "retry_policy_hash"
+  ],
+  "properties": {
+    "adapter_id": { "type": "string" },
+    "adapter_version": { "type": "string" },
+    "schema_hash": {
+      "type": "string",
+      "description": "SHA-256 of the adapter schema"
+    },
+    "effect_class": { "type": "string", "enum": ["READ", "WRITE", "TRANSACT"] },
+    "idempotent": { "type": "boolean" },
+    "retry_policy_hash": {
+      "type": "string",
+      "description": "SHA-256 of the retry policy"
+    }
+  },
+  "additionalProperties": true
+}

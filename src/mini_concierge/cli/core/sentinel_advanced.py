@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import random
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set
 
 class TDAInterceptor:
     """
@@ -44,7 +44,7 @@ class DriverTelemetry:
             "driver": driver_name,
             "action": action,
             "status": status,
-            "metric_signature": hashlib.md5(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:8].upper()
+            "metric_signature": hashlib.sha256(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:8].upper()
         }
 
 class ImmuneMesh:

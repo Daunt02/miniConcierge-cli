@@ -1,4 +1,8 @@
 import typer
+from pathlib import Path
+from mini_concierge.core.history_simulator import HistorySimulator
+from pathlib import Path
+
 from rich.console import Console
 from rich.panel import Panel
 from rich.tree import Tree
@@ -119,3 +123,29 @@ def daemon_status_cmd():
     """
     state = get_daemon_status()
     console.print(Panel(json.dumps(state, indent=2), title="miniBuild Daemon Status", border_style="cyan"))
+
+# --------------------------------------------
+# New simulate-history command
+# --------------------------------------------
+@app.command("simulate-history")
+def simulate_history(
+    c_level: int = typer.Option(4, "--c-level", "-c", help="Recursion depth (0‑4). 0=current only, 4=up to four ancestors."),
+    interval: int = typer.Option(60, "--interval", "-i", help="Polling interval in seconds (0 = run once and exit)."),
+    output_dir: Path = typer.Option(Path("generated_builds"), "--output-dir", "-o", help="Directory to store simulation artefacts.")
+) -> None:
+    """Periodically scan the HDC ledger and simulate builds via miniSLM.
+
+    The command walks the local ledger, extracts original prompts, sends them to miniSLM,
+    and writes a JSON artefact containing block index, timestamp, original prompt,
+    and generated code.
+    """
+    try:
+        from mini_concierge.core.history_simulator import HistorySimulator
+    except ModuleNotFoundError as exc:
+        console.print("[bold red]History simulation is unavailable:[/bold red] missing core.history_simulator")
+        raise typer.Exit(code=1) from exc
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    simulator = HistorySimulator(c_level=c_level, output_dir=output_dir)
+    simulator.run(interval)
+

@@ -1,0 +1,14 @@
+# Zero-Shot / Few-Shot Prompting Template
+
+System: You are an agentic assistant operating within miniConcierge.
+
+Context:
+- User Intent: {user_intent}
+- Current Subsystem: {subsystem}
+
+Examples:
+Input: Run status check
+Output: Executing subsystem status diagnosis...
+
+Input: Build binary cache
+Output: Querying local binary cache store at ~/.miniBuild/cache...

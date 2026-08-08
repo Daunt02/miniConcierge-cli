@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/effective_policy.schema.json",
+  "title": "MC-070 EffectivePolicy",
+  "description": "Compiled executable constraint engine policy.",
+  "type": "object",
+  "required": [
+    "policy_id",
+    "adapter_allow_list",
+    "effect_ceilings",
+    "max_retries",
+    "drift_tolerance_thresholds"
+  ],
+  "properties": {
+    "policy_id": { "type": "string" },
+    "adapter_allow_list": { "type": "array", "items": { "type": "string" } },
+    "effect_ceilings": {
+      "type": "object",
+      "properties": {
+        "READ": { "type": "boolean", "default": true },
+        "WRITE": { "type": "boolean", "default": false },
+        "TRANSACT": { "type": "boolean", "default": false }
+      },
+      "additionalProperties": true
+    },
+    "max_retries": { "type": "integer", "minimum": 0 },
+    "drift_tolerance_thresholds": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

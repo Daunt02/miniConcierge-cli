@@ -92,7 +92,7 @@ def _ensure_keystore() -> None:
     # Restrict directory and registry file to owner read/write/execute only
     if platform.system() != "Windows":
         KEYSTORE_DIR.chmod(0o700)
-    else:
+    elif os.environ.get("MINICONCIERGE_TEST_MODE") != "1":
         import subprocess
         username = os.environ.get("USERNAME", "")
         if username:

@@ -122,10 +122,10 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
         zipf.writestr("TUB_GEOMETRY.bin", bytes(v_bytes))
         zipf.writestr("TUB_DIGEST_CAPSULE.json", json.dumps(digest_capsule, indent=2))
         zipf.writestr("TUB_DOSSIER.json", json.dumps(dossier_dict, indent=2))
-        for filepath in src_path.rglob("*"):
-            if filepath.is_file():
-                arcname = f"payload/{filepath.relative_to(src_path).as_posix()}"
-                zipf.write(filepath, arcname)
+        file_list = sorted([p for p in src_path.rglob("*") if p.is_file()])
+        for filepath in file_list:
+            arcname = f"payload/{filepath.relative_to(src_path).as_posix()}"
+            zipf.write(filepath, arcname)
 
     return manifest
 

@@ -36,3 +36,10 @@ def test_mcp_client_stochastic_isolation():
     # Running a stochastic tool in deterministic ceiling must raise ValueError
     with pytest.raises(ValueError):
         client.execute_tool("random_sample", {}, tool_effect="STOCHASTIC")
+
+def test_slm_adapter_run():
+    from miniSLM.adapter import SLMAdapter
+    adapter = SLMAdapter()
+    res = adapter.run("Generate test function")
+    assert "bluf" in res or "Deterministic" in res
+

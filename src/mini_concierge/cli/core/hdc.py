@@ -257,14 +257,20 @@ class ChronologicalLedger:
         block_bytes = json.dumps(block_copy, sort_keys=True).encode('utf-8')
         return hashlib.sha256(block_bytes).hexdigest()
 
-    def record_execution(self, tubz_path: str, drifts: Dict[str, str]):
+    def record_execution(self, tubz_path: str, drifts: Dict[str, str], event_log_hash: str | None = None, drift_points: list | None = None):
         """
         Records the intercepted state drifts of an HVM execution into the ledger.
+
+        v2.36 (UM-2.36-ΔDeterminism):
+            - ``event_log_hash``: authoritative EventLog run hash referenced by the
+              RunReceipt.
+            - ``drift_points``: optional typed DriftPoint[] list (MC-050) for forensic
+              classification instead of opaque drift records.
         """
         with FileLock(self.manifest_path):
             chain = self._read_ledger()
             last_block = chain[-1]
-            
+
             # Only store metadata (sizes and hash), not raw strings, to prevent bloat
             drift_metadata = {}
             for filepath, content in drifts.items():
@@ -272,7 +278,13 @@ class ChronologicalLedger:
                     "size_bytes": len(content),
                     "content_hash": hashlib.sha256(content.encode('utf-8')).hexdigest()
                 }
-                
+
+            # Typed drift classification (MC-050) when provided.
+            typed_drifts = []
+            if drift_points:
+                for dp in drift_points:
+                    typed_drifts.append(dp.model_dump(mode="json") if hasattr(dp, "model_dump") else dict(dp))
+
             new_block = {
                 "block_index": last_block["block_index"] + 1,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -280,9 +292,16 @@ class ChronologicalLedger:
                 "metadata": {
                     "tubz_source": tubz_path,
                     "state_drifts_count": len(drifts),
-                    "drifts": drift_metadata
+                    "drifts": drift_metadata,
+                    "event_log_hash": event_log_hash,
+                    "drift_points": typed_drifts
                 },
-                "prev_hash": last_block["block_hash"]
+                "prev_hash": last_block["block_hash"],
+                "payload": {
+                    "manifest": {
+                        "prompt": f"Executed {tubz_path}"
+                    }
+                }
             }
             
             # Compute block hash

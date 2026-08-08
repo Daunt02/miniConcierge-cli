@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/environment_fingerprint.schema.json",
+  "title": "MC-041 EnvironmentFingerprint",
+  "description": "Deterministic runtime/environment pinning. Required for ScrapeAllowed.",
+  "type": "object",
+  "required": ["runtime", "os", "lib_hashes", "timezone"],
+  "properties": {
+    "runtime": {
+      "type": "string",
+      "description": "e.g. 'node 20.11' or 'python 3.11'"
+    },
+    "os": { "type": "string", "description": "Operating system label" },
+    "lib_hashes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "SHA-256 hashes of pinned libraries"
+    },
+    "timezone": { "type": "string", "description": "IANA timezone, e.g. UTC" }
+  },
+  "additionalProperties": true
+}

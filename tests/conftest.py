@@ -7,15 +7,18 @@ production ledger data or the real miniconcierge.toml.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 import typer.testing
 
 
+
 # ---------------------------------------------------------------------------
 # Core fixtures
 # ---------------------------------------------------------------------------
+
 
 
 @pytest.fixture
@@ -153,6 +156,7 @@ def setup_keystore(tmp_path, monkeypatch):
     for k in list(os.environ.keys()):
         if k.startswith("MINICONCIERGE_") or k.startswith("MINICONCIERE_"):
             monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("MINICONCIERGE_TEST_MODE", "1")
 
     keystore_dir = tmp_path / ".miniconcierge" / "keys"
     keystore_file = tmp_path / ".miniconcierge" / "keys.json"

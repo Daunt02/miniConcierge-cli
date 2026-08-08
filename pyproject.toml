@@ -49,13 +49,12 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "--cov=cli --cov-report=term-missing --cov-fail-under=55"
-pythonpath = ["src", "."]
+addopts = "--cov=src/mini_concierge --cov-report=term-missing --cov-fail-under=55 --cov-reset"
+pythonpath = ["src", "src/mini_concierge", "."]
 
 [tool.coverage.run]
 source = ["src/mini_concierge"]
 omit = ["tests/*"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["mini_concierge"]
-
+packages = ["src/mini_concierge"]

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>miniConcierge — Deterministic & Auditable AI Orchestration</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="container header-container">
+            <div class="logo">
+                <span class="logo-accent">⊙</span> miniConcierge
+            </div>
+            <nav>
+                <a href="#quickstart">Quick Start</a>
+                <a href="#features">Features</a>
+                <a href="registry.json" target="_blank">Pack Registry</a>
+                <a href="https://github.com/Daunt02/miniConcierge-cli/discussions" class="btn btn-secondary">Discussions</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container hero-container">
+            <h1 class="hero-title">Deterministic AI Orchestration <span class="gradient-text">You Can Audit</span></h1>
+            <p class="hero-subtitle">Banish non-determinism from agentic pipelines. Secure every run with C0-C4 gatekeeper protocols, signed ECDSA-P256 receipts, and tamper-evident sealed capsules.</p>
+            <div class="hero-actions">
+                <a href="#quickstart" class="btn btn-primary">Try Quick Start</a>
+                <a href="https://github.com/Daunt02/miniConcierge-cli" class="btn btn-secondary">View GitHub</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="quickstart" class="quickstart-section">
+        <div class="container">
+            <h2 class="section-title">Get Started in <span class="gradient-text">3 Steps</span></h2>
+            <div class="quickstart-steps">
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <h3>Initialize Keypair</h3>
+                    <p>Generate your ECDSA-P256 private and public keys for receipt signing:</p>
+                    <pre><code>cabdriver keygen --private signing.key --public signing.pub</code></pre>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <h3>Execute Manifest</h3>
+                    <p>Run the AlpOmega pipeline topological execution engine:</p>
+                    <pre><code>cabdriver run --manifest examples/quickstart.alpomega.json --output receipt.json --key signing.key</code></pre>
+                </div>
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <h3>Seal & Replay</h3>
+                    <p>Wrap execution receipt into a tamper-evident sealed capsule archive:</p>
+                    <pre><code>cabdriver seal --manifest examples/quickstart.alpomega.json --receipt receipt.json --output capsule.json --pubkey signing.pub
+cabdriver replay --capsule capsule.json --pubkey signing.pub</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="features" class="features-section">
+        <div class="container">
+            <h2 class="section-title">Zero-Trust <span class="gradient-text">Security Invariants</span></h2>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <h3>C0-C4 Gates</h3>
+                    <p>Enforce strict lint validation, structural integrity, resource quotas, and execution safety checks before sandbox dispatch.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>Deterministic Scheduler</h3>
+                    <p>Topological scheduler sorts parallel execution batches lexicographically by Node ID, eliminating scheduling race conditions.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>ECDSA-P256 Sealing</h3>
+                    <p>Every execution trace generates a SHA-256 hash signed with elliptic curve cryptography. Prevents modification post-run.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>PII Redaction</h3>
+                    <p>All logging pipelines enforce strict regex filters to replace user-provided sensitive data with [REDACTED] markers.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container footer-container">
+            <p>&copy; 2026 miniConcierge. Licensed under Apache 2.0. Host on GitHub Pages.</p>
+            <div class="footer-links">
+                <a href="https://github.com/Daunt02/miniConcierge-cli">Repository</a>
+                <a href="https://github.com/Daunt02/miniConcierge-cli/discussions">Discussions</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

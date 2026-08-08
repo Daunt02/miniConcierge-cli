@@ -6,3 +6,13 @@ tpm_dek.sealed
 .vault_dek.sealed
 
 repro_tpm_dek.sealed
+
+# ── Rust / cabdriver ─────────────────────────────────────────────────────────
+cabdriver/target/
+cabdriver/Cargo.lock
+
+# ── Signing key material — NEVER commit private keys ─────────────────────────
+*.key
+*.pem
+signing.pub
+*.sealed_key

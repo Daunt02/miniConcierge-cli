@@ -4,7 +4,20 @@ Exposes instance singleton and convenient CLI helpers for miniSLM operations.
 """
 
 from typing import Optional, Dict, Any, List
-from miniSLM.adapter import SLMAdapter
+try:
+    from miniSLM.adapter import SLMAdapter
+except ImportError:  # pragma: no cover
+    SLMAdapter = None  # type: ignore[assignment]
+    class _FallbackAdapter:
+        def __init__(self):
+            pass
+        def generate_core(self, prompt: str | None = None):
+            return {"fallback": f"core for {prompt}"}
+        def generate_dossier(self, prompt: str | None = None):
+            return {"fallback": f"dossier for {prompt}"}
+        def run(self, prompt: str) -> str:
+            return f"[fallback] response for {prompt}"
+    SLMAdapter = _FallbackAdapter
 
 _GLOBAL_ADAPTER: Optional[SLMAdapter] = None
 

@@ -28,12 +28,18 @@ from mini_concierge.cli.commands import vault
 from mini_concierge.cli.commands import audit
 from mini_concierge.cli.commands import docs_cmd
 from mini_concierge.cli.commands import system_cmd
-from mini_concierge.cli.commands import hdc
+try:
+    from mini_concierge.cli.commands import hdc
+except ImportError:  # pragma: no cover
+    hdc = None  # type: ignore[assignment]
+    # hdc command unavailable; will be omitted from CLI
 from mini_concierge.cli.commands import slm
 from mini_concierge.cli.commands import sentinel
 from mini_concierge.cli.commands import portal
 from mini_concierge.cli.commands import minitest
 from mini_concierge.cli.commands import dossier
+from mini_concierge.cli.commands import cab
+from mini_concierge.cli.commands import tubz_cmd
 
 
 
@@ -128,12 +134,15 @@ app.add_typer(execution.app,  name="execution",   help="HVM Sandbox execution an
 app.add_typer(worker.app,     name="worker",      help="Distributed Worker Pooling and Spectral Introspection")
 app.add_typer(minibuild.app,  name="minibuild",   help="Continuous Build Engine for sealed TUBz Execution Matrices")
 app.add_typer(matrix.app,     name="matrix",      help="Omni-Dimensional Matrix Deployment Diagnostics")
-app.add_typer(hdc.app,        name="hdc",         help="Hyperdimensional Core hypervector operations and capacity bounds")
+if hdc is not None:
+    app.add_typer(hdc.app,        name="hdc",         help="Hyperdimensional Core hypervector operations and capacity bounds")
 app.add_typer(slm.app,        name="slm",         help="Local Semantic Encoder and Adapter surface operations")
 app.add_typer(minitest.app,   name="minitest",    help="Pipeline integration test suite and auditable WORM sealing")
 app.add_typer(sentinel.app,   name="sentinel",    help="SENTINEL Telemetry Engine & Live Watch Inspector")
 app.add_typer(portal.app,     name="portal",      help="Interactive Portal builder and Naming configuration wizard")
 app.add_typer(dossier.app,    name="dossier",     help="Manage high-resolution Dossiers and perform interactive/non-interactive updates")
+app.add_typer(cab.app,        name="cab",         help="CabDriver: routing, education, portal boundary and MiniSLM help")
+app.add_typer(tubz_cmd.app,   name="tubz",        help="CabDriver Binary TUBz Asset Management")
 
 
 # Global states

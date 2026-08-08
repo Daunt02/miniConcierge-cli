@@ -4,18 +4,28 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 from mini_concierge.cli.core.dag_ir import ExecutionDag
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 from mini_concierge.cli.core.crypto import get_current_key_id
-from datetime import datetime, timezone
 
 def seal_dag_to_capsule(
     dag: ExecutionDag, 
     key_path: str | None = None, 
-    signer_id: str = "default_signer"
+    signer_id: str = "default_signer",
+    adapter_manifest: dict[str, Any] | None = None,
+    environment_fingerprint: dict[str, Any] | None = None,
+    event_log_hash: str | None = None,
 ) -> dict:
     """
     Signs and seals a DAG structure into a DIGESTCAPSULE JSON envelope.
+
+    v2.36 (UM-2.36-ΔDeterminism) additions:
+        - ``adapter_manifest``: MC-040 AdapterManifest pinning (required for
+          ScrapeAllowed / ToolsAllowed capsules). Sealed into the envelope when present.
+        - ``environment_fingerprint``: MC-041 EnvironmentFingerprint pinning.
+        - ``event_log_hash``: authoritative run hash from the EventLog; RunReceipt
+          references this field.
     """
     payload = {
         "version": "1.0",
@@ -27,6 +37,13 @@ def seal_dag_to_capsule(
         "signer": signer_id,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
+    if adapter_manifest is not None:
+        payload["adapterManifest"] = adapter_manifest
+    if environment_fingerprint is not None:
+        payload["environmentFingerprint"] = environment_fingerprint
+    if event_log_hash is not None:
+        payload["eventLogHash"] = event_log_hash
     
     # Calculate geometric/structural manifest hash
     serialized_payload = json.dumps(payload, sort_keys=True, separators=(',', ':'))
@@ -153,3 +170,22 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
         })
 
     return results
+
+
+def detect_determinism_level(capsule: dict) -> str:
+    """Determine the determinism level of a capsule.
+
+    Returns "full" for v2.36 capsules carrying an EventLog run hash +
+    adapter/environment pinning, otherwise "legacy-v2.35".
+    """
+    has_event_log = bool(capsule.get("eventLogHash"))
+    has_adapter = bool(capsule.get("adapterManifest"))
+    has_env = bool(capsule.get("environmentFingerprint"))
+    if has_event_log or (has_adapter and has_env):
+        return "full"
+    return "legacy-v2.35"
+
+
+def effective_determinism_level(capsule: dict) -> dict[str, str]:
+    """Compatibility helper: expose determinism level annotation for a capsule."""
+    return {"determinism_level": detect_determinism_level(capsule)}

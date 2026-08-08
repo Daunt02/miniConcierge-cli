@@ -108,7 +108,7 @@ def topological_sort(dag: ExecutionDag) -> list[list[DagNode]]:
     while queue:
         current_layer_ids = list(queue)
         queue.clear()
-        layer_nodes = [node_map[nid] for nid in current_layer_ids]
+        layer_nodes = sorted([node_map[nid] for nid in current_layer_ids], key=lambda n: n.nodeId)
         layers.append(layer_nodes)
         
         for curr in current_layer_ids:

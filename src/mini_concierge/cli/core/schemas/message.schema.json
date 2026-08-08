@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/message.schema.json",
+  "title": "ActorMessage",
+  "description": "Finalized actor message protocol. Governance invariants enforced by the runtime.",
+  "type": "object",
+  "required": [
+    "message_id",
+    "from_actor",
+    "to_actor",
+    "type",
+    "payload_hash",
+    "event_ref",
+    "signature"
+  ],
+  "properties": {
+    "message_id": { "type": "string" },
+    "from_actor": { "type": "string" },
+    "to_actor": { "type": "string" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "PLAN_PROPOSAL",
+        "BUDGET_DECISION",
+        "POLICY_OVERRIDE",
+        "QUORUM_DECISION",
+        "NULL_CHALLENGE",
+        "MEMORY_COMMIT"
+      ]
+    },
+    "payload_hash": {
+      "type": "string",
+      "description": "SHA-256 of the message payload"
+    },
+    "event_ref": {
+      "type": "string",
+      "description": "Reference to the associated EventLog event_id"
+    },
+    "signature": { "type": "string", "description": "Ed25519 signature" }
+  },
+  "additionalProperties": true
+}

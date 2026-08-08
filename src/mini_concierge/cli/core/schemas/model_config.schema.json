@@ -1,0 +1,36 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/model_config.schema.json",
+  "title": "MC-042 ModelConfig",
+  "description": "Deterministic model configuration required for all LLM nodes.",
+  "type": "object",
+  "required": [
+    "model",
+    "temperature",
+    "top_p",
+    "structured_mode",
+    "provider_snapshot_hash"
+  ],
+  "properties": {
+    "model": {
+      "type": "string",
+      "description": "Model identifier with version, e.g. 'gpt-4.1-2026-01'"
+    },
+    "temperature": {
+      "type": "number",
+      "const": 0,
+      "description": "Must be 0 for determinism"
+    },
+    "top_p": {
+      "type": "number",
+      "const": 1,
+      "description": "Must be 1 for determinism"
+    },
+    "structured_mode": { "type": "boolean", "default": true },
+    "provider_snapshot_hash": {
+      "type": "string",
+      "description": "SHA-256 snapshot hash of the provider configuration"
+    }
+  },
+  "additionalProperties": true
+}

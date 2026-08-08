@@ -31,6 +31,18 @@ def compile_intent(intent: str, portal: str | None = None, provider: str = "stub
         nodes.append(DagNode(nodeId="n3", type="SystemAction", action="scrape:seal", inputs={}))
         edges.append(DagEdge(sourceNodeId="n1", targetNodeId="n2"))
         edges.append(DagEdge(sourceNodeId="n2", targetNodeId="n3"))
+    elif "⊙tubz_load" in intent:
+        # Parse ⊙tubz_load ⟨path⟩ or uuid:<uuid>
+        match = re.search(r"⊙tubz_load\s+(?:⟨([^⟩]+)⟩|(uuid:[a-f0-9\-]+)|(\S+))", intent)
+        target = match.group(1) or match.group(2) or match.group(3) if match else "resources/tubz/default.tubz"
+        nodes.append(DagNode(nodeId="n1", type="TUBzLoad", action="tubz:load", inputs={"target": target}))
+    elif "⊙tubz_lookup" in intent:
+        # Parse ⊙tubz_lookup uuid:<uuid> index:<n>
+        uuid_match = re.search(r"uuid:([a-f0-9\-]+)", intent, re.IGNORECASE)
+        idx_match = re.search(r"index:([0-9]+)", intent, re.IGNORECASE)
+        target_uuid = uuid_match.group(1) if uuid_match else "default-uuid"
+        idx = int(idx_match.group(1)) if idx_match else 0
+        nodes.append(DagNode(nodeId="n1", type="TUBzLookup", action="tubz:lookup", inputs={"uuid": target_uuid, "index": idx}))
     elif re.search(r"\b(remember|store|save)\b", intent_lower):
         nodes.append(DagNode(nodeId="n1", type="MemoryWrite", action="memory:write", inputs={"text": intent}))
     else:

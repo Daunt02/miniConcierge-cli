@@ -1,0 +1,76 @@
+name: Staged Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-beta'
+      - 'v*.*.*' # GA tag without pre-release suffix
+
+jobs:
+  build-and-release:
+    name: Build and Release Binaries
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            artifact_name: cabdriver
+            asset_name: cabdriver-linux-x86_64
+          - os: windows-latest
+            artifact_name: cabdriver.exe
+            asset_name: cabdriver-windows-x86_64.exe
+          - os: macos-latest
+            artifact_name: cabdriver
+            asset_name: cabdriver-macos-x86_64
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          override: true
+
+      - name: Build Crate Binary
+        run: cargo build --manifest-path cabdriver/Cargo.toml --release
+
+      - name: Sign GA Binary with ECDSA-P256 Key
+        if: "!contains(github.ref, '-beta')"
+        shell: bash
+        run: |
+          # Copy release binary to working name
+          cp cabdriver/target/release/${{ matrix.artifact_name }} ${{ matrix.asset_name }}
+          # Check for KMS secret key and sign
+          if [ -n "${{ secrets.SIGNING_KEY }}" ]; then
+            echo "${{ secrets.SIGNING_KEY }}" > kms_signing.key
+            # Use cabdriver CLI to produce a signed version metadata or sign payload
+            ./cabdriver/target/release/cabdriver keygen --private kms_signing.key --public kms_signing.pub --update-policy policy.toml
+            # Compute signature of binary
+            openssl dgst -sha256 -sign kms_signing.key -out ${{ matrix.asset_name }}.sig ${{ matrix.asset_name }}
+            rm kms_signing.key
+          else
+            echo "KMS SIGNING_KEY secret is absent, bypassing signature generation for validation runs."
+          fi
+
+      - name: Copy Beta Binary
+        if: "contains(github.ref, '-beta')"
+        shell: bash
+        run: |
+          cp cabdriver/target/release/${{ matrix.artifact_name }} ${{ matrix.asset_name }}
+
+      - name: Publish Release Assets to GitHub Releases
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            ${{ matrix.asset_name }}
+            ${{ matrix.asset_name }}.sig
+            examples/quickstart.alpomega.json
+            golden_hashes.txt
+            policy.toml
+            CHANGELOG.cabdriver.md
+          prerelease: ${{ contains(github.ref, '-beta') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -2,6 +2,11 @@
 SENTINEL Telemetry Core Engine
 Implements Hybrid Logical Clock, signed telemetry envelopes,
 Kairos event potentials, and Inverse-Artifact detection.
+
+Safety-net fixes (GBUF Quick-Start):
+  - Enriched SENTINEL_REJECT payloads include rule_id, gate_stage, policy_source
+    so every rejection is traceable without consulting raw logs.
+  - Configurable repetition_penalty surfaced via SentinelCore config.
 """
 from __future__ import annotations
 
@@ -94,7 +99,15 @@ class SentinelCore:
         self.exporter_buffer.append(envelope)
         return envelope
 
-    def compute_kairos(self, component: str, operation: str, current_vector: List[float], prev_vector: List[float]) -> Optional[Dict[str, Any]]:
+    def compute_kairos(
+        self,
+        component: str,
+        operation: str,
+        current_vector: List[float],
+        prev_vector: List[float],
+        gate_stage: str = "unspecified",
+        rule_id: str = "KAIROS-001",
+    ) -> Optional[Dict[str, Any]]:
         """
         Computes the state-potential delta. Emits a KairosEvent if the threshold is exceeded.
         Also checks critical state kinematics for dynamic phase-shift evaluation.
@@ -120,7 +133,15 @@ class SentinelCore:
                 "operation": operation,
                 "potential": potential,
                 "threshold": threshold,
-                "state_vector": current_vector
+                "state_vector": current_vector,
+                # GBUF enriched diagnostics
+                "rule_id": rule_id,
+                "gate_stage": gate_stage,
+                "policy_source": "SENTINEL/kairos",
+                "reject_reason": (
+                    f"Kairos potential {potential:.6f} exceeded threshold {threshold:.6f} "
+                    f"in {component}.{operation} at gate {gate_stage}"
+                ),
             }
             return self.build_envelope("kairos", event)
         return None
@@ -154,9 +175,18 @@ class SentinelCore:
             return self.build_envelope("kairos_trigger", event)
         return None
 
-    def check_inverse_artifact(self, component: str, expected_artifact: str, current_vector: List[float], baseline_vector: List[float]) -> Optional[Dict[str, Any]]:
+    def check_inverse_artifact(
+        self,
+        component: str,
+        expected_artifact: str,
+        current_vector: List[float],
+        baseline_vector: List[float],
+        gate_stage: str = "unspecified",
+        rule_id: str = "INVERSE-ART-001",
+    ) -> Optional[Dict[str, Any]]:
         """
         Checks similarity to baseline vector and reports Inverse-Artifact if deviation exceeds margin.
+        Enriched reject payload includes rule_id, gate_stage, and policy_source for traceability.
         """
         if not self.config["inverse_artifact"]["enabled"]:
             return None
@@ -178,7 +208,15 @@ class SentinelCore:
                 "component": component,
                 "expected_artifact": expected_artifact,
                 "observed_pattern": hashlib.sha256(str(current_vector).encode("utf-8")).hexdigest(),
-                "deviation": deviation
+                "deviation": deviation,
+                # GBUF enriched diagnostics
+                "rule_id": rule_id,
+                "gate_stage": gate_stage,
+                "policy_source": "SENTINEL/inverse_artifact",
+                "reject_reason": (
+                    f"Inverse-artifact deviation {deviation:.6f} > margin {margin:.6f} "
+                    f"for expected '{expected_artifact}' in {component} at gate {gate_stage}"
+                ),
             }
             return self.build_envelope("artifact", event)
         return None

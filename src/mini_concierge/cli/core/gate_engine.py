@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from mini_concierge.cli.core.dag_ir import ExecutionDag, DagValidator, DagNode, DagEdge
 from mini_concierge.cli.exceptions import VerificationError
 from mini_concierge.cli.core.error import generate_signed_error_receipt
+from mini_concierge.cli.core.policy_compiler import EffectivePolicy
+
+# --partial-ok flag: when True, structural gate violations are downgraded to warnings
+# instead of hard rejections. Pass via run_gate_sequence(dag, partial_ok=True).
 
 class GateResult:
     def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict | None = None):
@@ -46,15 +50,24 @@ def C0_intake(dag: ExecutionDag) -> GateResult:
     return GateResult("C0", True, "Intake checks passed.")
 
 
-def C1_integrity(dag: ExecutionDag) -> GateResult:
-    """Validates structural depth, cyclic constraints and graph invariants."""
+def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
+    """Validates structural depth, cyclic constraints and graph invariants.
+    
+    Args:
+        dag: The execution DAG to validate.
+        partial_ok: When True, structural violations (depth, fan-out, size) are
+            downgraded to [PARTIAL-OK WARNING] rather than hard rejections.
+    """
     try:
         DagValidator.validate_dag(dag)
         
         # Calculate max depth, fan-out and node constraints
         # Max nodes <= 25
         if len(dag.nodes) > 25:
-            raise ValueError(f"Plan size of {len(dag.nodes)} nodes exceeds maximum constraint of 25.")
+            msg = f"Plan size of {len(dag.nodes)} nodes exceeds maximum constraint of 25."
+            if partial_ok:
+                return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
+            raise ValueError(msg)
             
         # Max fan-out <= 3
         # Group edges by source
@@ -62,7 +75,10 @@ def C1_integrity(dag: ExecutionDag) -> GateResult:
         for edge in dag.edges:
             out_counts[edge.sourceNodeId] = out_counts.get(edge.sourceNodeId, 0) + 1
             if out_counts[edge.sourceNodeId] > 3:
-                raise ValueError(f"Node '{edge.sourceNodeId}' fan-out exceeds maximum constraint of 3.")
+                msg = f"Node '{edge.sourceNodeId}' fan-out exceeds maximum constraint of 3."
+                if partial_ok:
+                    return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
+                raise ValueError(msg)
                 
         # Max depth <= 3
         # Compute longest path (depth) in DAG
@@ -90,7 +106,10 @@ def C1_integrity(dag: ExecutionDag) -> GateResult:
                     
         max_depth = max(depth.values(), default=0)
         if max_depth > 3:
-            raise ValueError(f"DAG depth of {max_depth} exceeds maximum constraint of 3.")
+            msg = f"DAG depth of {max_depth} exceeds maximum constraint of 3."
+            if partial_ok:
+                return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
+            raise ValueError(msg)
             
         return GateResult("C1", True, "Integrity validation passed.")
     except Exception as e:
@@ -99,13 +118,39 @@ def C1_integrity(dag: ExecutionDag) -> GateResult:
         return GateResult("C1", False, reason, error_receipt=receipt)
 
 
-def C2_budget(dag: ExecutionDag) -> GateResult:
-    """Checks resource quotas, maximum depth, and fanout checks."""
+def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: EffectivePolicy | None = None) -> GateResult:
+    """Checks resource quotas, maximum depth, and fanout checks.
+    
+    Args:
+        dag: The execution DAG to validate.
+        partial_ok: When True, budget violations are downgraded to warnings.
+        effective_policy: Optional compiled EffectivePolicy (MC-070). When present,
+            the C2 gate additionally enforces the computed effect ceilings
+            (deny-by-default, no escalation without quorum).
+    """
+    # v2.36: enforce EffectivePolicy effect ceilings (MC-070 Effect Algebra).
+    if effective_policy is not None:
+        for node in dag.nodes:
+            adapter_id = (node.inputs or {}).get("adapter_id") or (node.inputs or {}).get("adapter")
+            if adapter_id and not effective_policy.allows_adapter(str(adapter_id)):
+                msg = f"Deny-by-default (MC-070): adapter '{adapter_id}' is not allow-listed."
+                if partial_ok:
+                    return GateResult("C2", True, f"[PARTIAL-OK WARNING] {msg}")
+                receipt = generate_signed_error_receipt("C2", msg)
+                return GateResult("C2", False, msg, error_receipt=receipt)
+        # Retry bound enforcement is handled by retry_policy; here we surface policy max_retries.
+        if effective_policy.max_retries < 0:
+            msg = f"EffectivePolicy max_retries invalid: {effective_policy.max_retries}."
+            receipt = generate_signed_error_receipt("C2", msg)
+            return GateResult("C2", False, msg, error_receipt=receipt)
+
     # Keep existing test compatibility: assert len(dag.nodes) <= 10
     if len(dag.nodes) > 10:
-        reason = "Plan size exceeds current local threshold limit."
-        receipt = generate_signed_error_receipt("C2", reason)
-        return GateResult("C2", False, reason, error_receipt=receipt)
+        msg = "Plan size exceeds current local threshold limit."
+        if partial_ok:
+            return GateResult("C2", True, f"[PARTIAL-OK WARNING] {msg}")
+        receipt = generate_signed_error_receipt("C2", msg)
+        return GateResult("C2", False, msg, error_receipt=receipt)
         
     # Check extra budgets
     for node in dag.nodes:
@@ -113,9 +158,11 @@ def C2_budget(dag: ExecutionDag) -> GateResult:
         if budget:
             cpu = budget.get("cpu", 0)
             if cpu > 100:  # arbitrary threshold
-                reason = "CPU budget quota exceeded."
-                receipt = generate_signed_error_receipt("C2", reason)
-                return GateResult("C2", False, reason, error_receipt=receipt)
+                msg = "CPU budget quota exceeded."
+                if partial_ok:
+                    return GateResult("C2", True, f"[PARTIAL-OK WARNING] {msg}")
+                receipt = generate_signed_error_receipt("C2", msg)
+                return GateResult("C2", False, msg, error_receipt=receipt)
                 
     return GateResult("C2", True, "Resource budgets approved.")
 
@@ -134,9 +181,25 @@ def C4_finalize(capsule: dict) -> GateResult:
     return GateResult("C4", True, "Signatures finalized.")
 
 
-def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[dict | None, list[dict]]:
+def run_gate_sequence(
+    dag: ExecutionDag,
+    key_path: str | None = None,
+    partial_ok: bool = False,
+    effective_policy: EffectivePolicy | None = None,
+) -> tuple[dict | None, list[dict]]:
     """
     Sequentially processes the C0 through C4 deontic compliance pipeline.
+
+    Args:
+        dag: The execution DAG to validate and seal.
+        key_path: Optional path to the signing key for C4 capsule sealing.
+        partial_ok: When True, structural constraint violations in C1/C2 are
+            downgraded to [PARTIAL-OK WARNING] rather than hard rejections,
+            allowing callers to proceed with partial results for debugging or
+            incremental validation workflows.
+        effective_policy: Optional compiled EffectivePolicy (MC-070). When provided,
+            the C2 gate enforces compiled effect ceilings (deny-by-default, no
+            escalation without quorum).
     """
     trace = []
     
@@ -163,7 +226,7 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C1", current_vector, prev_vector)
     prev_vector = current_vector
 
-    r1 = C1_integrity(dag)
+    r1 = C1_integrity(dag, partial_ok=partial_ok)
     trace.append(r1.to_dict())
     if not r1.allowed:
         return None, trace
@@ -173,7 +236,7 @@ def run_gate_sequence(dag: ExecutionDag, key_path: str | None = None) -> tuple[d
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C2", current_vector, prev_vector)
     prev_vector = current_vector
 
-    r2 = C2_budget(dag)
+    r2 = C2_budget(dag, partial_ok=partial_ok, effective_policy=effective_policy)
     trace.append(r2.to_dict())
     if not r2.allowed:
         return None, trace

@@ -1,21 +1,27 @@
 import builtins
-from typing import Dict, Any, Callable
+from typing import Dict, Any, Callable, List
 from contextlib import contextmanager
 import tempfile
 from pathlib import Path
 
 # Optional subprocess sandbox runner
 from mini_concierge.cli.core import hvm_engine
+from mini_concierge.cli.core.drift_point import DriftPoint, DriftCategory, classify_drift
 
 class HolographicVirtualMachine:
     """
     The HVM provides an isolated execution context for WORM-sealed TUBz plugins.
     It intercepts file I/O operations to prevent host state corruption.
+
+    v2.36 (UM-2.36-ΔDeterminism): state drift interception now aligns to typed
+    DriftPoint categories (DOM/CONTENT/ORDER/TOOL/MEMORY) rather than an opaque
+    integer counter.
     """
     def __init__(self):
         self.virtual_fs: Dict[str, str] = {}
         self._original_open = builtins.open
         self.state_drifts = 0
+        self.drift_points: List[DriftPoint] = []
     
     def _hvm_open(self, file, mode='r', *args, **kwargs):
         """
@@ -34,6 +40,7 @@ class HolographicVirtualMachine:
                     self.path = path
                 
                 def close(self):
+                    self.hvm_ref._record_drift(self.path, self.getvalue())
                     self.hvm_ref.virtual_fs[self.path] = self.getvalue()
                     super().close()
             
@@ -45,6 +52,26 @@ class HolographicVirtualMachine:
                 return io.StringIO(self.virtual_fs[file_path])
             # Fallback to real read
             return self._original_open(file, mode, *args, **kwargs)
+
+    def _record_drift(self, path: str, content: str) -> None:
+        """Classify a TUB write into a typed DriftPoint (MEMORY/DOM/TOOL/CONTENT)."""
+        dp = classify_drift(
+            expected=None,
+            actual=content,
+            artifact_path=path,
+            event_seq=None,
+        )
+        # Re-derive category by path heuristics for HVM writes.
+        path_l = path.lower()
+        if any(t in path_l for t in (".html", ".htm", "/dom/")):
+            dp.category = DriftCategory.DOM
+        elif any(t in path_l for t in ("memory", "mem_", "tub_")):
+            dp.category = DriftCategory.MEMORY
+        elif any(t in path_l for t in ("tool", "hvm_", "sandbox", ".py")):
+            dp.category = DriftCategory.TOOL
+        else:
+            dp.category = DriftCategory.CONTENT
+        self.drift_points.append(dp)
 
     @contextmanager
     def execution_context(self):

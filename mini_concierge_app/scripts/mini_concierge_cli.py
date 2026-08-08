@@ -17,6 +17,11 @@ from rich.traceback import install as rich_traceback_install
 # Local imports – the package must be importable (editable install or PYTHONPATH)
 from mini_concierge.config import GlobalConfig, load_config
 from mini_concierge.utils import console, log_event
+try:
+    from telemetry import log_event as telemetry_log_event
+except ImportError:
+    telemetry_log_event = None
+
 from mini_concierge.commands import (
     vault_app,
     pack_app,
@@ -186,6 +191,9 @@ def global_options(
 
     # Log the startup event (used by the ledger service)
     log_event("CLI_START", {"config_path": str(config_path), "verbose": verbose})
+    if telemetry_log_event:
+        telemetry_log_event("CLI_COMMAND", {"subcommand": ctx.invoked_subcommand, "config_path": str(config_path)})
+
 
 
 # ----------------------------------------------------------------------

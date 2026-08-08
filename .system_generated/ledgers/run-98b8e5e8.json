@@ -1,0 +1,18 @@
+{
+  "run_id": "run-98b8e5e8",
+  "timestamp": "2026-08-08T12:46:47.874558+00:00",
+  "target": "C:\\Users\\yumja\\AppData\\Local\\Temp\\tmp_amt360j\\node_n1.py",
+  "status": "COMPLETED",
+  "exit_code": 0,
+  "duration_sec": 0.1337,
+  "sandbox_env_keys": [
+    "PATH",
+    "PYTHONUTF8",
+    "HVM_SANDBOXED"
+  ],
+  "stdout": "node:n1 action:generic:run\n",
+  "stderr": "",
+  "trace_hash": "a7432c468bc0c4ff5b554f55698f618fa8a0b6818be5951fe2a277a00c940cbd",
+  "trace_signature": "c17d077ce43ec458837df480964099a4531d0d9d7e9669cb4c19586ebdb2755b8f55cccf29ad95f80db98016846182f8dad9d54114e9bca4a98d6a70b5d2cd08",
+  "integrity_algorithm": "sha256+hmac-v1"
+}

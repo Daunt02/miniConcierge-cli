@@ -1,3 +1,4 @@
+from typing import List, Dict, Any, Optional
 import typer
 import json
 from pathlib import Path
@@ -229,4 +230,104 @@ def inspect_slm_cmd(
         title="SENTINEL inspect-slm",
         border_style="red"
     ))
+
+
+@app.command("verify-frame")
+def verify_frame(
+    frame_hashes: List[str] = typer.Option(["f1_hash_abc", "f2_hash_def"], "--frame", "-f", help="FLRT frame hashes"),
+    artifact_text: str = typer.Option("Sample Macro Artifact Content", "--artifact", "-a", help="Macro artifact string content")
+):
+    """
+    Validates FLRT 20-40ms micro-frame to macro artifact cryptographic sealing.
+    """
+    from mini_concierge.sentinel import MicroMacroSealer
+    sealer = MicroMacroSealer()
+    seal_res = sealer.seal_micro_to_macro(frame_hashes, artifact_text.encode('utf-8'))
+    
+    console.print(Panel(
+        f"[bold cyan]Micro Merkle Root:[/bold cyan] {seal_res['micro_merkle_root']}\n"
+        f"[bold cyan]Macro Artifact Hash:[/bold cyan] {seal_res['macro_artifact_hash']}\n"
+        f"[bold green]Cryptographic Sealed Hash:[/bold green] {seal_res['sealed_hash']}\n"
+        f"[dim]Frame Count: {seal_res['frame_count']}[/dim]",
+        title="SENTINEL Micro-to-Macro Sealing Verification",
+        border_style="cyan"
+    ))
+
+
+@app.command("audit-hdc")
+def audit_hdc(
+    vector_json: str = typer.Option("[0.1, 0.5, -0.2, 0.8]", "--vector", "-v", help="HDC vector array JSON")
+):
+    """
+    Audits HDC state continuous trajectory and detects semantic drift.
+    """
+    from mini_concierge.sentinel import HDCTrajectoryAuditor
+    auditor = HDCTrajectoryAuditor(drift_threshold=0.35)
+    vec = json.loads(vector_json)
+    
+    # Audit baseline + frame
+    res1 = auditor.audit_frame(vec)
+    # Simulate slight shift
+    vec_shifted = [x * 0.9 for x in vec]
+    res2 = auditor.audit_frame(vec_shifted)
+    
+    console.print(Panel(
+        f"[bold green]Trajectory Step 1 Drift:[/bold green] {res1['drift_magnitude']} (Is Drift: {res1['is_drift_detected']})\n"
+        f"[bold green]Trajectory Step 2 Drift:[/bold green] {res2['drift_magnitude']} (Is Drift: {res2['is_drift_detected']})\n"
+        f"[bold cyan]Similarity to previous:[/bold cyan] {res2['similarity_to_prev']}",
+        title="SENTINEL HDC Trajectory Audit",
+        border_style="magenta"
+    ))
+
+
+@app.command("enforce-boundary")
+def enforce_boundary(
+    portal_handle: str = typer.Option("FLRT.Kairos.SalesAssist@1.0", "--portal", "-p", help="Intake portal handle"),
+    action: str = typer.Option("WRITE_FILE", "--action", "-a", help="Action name to attempt")
+):
+    """
+    Enforces epistemic (WebAllowed) vs causal (ToolsAllowed) isolation boundary.
+    """
+    from mini_concierge.sentinel import SentinelSuperstructureEngine
+    engine = SentinelSuperstructureEngine()
+    res = engine.process_governed_action(
+        portal_handle=portal_handle,
+        action_type=action,
+        payload={"delta_t_ms": 40.0, "state_delta_magnitude": 0.8}
+    )
+    
+    status_style = "bold green" if res.get("success") else "bold red"
+    console.print(Panel(
+        f"[bold]Portal Handle:[/bold] {portal_handle}\n"
+        f"[bold]Action Attempted:[/bold] {action}\n"
+        f"[{status_style}]Outcome: {res.get('success')}[/{status_style}]\n"
+        f"[bold cyan]Gate Ceilings / Reason:[/bold cyan] {res.get('gate') or res.get('reason')}",
+        title="SENTINEL Boundary Isolation Enforcement",
+        border_style="yellow"
+    ))
+
+
+@app.command("verify-replay")
+def verify_replay(
+    vault_path: str = typer.Option("sentinel_vault_ledger.jsonl", "--vault", "-v", help="Vault ledger file path")
+):
+    """
+    Runs canned replay mode execution and checks vault ledger integrity.
+    """
+    from mini_concierge.sentinel import AppendOnlyVaultLedger, CannedReplayEngine, ReplayInvarianceProver
+    ledger = AppendOnlyVaultLedger(ledger_file_path=vault_path)
+    integrity = ledger.verify_ledger_integrity()
+    
+    engine = CannedReplayEngine()
+    seed_data = {"steps": [{"op": "ping"}, {"op": "sync"}]}
+    canned_res = engine.run_canned_replay(seed_data, lambda step, clock: {"status": "ok", "step": step, "clock": clock})
+    
+    console.print(Panel(
+        f"[bold cyan]Vault Ledger Integrity Valid:[/bold cyan] {integrity['valid']} (Count: {integrity.get('count', 0)})\n"
+        f"[bold green]Canned Replay Steps Executed:[/bold green] {canned_res['step_count']}\n"
+        f"[bold green]Canned Run Hash:[/bold green] {canned_res['canned_run_hash']}",
+        title="SENTINEL Replay Invariance Verification",
+        border_style="green"
+    ))
+
 

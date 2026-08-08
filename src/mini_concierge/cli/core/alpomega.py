@@ -935,6 +935,7 @@ class CheckpointGate:
 
         # Execute Sentinel Telemetry Hooks (for compatibility & audit log verification)
         rng = random.Random(42)
+        baseline_vector = list(v_curr)  # fixed-point state used as sentinel baseline
         prev_vector = list(v_curr)
         for idx, node in enumerate(dag_nodes):
             action = node.get("action", "unknown")

@@ -14,11 +14,12 @@ The core execution engine operates on a strictly forward-moving state machine. T
 - `NodeExecuting`: Individual tool or action execution.
 - `NodeCompleted` / `NodeFailed`: Node result recorded.
 - `VerificationRunning`: VerifierAgent inspecting the execution trace.
-- `Completed` / `Terminated`: Terminal states. No further execution allowed.
+- `Completed` / `Terminated` / `Cancelled` / `Persisted`: Terminal states. No further execution allowed.
 
 ### 1.2 Determinism Guarantees
 - Single-pass execution only.
 - Strict constraint enforcement on topological traversal.
+- Deterministic Scheduler: Parallel execution batches are sorted lexicographically by node ID to ensure absolute execution order determinism.
 - Randomness removed from LLM generation where applicable (e.g., structured output generation with low temperature, precise schemas).
 - Idempotent tool executions.
 
@@ -30,7 +31,7 @@ The canonical schema for execution graphs.
 ```json
 {
   "dagId": "uuid",
-  "version": "1.0",
+  "version": "SemVer (e.g., 1.0.0)",
   "nodes": [
     {
       "nodeId": "string",
@@ -48,6 +49,10 @@ The canonical schema for execution graphs.
   ]
 }
 ```
+
+### Edge Conditions Expression Grammar
+Edge `condition` field supports a mini-expression grammar of the form:
+`{{var}} == "value"` or `{{var}} != "value"` or `{{var}} > number`. All variables are resolved from the current execution context scope.
 
 ### Constraints Model (Hard Limits)
 - **MaxDepth**: 3
@@ -70,10 +75,17 @@ namespace MiniConcierge.Core.Tools
         Task<ToolResult> ExecuteAsync(ToolRequest request, CancellationToken cancellationToken);
     }
 
+    public record ToolSandboxPolicy(
+        long MaxCpuMs,
+        long MaxMemoryMb,
+        long MaxWallTimeSec
+    );
+
     public record ToolSchema(
         string Name,
         string Description,
-        IReadOnlyDictionary<string, ParameterSchema> Parameters
+        IReadOnlyDictionary<string, ParameterSchema> Parameters,
+        ToolSandboxPolicy SandboxPolicy
     );
 
     public record ParameterSchema(string Type, string Description, bool Required);
@@ -121,6 +133,31 @@ All events emit: `traceId`, `spanId`, `timestamp`, `correlationId`, `structuredP
 - `MemoryWritten`: Memory classification, token count.
 - `VerificationCompleted`: Verifier decision and summary.
 
+### 5.2 X-Correlation-Id Header & Span Propagation
+Every API response must echo back the incoming `X-Correlation-Id` header (or a freshly generated UUID if missing) in the response headers. This Correlation ID must be embedded in all OpenTelemetry (OTEL) traces and spans created during the request's lifecycle.
+
+### 5.3 PII Redaction Policy
+To prevent data leakage through logging pipelines, any OTEL event, log, or trace that contains user-provided input text (such as prompt texts, intents, or unstructured tool outputs) must have all potential PII fields replaced with the string `[REDACTED]` before sending/exporting.
+
+## 7. TUBZ PAYLOAD INTEGRITY & CHECKPOINT GATE C5
+
+### 7.1 TUBz Envelope Invariants
+Every execution capsule containing hyper-dimensional vector assets must include a `tubz_refs` array in `envelope.json`. Each entry must record:
+- `uuid`: Canonical RFC 4122 string.
+- `relative_path`: Relative filepath within capsule root.
+- `payload_sha256`: Hexadecimal SHA-256 digest of payload (bytes 256 to payload end).
+- `signature_fingerprint`: Key fingerprint or null if unsigned.
+
+### 7.2 Deterministic Ordering & Decoupling
+- **Tarball Ordering:** `.tubz` files inside sealed capsule archives must be sorted alphabetically by relative path.
+- **Pre-Seal Digesting:** Payload SHA-256 digests are computed and stored in `envelope.json` *before* the envelope signature is generated.
+- **Timestamp Decoupling:** Binary header stores strictly logical-clock ticks (`u64`). Physical wall-clock timestamps are prohibited inside `.tubz` files.
+
+### 7.3 Checkpoint Gate C5 (TUBz Integrity)
+- **Gate ID:** `C5_TUBZ_INTEGRITY`
+- **Evaluation:** Triggered automatically on `⊙tubz_load` or `load-tubz`.
+- **Enforcement:** Computes SHA-256 digest of mmap payload, verifies against header hash, and validates ECDSA-P256 signature against trusted keys. Mismatch throws `C5_TUBZ_INTEGRITY_VIOLATION` and halts execution.
+
 ## 6. MEMORY CONTRACT
 
 Hardened memory model to prevent poisoning and restrict operations.
@@ -147,11 +184,12 @@ public async Task<ExecutionResult> RunAsync(ExecutionDag dag, CancellationToken 
     // 1. Single-pass traversal (Topological sort)
     var sortedNodes = TopologicalSort(dag);
     
-    // 2. Bounded Concurrency (MaxFanout = 3 enforced)
+    // 2. Bounded Concurrency (MaxFanout = 3 enforced). Batches are ordered lexicographically by node ID.
+    var sortedNodesOrdered = sortedNodes.Select(batch => batch.OrderBy(node => node.NodeId).ToList()).ToList();
     var executionOptions = new ExecutionDataflowBlockOptions { MaxDegreeOfParallelism = 3 };
     
     // 3. Retry-safe loop
-    foreach(var batch in sortedNodes) 
+    foreach(var batch in sortedNodesOrdered) 
     {
         // 4. Node-level isolation and Tool Sandbox Integration
         await Task.WhenAll(batch.Select(node => ExecuteNodeIsolatedAsync(node, ct)));
@@ -184,16 +222,17 @@ Strictly bounded to exactly three agents. No additional agents or swarm architec
 ## 9. API CONTRACTS (ASP.NET 8)
 
 ```http
-POST /api/intent/submit
+POST /api/v1.0.0/intent/submit
 Accept: application/json
+X-Correlation-Id: req-550e8400-e29b-11d4-a716-446655440000
 { "intent": "Find top AI orchestration frameworks" }
 
-POST /api/execution/run/{dagId}
-GET /api/dag/visualize/{executionId}
-GET /api/memory/query?q={term}&type={class}
-GET /api/trace/{traceId}
+POST /api/v1.0.0/execution/run/{dagId}
+GET /api/v1.0.0/dag/visualize/{executionId}
+GET /api/v1.0.0/memory/query?q={term}&type={class}
+GET /api/v1.0.0/trace/{traceId}
 ```
-*Features*: `CancellationToken` support, `ProblemDetails` error responses, Correlation IDs, and global timeout enforcement via ASP.NET middleware.
+*Features*: `CancellationToken` support, `ProblemDetails` error responses, Correlation IDs echoed back in header response, and global timeout enforcement via ASP.NET middleware.
 
 ## 10. SECURITY MODEL
 
@@ -211,7 +250,7 @@ Zero Trust Pipeline enforced via request lifecycle.
 ```typescript
 interface DAGVisualizationModel {
     executionId: string;
-    status: 'Running' | 'Completed' | 'Failed';
+    status: 'Running' | 'Completed' | 'Failed' | 'Cancelled' | 'Persisted';
     nodes: Array<{
         id: string;
         label: string;

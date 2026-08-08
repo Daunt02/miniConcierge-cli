@@ -1,0 +1,34 @@
+{
+  "_comment": "AlpOmega Manifest — miniConcierge Quick-Start Example",
+  "_description": "Three-node straight-line pipeline: prompt → dig → emit. No branching, no loops. Run with: cabdriver run examples/quickstart.alpomega.json",
+  "id": "quickstart-v1",
+  "version": "1.0.0",
+  "nodes": [
+    {
+      "_comment": "PROMPT NODE — The entry point. Holds the natural-language intent for this run. cabdriver normalizes this text (trim, collapse whitespace) and records it as the first trace entry. Everything downstream reads this canonical intent.",
+      "id": "prompt-01",
+      "type": "prompt",
+      "description": "State the intent: what are we trying to find?",
+      "text": "Find the top three deterministic orchestration frameworks for AI workloads"
+    },
+    {
+      "_comment": "DIG NODE — The worker. Queries the local data source for records matching the intent. Uses {{intent}} as the search token. Records every match AND every skip, so the trace is fully self-explanatory. Works offline — no network calls.",
+      "id": "dig-01",
+      "type": "dig",
+      "description": "Look up matching frameworks in the offline quick-start data file",
+      "source": "examples/quickstart_data.json",
+      "query": "{{intent}}"
+    },
+    {
+      "_comment": "EMIT NODE — The output stage. Renders the result using the declared template. The format is specified here in the manifest — not decided at runtime — so every run of the same manifest produces identically-shaped output.",
+      "id": "emit-01",
+      "type": "emit",
+      "description": "Format and emit the final answer to stdout",
+      "template": "Intent: {{intent}}\n\nResults:\n{{results}}"
+    }
+  ],
+  "edges": [
+    { "from": "prompt-01", "to": "dig-01" },
+    { "from": "dig-01",    "to": "emit-01" }
+  ]
+}

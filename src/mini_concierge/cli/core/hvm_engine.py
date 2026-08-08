@@ -16,6 +16,7 @@ from mini_concierge.cli.exceptions import LedgerError, SandboxError
 from mini_concierge.cli.core.civ_engine import deontic_pre_flight
 from mini_concierge.cli.core.ledger_integrity import seal_ledger_record, verify_ledger_record
 from mini_concierge.cli.core.sanitizer import sanitize_text
+from mini_concierge.cli.core.event_log import EventLog, EventType
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 
@@ -155,6 +156,32 @@ def get_forensic_trace(run_id: str) -> dict[str, Any]:
         raise LedgerError(f"Forensic trace for {run_id} failed integrity verification.")
 
     return trace
+
+
+def execute_sandboxed_with_eventlog(
+    script_path: str,
+    timeout: int = 10,
+    event_log: EventLog | None = None,
+) -> tuple[str, str]:
+    """Execute a sandboxed script and append typed EventLog events.
+
+    Returns ``(run_id, event_log_hash)``. The EventLog hash is the authoritative
+    run hash for the execution (UM-2.36 §1.1).
+    """
+    if event_log is None:
+        event_log = EventLog(name=f"sandbox-{Path(script_path).name}")
+    event_log.append(
+        EventType.TOOL_CALL,
+        actor="Forge",
+        payload={"script": script_path, "timeout": timeout},
+    )
+    run_id = execute_sandboxed(script_path, timeout=timeout)
+    event_log.append(
+        EventType.TOOL_RESULT,
+        actor="Forge",
+        payload={"run_id": run_id, "script": script_path},
+    )
+    return run_id, event_log.compute_run_hash()
 
 
 # ── Abstract Execution Machine (AEM) ──

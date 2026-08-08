@@ -4,6 +4,6 @@ This re-exports `app` from the package implementation so tests that
 `from mini_concierge_cli import app` succeed without requiring an
 editable install.
 """
-from mini_concierge_app.scripts.mini_concierge_cli import app  # type: ignore
+from mini_concierge.cli_main import app
 
 __all__ = ["app"]

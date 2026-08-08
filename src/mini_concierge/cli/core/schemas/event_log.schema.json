@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://miniconcierge.dev/schemas/event_log.schema.json",
+  "title": "MC-090 EventLog",
+  "description": "Append-only canonicalized execution trace event. The EventLog hash is the authoritative run hash.",
+  "type": "object",
+  "required": [
+    "event_id",
+    "seq",
+    "event_type",
+    "actor",
+    "timestamp",
+    "payload_hash",
+    "deterministic"
+  ],
+  "properties": {
+    "event_id": { "type": "string", "description": "UUID of the event" },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Monotonically increasing topological order index"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "PLAN_PROPOSAL",
+        "TOOL_CALL",
+        "TOOL_RESULT",
+        "LLM_OUTPUT",
+        "CHECKPOINT_DECISION",
+        "BUDGET_TICK",
+        "EVIDENCE_ADD",
+        "POLICY_COMPILE",
+        "QUORUM_DECISION",
+        "TUB_WRITE"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "description": "Actor that produced the event (Sigma, Mnemos, Aster, Lumen, Null, Quorum, Forge)"
+    },
+    "timestamp": { "type": "string", "description": "Logical clock timestamp" },
+    "payload_hash": {
+      "type": "string",
+      "description": "SHA-256 of the canonical event payload"
+    },
+    "deterministic": { "type": "boolean", "default": true },
+    "nondeterministic_reason": { "type": ["string", "null"], "default": null }
+  },
+  "additionalProperties": true
+}
