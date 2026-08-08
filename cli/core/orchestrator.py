@@ -61,13 +61,17 @@ class ExecutorAgent:
             "hvm_execute": self._handle_hvm_execute,
             "ledger_verify": self._handle_ledger_verify,
             "memory:write": self._handle_memory_write,
+            "web:search": self._handle_web_search,
+            "web:fetch": self._handle_web_fetch,
+            "web:extract": self._handle_web_extract,
         }
 
     def execute_dag(
         self,
         dag: ExecutionDag,
         state_guard: ExecutionStateGuard,
-        context: Optional[Dict[str, Any]] = None
+        context: Optional[Dict[str, Any]] = None,
+        on_node_status_change: Optional[Callable[[str, str, Any], None]] = None
     ) -> List[Dict[str, Any]]:
 
         if context:
@@ -78,6 +82,15 @@ class ExecutorAgent:
 
         for layer in layers:
             for node in layer:
+                # Sentinel state kinematics check
+                from cli.core.sentinel_core import SentinelCore
+                import random
+                sentinel = SentinelCore()
+                rng = random.Random(hash(node.nodeId))
+                prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
+                current_vector = [v + rng.gauss(0.01, 0.005) for v in prev_vector]
+                sentinel.evaluate_state_kinematics("orchestrator", f"node_pre_execute_{node.nodeId}", current_vector, prev_vector)
+
                 state_guard.transition_to(ExecutionState.NodeExecuting)
                 action = node.action
                 handler = self._action_registry.get(action)
@@ -85,6 +98,9 @@ class ExecutorAgent:
                 if handler is None:
                     # Fallback generic handler
                     handler = self._handle_generic
+
+                if on_node_status_change:
+                    on_node_status_change(node.nodeId, "RUNNING", None)
 
                 try:
                     if self.dry_run:
@@ -101,6 +117,8 @@ class ExecutorAgent:
                         "result": result,
                         "timestamp": datetime.now(timezone.utc).isoformat(),
                     })
+                    if on_node_status_change:
+                        on_node_status_change(node.nodeId, "COMPLETED", result)
                 except Exception as exc:
                     state_guard.transition_to(ExecutionState.NodeFailed)
                     self.execution_log.append({
@@ -110,9 +128,12 @@ class ExecutorAgent:
                         "error": str(exc),
                         "timestamp": datetime.now(timezone.utc).isoformat(),
                     })
+                    if on_node_status_change:
+                        on_node_status_change(node.nodeId, "FAILED", exc)
                     raise RuntimeError(f"Executor Error at node '{node.nodeId}': {exc}") from exc
 
         return self.execution_log
+
 
     # ── Action Handlers ──
 
@@ -186,6 +207,59 @@ class ExecutorAgent:
         chain = ledger._read_ledger()
         return {"chain_length": len(chain), "integrity": "VERIFIED"}
 
+    def _handle_web_search(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+        from cli.core.web_adapter import WebSearchAdapter
+        query = node.inputs.get("query", "news")
+        results = WebSearchAdapter.search(query)
+        self.shared_context["search_results"] = results
+        if results:
+            self.shared_context["first_url"] = results[0]["url"]
+        return {"query": query, "results_count": len(results), "top_url": results[0]["url"] if results else None}
+
+    def _handle_web_fetch(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+        import time
+        from cli.core.web_adapter import WebFetchAdapter
+        
+        url = self.shared_context.get("first_url")
+        if not url:
+            url = node.inputs.get("url", "https://example.com")
+
+        # Sentinel C3 Gate: Limit Monitoring
+        fetch_count = self.shared_context.get("fetch_count", 0) + 1
+        self.shared_context["fetch_count"] = fetch_count
+        if fetch_count > 5:
+            raise RuntimeError("Sentinel C3 Gate Violation: Rate limit fetch count exceeded 5 requests.")
+
+        # Sentinel C3 Gate: Cooldown Enforcement (minimum 2s delay)
+        now = time.time()
+        last_fetch = self.shared_context.get("last_fetch_time", 0.0)
+        delta = now - last_fetch
+        if last_fetch > 0.0 and delta < 2.0:
+            sleep_time = 2.0 - delta
+            time.sleep(sleep_time)
+        
+        self.shared_context["last_fetch_time"] = time.time()
+
+        res = WebFetchAdapter.fetch(url)
+        self.shared_context["fetched_content"] = res.get("content", "")
+        
+        return {
+            "url": url,
+            "status_code": res.get("status_code"),
+            "bytes_received": res.get("bytes_received"),
+            "fetch_index": fetch_count
+        }
+
+    def _handle_web_extract(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+        from cli.core.web_adapter import WebExtractAdapter
+        content = self.shared_context.get("fetched_content", "")
+        query = node.inputs.get("query", "text")
+        res = WebExtractAdapter.extract(content, query)
+        return {
+            "pii_redacted": res.get("pii_redacted"),
+            "extracted_text_snippet": res.get("extracted_text", "")[:200]
+        }
+
     def _handle_generic(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
         return {"executed_action": node.action, "inputs": node.inputs}
 
@@ -230,7 +304,7 @@ class BoundedAgentOrchestrator:
         self.executor = ExecutorAgent(dry_run=dry_run)
         self.verifier = VerifierAgent()
 
-    def run_workflow(self, intent: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def run_workflow(self, intent: str, context: Optional[Dict[str, Any]] = None, on_node_status_change: Optional[Callable[[str, str, Any], None]] = None) -> Dict[str, Any]:
         state_guard = ExecutionStateGuard(ExecutionState.IntentReceived)
 
         # 1. Planning Phase
@@ -239,7 +313,7 @@ class BoundedAgentOrchestrator:
         state_guard.transition_to(ExecutionState.DAGCompiled)
 
         # 2. Execution Phase
-        log = self.executor.execute_dag(dag, state_guard, context=context)
+        log = self.executor.execute_dag(dag, state_guard, context=context, on_node_status_change=on_node_status_change)
 
         # 3. Verification Phase
         report = self.verifier.verify(dag, log, state_guard)

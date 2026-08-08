@@ -30,7 +30,12 @@ from cli.commands import docs_cmd
 from cli.commands import system_cmd
 from cli.commands import hdc
 from cli.commands import slm
+from cli.commands import sentinel
+from cli.commands import portal
 from cli.commands import minitest
+from cli.commands import dossier
+
+
 
 import click
 from typer.core import TyperGroup
@@ -69,9 +74,10 @@ class CategorizedGroup(TyperGroup):
         # Command Categories
         categories = {
             "⚡ Core Sandbox & Execution": ["run", "execution", "worker"],
-            "🛡️ Audit & Verification": ["ledger", "audit", "civ"],
+            "🛡️ Audit & Verification": ["ledger", "audit", "civ", "dossier"],
+            "🔍 Observability & Telemetry": ["sentinel"],
             "🔒 Configuration & Security": ["vault", "keygen"],
-            "📦 Build & Package": ["pack", "minibuild", "dag"],
+            "📦 Build & Package": ["pack", "minibuild", "dag", "portal"],
             "⚙️ System & Utilities": ["docs", "system", "matrix", "hdc", "slm", "minitest"]
         }
 
@@ -119,6 +125,10 @@ app.add_typer(matrix.app,     name="matrix",      help="Omni-Dimensional Matrix 
 app.add_typer(hdc.app,        name="hdc",         help="Hyperdimensional Core hypervector operations and capacity bounds")
 app.add_typer(slm.app,        name="slm",         help="Local Semantic Encoder and Adapter surface operations")
 app.add_typer(minitest.app,   name="minitest",    help="Pipeline integration test suite and auditable WORM sealing")
+app.add_typer(sentinel.app,   name="sentinel",    help="SENTINEL Telemetry Engine & Live Watch Inspector")
+app.add_typer(portal.app,     name="portal",      help="Interactive Portal builder and Naming configuration wizard")
+app.add_typer(dossier.app,    name="dossier",     help="Manage high-resolution Dossiers and perform interactive/non-interactive updates")
+
 
 # Global states
 state: dict[str, object] = {
