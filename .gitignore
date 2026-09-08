@@ -1,10 +1,30 @@
 
+# ── Python / venv ───────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ── Vault and encryption ────────────────────────────────────────────────────
 .vault_key
-
 tpm_dek.sealed
-
 .vault_dek.sealed
-
 repro_tpm_dek.sealed
 
 # ── Rust / cabdriver ─────────────────────────────────────────────────────────
@@ -16,3 +36,33 @@ cabdriver/Cargo.lock
 *.pem
 signing.pub
 *.sealed_key
+
+# ── IDE and OS ───────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ── Generated test artifacts ──────────────────────────────────────────────────
+.tox/
+.hypothesis/
+*.cover
+.pytest/
+coverage.xml
+test-results.xml
+
+# ── Node / frontend ──────────────────────────────────────────────────────────
+node_modules/
+.next/
+dist/
+
+# ── .NET / miniTest_kernel ───────────────────────────────────────────────────
+miniTest_kernel/bin/
+miniTest_kernel/obj/
+*.dll
+*.exe
+*.pdb
+

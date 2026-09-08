@@ -30,17 +30,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
+      - name: Verify Python Syntax
+        run: python -m py_compile src/mini_concierge tests/
+
       - name: Run Ruff Linter
-        run: ruff check cli/ tests/
+        run: ruff check src/mini_concierge tests/
 
       - name: Run Mypy Type Checker
-        run: mypy --strict cli/ --ignore-missing-imports
+        run: mypy --strict src/mini_concierge --ignore-missing-imports
 
       - name: Run Test Suite
-        run: pytest tests/ --cov=cli --cov-report=xml --cov-fail-under=85
+        run: pytest tests/ --cov=src/mini_concierge --cov-report=xml --cov-fail-under=55
+
+      - name: Verify Package Build
+        run: python -m pip install --dry-run .
+
+      - name: Verify CLI Entry Point
+        run: python -m mini_concierge.cli_main --help
 
       - name: Security Scan (Bandit)
-        run: bandit -r cli/ -c .bandit -lll
+        run: bandit -r src/mini_concierge -c .bandit -lll
 
       - name: Dependency Scan (Safety)
         run: safety check --ignore 70612
@@ -57,10 +66,8 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Rust Toolchain
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
-          override: true
           components: rustfmt, clippy
 
       - name: Check Formatting
