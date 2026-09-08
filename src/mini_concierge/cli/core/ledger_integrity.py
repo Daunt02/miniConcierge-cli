@@ -44,13 +44,26 @@ def _verify_v1(hash_hex: str, sig_hex: str) -> bool:
 
 
 ALGORITHM_REGISTRY: dict[str, _AlgoEntry] = {
+    # Current algorithm (as of 2026-09-03): SHA-256 hash + Ed25519 signature.
+    # This corrects the previous misleading identifier "sha256+hmac-v1" which claimed HMAC
+    # but actually used Ed25519. For backward compatibility, we keep the legacy entry pointing
+    # to the same verifier, ensuring old records remain auditable.
+    # See: CRYPTOGRAPHIC_PROTOCOL.md for full specification.
+    "sha256+ed25519-v1": (_compute_sha256, _sign_v1, _verify_v1),
+    
+    # Legacy identifier (deprecated, inaccurate): Claimed HMAC but actually used Ed25519.
+    # Kept for backward compatibility with records sealed before 2026-09-03.
+    # New records MUST NOT use this identifier.
     "sha256+hmac-v1": (_compute_sha256, _sign_v1, _verify_v1),
+    
     # Future algorithms can be registered here without touching seal/verify logic:
     # "sha3-256+ed25519-v2": (_compute_sha3, _sign_v2, _verify_v2),
 }
 
 # The algorithm used when sealing new records.
-CURRENT_INTEGRITY_ALGORITHM = "sha256+hmac-v1"
+# Changed from "sha256+hmac-v1" to "sha256+ed25519-v1" on 2026-09-03
+# to accurately reflect the Ed25519 signatures actually used.
+CURRENT_INTEGRITY_ALGORITHM = "sha256+ed25519-v1"
 
 # Public alias kept for backward compat with code that imported INTEGRITY_ALGORITHM directly.
 INTEGRITY_ALGORITHM = CURRENT_INTEGRITY_ALGORITHM

@@ -48,7 +48,7 @@ def test_execute_sandboxed_completed_status(tmp_ledger_dir, dummy_script):
 
     assert trace["status"] == "COMPLETED"
     assert trace["exit_code"] == 0
-    assert trace["integrity_algorithm"] == "sha256+hmac-v1"
+    assert trace["integrity_algorithm"] == "sha256+ed25519-v1"
     assert "trace_hash" in trace
     assert "trace_signature" in trace
 

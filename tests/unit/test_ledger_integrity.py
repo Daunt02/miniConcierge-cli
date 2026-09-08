@@ -15,7 +15,7 @@ def test_seal_ledger_record_adds_integrity_metadata():
 
     assert sealed["trace_hash"] == compute_ledger_hash(record)
     assert sealed["trace_signature"]
-    assert sealed["integrity_algorithm"] == "sha256+hmac-v1"
+    assert sealed["integrity_algorithm"] == "sha256+ed25519-v1"
 
 
 def test_verify_ledger_record_accepts_valid_sealed_record():

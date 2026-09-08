@@ -294,6 +294,108 @@ def verify_signature(
     return verify_payload(payload_bytes, signature_hex, public_key_path=public_key_path, secret=secret)
 
 
+# ============================================================================
+# P0-5: VERSIONED SIGNING AND VERIFICATION (IMMUTABLE KEY LINEAGE)
+# ============================================================================
+
+
+def sign_payload_with_version(
+    payload_bytes: bytes,
+    version_id: str | None = None,
+    secret: str | None = None,
+    key_path: str | None = None,
+) -> dict[str, str]:
+    """Sign a payload and return signature record with version information.
+    
+    This is the P0-5 versioned signature function that records which key
+    version was used. Enables historical signature verification after rotation.
+    
+    Returns a dict with:
+    {
+        "signature": "hex_signature",
+        "key_version": "production-v1",
+        "algorithm": "sha256+ed25519-v1",
+        "signed_at": "ISO8601_timestamp",
+        "signed_content_hash": "sha256_hash_of_payload"
+    }
+    """
+    from datetime import datetime, timezone
+    from mini_concierge.cli.core.key_lifecycle import (
+        get_current_version_id,
+        get_version_paths,
+    )
+    
+    # Determine which key version to use
+    if not version_id:
+        version_id = get_current_version_id()
+        if not version_id:
+            raise FileNotFoundError(
+                "No active key version. Generate a keypair first with "
+                "`python -m cli.main keygen generate --key-id <id>`."
+            )
+    
+    # Get the private key for this version
+    priv_path, _pub_path = get_version_paths(version_id)
+    if not priv_path:
+        raise FileNotFoundError(f"Key version {version_id} not found")
+    
+    # Sign the payload
+    signature_hex = sign_payload(payload_bytes, secret=secret, key_path=str(priv_path))
+    
+    # Compute content hash
+    content_hash = hashlib.sha256(payload_bytes).hexdigest()
+    
+    # Return versioned signature record
+    return {
+        "signature": signature_hex,
+        "key_version": version_id,
+        "algorithm": "sha256+ed25519-v1",
+        "signed_at": datetime.now(timezone.utc).isoformat(),
+        "signed_content_hash": content_hash,
+    }
+
+
+def verify_payload_with_version(
+    payload_bytes: bytes,
+    signature_hex: str,
+    key_version: str,
+    public_key_path: str | None = None,
+    secret: str | None = None,
+) -> bool:
+    """Verify a signature using a specific key version.
+    
+    This enables historical signature verification. You can verify a signature
+    made with production-v1 even after rotating to production-v2 and beyond.
+    
+    Args:
+        payload_bytes: The original payload
+        signature_hex: The signature in hex format
+        key_version: The specific version to verify against (e.g. 'production-v1')
+        public_key_path: Optional override path (if not using registry)
+        secret: Optional secret (for backward compatibility)
+    
+    Returns:
+        True if signature is valid, False otherwise
+    """
+    from mini_concierge.cli.core.key_lifecycle import get_version_paths
+    
+    # First try to resolve from registry
+    if not public_key_path:
+        _priv_path, pub_path = get_version_paths(key_version)
+        public_key_path = str(pub_path) if pub_path else None
+    
+    if not public_key_path:
+        _log.warning(f"Key version {key_version} not found in registry")
+        return False
+    
+    return verify_payload(
+        payload_bytes,
+        signature_hex,
+        public_key_path=public_key_path,
+        secret=secret,
+    )
+
+
 def redact_config(toml_str: str) -> str:
     """Replace values of sensitive keys in a TOML-formatted string with
     ``[REDACTED]``.
