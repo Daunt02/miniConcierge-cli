@@ -7,6 +7,7 @@ from typing import Any
 from mini_concierge.cli.core.dag_ir import ExecutionDag, topological_sort
 from mini_concierge.cli.core.dag_sealer import verify_capsule_signature
 from mini_concierge.cli.core.hvm_engine import execute_sandboxed
+from mini_concierge.cli.core.event_log import EventLog
 
 LEDGER_DIR = Path('.system_generated/ledgers')
 
@@ -19,6 +20,9 @@ def execute_dag_replay(capsule: dict[str, Any], timeout_per_node: int = 10) -> l
     # Verify signature first (no public key -> HMAC fallback)
     if not verify_capsule_signature(capsule):
         raise RuntimeError("Capsule signature verification failed")
+
+    # Initialize Session EventLog (UM-2.36 §1.1)
+    event_log = EventLog(name=f"dag-replay-{capsule.get('dagId', 'unknown')}")
 
     # Build ExecutionDag from capsule
     dag = ExecutionDag(
@@ -44,7 +48,18 @@ def execute_dag_replay(capsule: dict[str, Any], timeout_per_node: int = 10) -> l
             with tempfile.TemporaryDirectory() as td:
                 script_path = Path(td) / f"node_{node.nodeId}.py"
                 script_path.write_text(script_text, encoding='utf-8')
-                run_id = execute_sandboxed(str(script_path), timeout=timeout_per_node)
+                run_id = execute_sandboxed(str(script_path), timeout=timeout_per_node, event_log=event_log)
                 results.append({"nodeId": node.nodeId, "action": node.action, "run_id": run_id})
 
     return results
+
+
+def replay_capsule_event_hash(capsule: dict[str, Any], timeout_per_node: int = 10) -> str:
+    """Replay a sealed capsule and return the authoritative EventLog run hash.
+
+    Same write path as :func:`execute_dag_replay` (node-by-node topological
+    execution into one session ``EventLog``), but returns only the canonical
+    run hash instead of per-node summaries. Replaying the same capsule twice
+    must re-derive a byte-identical hash; used by the MC-090 replay-equality
+    gate and ``TODO.md`` item 3 closeout.
+    """

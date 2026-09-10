@@ -12,7 +12,9 @@ class DigestCapsule:
         execution_trace_hash: str,
         c4_approval_token: str | None = None,
         key_path: str | None = None,
-        signer_id: str = "default_signer"
+        signer_id: str = "default_signer",
+        adapter_manifest: dict[str, Any] | None = None,
+        environment_fingerprint: dict[str, Any] | None = None
     ) -> dict:
         """
         Formats the terminal immutable DIGESTCAPSULE following system constraints.
@@ -29,7 +31,12 @@ class DigestCapsule:
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "wormSealed": True
         }
-        
+
+        if adapter_manifest is not None:
+            payload["adapterManifest"] = adapter_manifest
+        if environment_fingerprint is not None:
+            payload["environmentFingerprint"] = environment_fingerprint
+
         # Manifest hash captures the core identity of the execution run
         serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         manifest_hash = hashlib.sha256(serialized.encode('utf-8')).hexdigest()
@@ -90,7 +97,9 @@ class DossierCapsule:
         c4_approval_token: str | None = None,
         key_path: str | None = None,
         signer_id: str = "default_signer",
-        governance_report: dict | None = None
+        governance_report: dict | None = None,
+        adapter_manifest: dict[str, Any] | None = None,
+        environment_fingerprint: dict[str, Any] | None = None
     ) -> dict:
         # Standard capsule payload
         payload = DigestCapsule.produce_digest_capsule(
@@ -98,7 +107,9 @@ class DossierCapsule:
             execution_trace_hash=execution_trace_hash,
             c4_approval_token=c4_approval_token,
             key_path=key_path,
-            signer_id=signer_id
+            signer_id=signer_id,
+            adapter_manifest=adapter_manifest,
+            environment_fingerprint=environment_fingerprint
         )
         # Remove signature and manifestHash temporarily to update with extended info
         payload.pop("signature", None)

@@ -7,6 +7,7 @@ and capsules compiled/sealed in Node.js can be replayed and verified by Python.
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import pytest
 from pathlib import Path
@@ -15,7 +16,12 @@ from mini_concierge.cli.core.dag_compiler import compile_intent
 from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
 from mini_concierge.cli.core.crypto import generate_keypair
 
+NODE_CLI = Path("node_implementation/dist/cli.js")
+NODE_AVAILABLE = shutil.which("node") is not None
+SKIP_REASON = "Node.js CLI not built" if not NODE_CLI.exists() else "Node.js not available"
 
+
+@pytest.mark.skipif(not NODE_CLI.exists() or not NODE_AVAILABLE, reason=SKIP_REASON)
 def test_python_sealed_capsule_replays_in_node(tmp_path):
     """
     Python seals a DAG with an Ed25519 key, and Node.js CLI
@@ -38,7 +44,7 @@ def test_python_sealed_capsule_replays_in_node(tmp_path):
     # 2. Invoke Node.js replay command
     cmd = [
         "node",
-        "node_implementation/dist/cli.js",
+        str(NODE_CLI),
         "replay",
         "--capsule",
         str(capsule_path),
@@ -51,6 +57,7 @@ def test_python_sealed_capsule_replays_in_node(tmp_path):
     assert "[OK] Signature is VALID" in res.stdout
 
 
+@pytest.mark.skipif(not NODE_CLI.exists() or not NODE_AVAILABLE, reason=SKIP_REASON)
 def test_node_sealed_capsule_verifies_in_python(tmp_path):
     """
     Node.js compiles and seals a DAG with an Ed25519 key, and Python
@@ -68,7 +75,7 @@ def test_node_sealed_capsule_verifies_in_python(tmp_path):
     plan_path = tmp_path / "node_plan.json"
     cmd_compile = [
         "node",
-        "node_implementation/dist/cli.js",
+        str(NODE_CLI),
         "compile",
         "--intent",
         "fetch details and remember",
@@ -82,7 +89,7 @@ def test_node_sealed_capsule_verifies_in_python(tmp_path):
     capsule_path = tmp_path / "node_capsule.json"
     cmd_seal = [
         "node",
-        "node_implementation/dist/cli.js",
+        str(NODE_CLI),
         "seal",
         "--plan",
         str(plan_path),

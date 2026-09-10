@@ -118,6 +118,14 @@ class CanonicalEvent(BaseModel):
             raise ValueError("nondeterminism_reason must be None when deterministic=True")
         return self
 
+    @model_validator(mode='after')
+    def _validate_payload_hash(self) -> "CanonicalEvent":
+        """Validate that payload_hash matches canonical_payload."""
+        expected_hash = compute_canonical_hash(self.canonical_payload)
+        if self.payload_hash != expected_hash:
+            raise ValueError("payload_hash does not match canonical_payload")
+        return self
+
     def to_canonical_dict(self) -> dict[str, Any]:
         """Serialize to a dict for canonical hashing.
         
@@ -477,7 +485,7 @@ class EventLogV2:
 
         Args:
             data: Serialized EventLog dict.
-            name: Name for this log.
+            name: Name for this log (overrides data['name'] if provided).
 
         Returns:
             Reconstructed EventLogV2.
@@ -485,7 +493,8 @@ class EventLogV2:
         Raises:
             ValueError: If data is malformed or violates invariants.
         """
-        log = cls(name=name)
+        log_name = data.get("name", name)
+        log = cls(name=log_name)
         for i, raw_envelope in enumerate(data.get("events", []), start=1):
             envelope = EventEnvelope.model_validate(raw_envelope)
             if envelope.canonical_event.seq != i:

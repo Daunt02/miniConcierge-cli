@@ -6,6 +6,7 @@ import json
 from typing import Any, Callable
 
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.event_log import EventLog, EventType
 
 _INTEGRITY_FIELDS = {"trace_hash", "trace_signature", "integrity_algorithm"}
 
@@ -84,8 +85,10 @@ def compute_ledger_hash(record: dict[str, Any]) -> str:
     return hashlib.sha256(canonical_ledger_bytes(record)).hexdigest()
 
 
-def seal_ledger_record(record: dict[str, Any]) -> dict[str, Any]:
+def seal_ledger_record(record: dict[str, Any], event_log_hash: str | None = None) -> dict[str, Any]:
     """Attach tamper-evident hash and signature metadata to a ledger record."""
+    if event_log_hash:
+        record["event_log_hash"] = event_log_hash
     algo = CURRENT_INTEGRITY_ALGORITHM
     compute_hash, sign_fn, _ = ALGORITHM_REGISTRY[algo]
     sealed = dict(record)
@@ -125,3 +128,4 @@ def verify_ledger_record(record: dict[str, Any]) -> bool:
         return False
 
     return verify_fn(trace_hash, signature)
+

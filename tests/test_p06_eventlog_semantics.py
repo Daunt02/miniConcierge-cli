@@ -25,8 +25,8 @@ from mini_concierge.cli.core.event_log_v2 import (
     EVENTLOG_PROTOCOL_VERSION,
     CanonicalEvent,
     EventEnvelope,
-    EventLog,
     EventLogV2,
+    EventLogV2 as EventLog,
     EventType,
     ForensicMetadata,
     canonical_serialize,
@@ -39,6 +39,14 @@ from mini_concierge.cli.core.event_log_migration import (
     migrate_v1_to_v2,
     validate_migration,
 )
+
+
+def _compute_canonical_hash_in_subprocess(obj_json: str) -> str:
+    """Module-level function for multiprocessing test - must be picklable."""
+    import json
+    from mini_concierge.cli.core.event_log_v2 import compute_canonical_hash
+    obj = json.loads(obj_json)
+    return compute_canonical_hash(obj)
 
 
 class TestA_CanonicalPayloadHashDeterminism:
@@ -611,7 +619,7 @@ class TestK_MalformedEventFailsSafely:
             canonical_payload={"seq": 3},
         )
 
-        with pytest.raises(ValueError, match="sequence"):
+        with pytest.raises(ValueError, match="topologically ordered"):
             log.append_envelope(env)
 
     def test_deterministic_requires_no_reason(self):
@@ -682,16 +690,9 @@ class TestL_CanonicalSerializationStable:
         obj = {"complex": {"nested": [1, 2, 3], "key": "value"}}
         expected_hash = compute_canonical_hash(obj)
 
-        def compute_in_subprocess(obj_json: str) -> str:
-            """Compute hash in subprocess."""
-            import json
-            from mini_concierge.cli.core.event_log_v2 import compute_canonical_hash
-            obj = json.loads(obj_json)
-            return compute_canonical_hash(obj)
-
         # Use ProcessPoolExecutor to run in separate process
         with ProcessPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(compute_in_subprocess, json.dumps(obj))
+            future = executor.submit(_compute_canonical_hash_in_subprocess, json.dumps(obj))
             subprocess_hash = future.result(timeout=5)
 
         assert subprocess_hash == expected_hash

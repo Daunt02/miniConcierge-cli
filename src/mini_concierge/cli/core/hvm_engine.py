@@ -52,7 +52,7 @@ def _validate_sandbox_target(target: Path) -> None:
         )
 
 
-def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
+def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog | None = None) -> str:
     """
     Executes a script in a simulated HVM sandbox with strict isolation.
     Returns the unique run_id of the execution.
@@ -63,6 +63,16 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
 
     run_id = f"run-{uuid.uuid4().hex[:8]}"
     LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Wire EventLog integration (UM-2.36 §1.1)
+    if event_log is None:
+        event_log = EventLog(name=f"sandbox-{target.name}")
+    
+    event_log.append(
+        EventType.TOOL_CALL,
+        actor="Forge",
+        payload={"script": str(target), "timeout": timeout, "run_id": run_id},
+    )
 
     safe_env = {
         "PATH": os.environ.get("PATH", ""),
@@ -122,8 +132,16 @@ def execute_sandboxed(script_path: str, timeout: int = 10) -> str:
 
     duration = time.time() - start_time
 
+    # Log result to EventLog (UM-2.36 §1.1)
+    event_log.append(
+        EventType.TOOL_RESULT,
+        actor="Forge",
+        payload={"run_id": run_id, "status": status, "exit_code": exit_code},
+    )
+
     trace_event: dict[str, Any] = seal_ledger_record({
         "run_id": run_id,
+        "event_log_hash": event_log.compute_run_hash(),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "target": str(target),
         "status": status,
@@ -170,17 +188,10 @@ def execute_sandboxed_with_eventlog(
     """
     if event_log is None:
         event_log = EventLog(name=f"sandbox-{Path(script_path).name}")
-    event_log.append(
-        EventType.TOOL_CALL,
-        actor="Forge",
-        payload={"script": script_path, "timeout": timeout},
-    )
-    run_id = execute_sandboxed(script_path, timeout=timeout)
-    event_log.append(
-        EventType.TOOL_RESULT,
-        actor="Forge",
-        payload={"run_id": run_id, "script": script_path},
-    )
+    # Delegates to execute_sandboxed, which owns the TOOL_CALL/TOOL_RESULT pair
+    # against this same EventLog instance (no wrapper-level pre-append: that
+    # would double-log TOOL_CALL and skew the authoritative run hash).
+    run_id = execute_sandboxed(script_path, timeout=timeout, event_log=event_log)
     return run_id, event_log.compute_run_hash()
 
 

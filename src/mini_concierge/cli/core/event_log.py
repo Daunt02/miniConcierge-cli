@@ -175,8 +175,8 @@ class EventLog:
         prev = b""
         for ev in self._events:
             block = json.dumps(ev.to_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
-            prev = hashlib.sha256(prev + block).hexdigest()
-        return prev if self._events else hashlib.sha256(b"event-log-empty").hexdigest()
+            prev = hashlib.sha256(prev + block).digest()
+        return prev.hex() if self._events else hashlib.sha256(b"event-log-empty").hexdigest()
 
     def event_log_hash(self) -> str:
         """Alias to authoritative run hash."""

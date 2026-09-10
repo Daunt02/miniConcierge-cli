@@ -30,5 +30,8 @@
       "document": "TUBz_miniHDC_c14e9f7830b12a88467df9982319082341ab78cd.md"
     }
   },
-  "digest": "8f93e9a781b2c4e5123d456789abcdef0123456789abcdef0123456789abcdef"
+  "digest": "8f93e9a781b2c4e5123d456789abcdef0123456789abcdef0123456789abcdef",
+  "signature": "7e9072295175a31258e24160d3cae361c158e3bb5d28a1a15689325510278f8d6443bb6dd9cfdcf1c46d58807716b862f37b2fb9db789da33545b724db0ff90e",
+  "signed": "true",
+  "last_signed_by": "testkey2"
 }

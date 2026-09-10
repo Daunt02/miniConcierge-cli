@@ -10,6 +10,8 @@ from typing import Any
 
 from mini_concierge.cli.exceptions import IntegrityError, SandboxError
 from mini_concierge.cli.core.crypto import generate_geometry_hash, sign_payload, verify_payload
+from mini_concierge.cli.core.adapter_manifest import AdapterManifest
+from mini_concierge.cli.core.environment_fingerprint import EnvironmentFingerprint
 
 
 def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> dict[str, Any]:
@@ -71,7 +73,9 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     digest_capsule = DossierCapsule.produce(
         dag=dag,
         execution_trace_hash=v_hash,
-        c4_approval_token="AUTO-APPROVED-BUILD"
+        c4_approval_token="AUTO-APPROVED-BUILD",
+        adapter_manifest=AdapterManifest.seal("minibuild.system", "1.0.0").model_dump(mode="json"),
+        environment_fingerprint=EnvironmentFingerprint.capture().model_dump(mode="json")
     )
     
     dossier_data = {

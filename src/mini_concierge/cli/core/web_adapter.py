@@ -6,9 +6,11 @@ from __future__ import annotations
 import os
 import re
 import json
+import hashlib
 import urllib.request
 import urllib.parse
 import urllib.error
+from pathlib import Path
 from html.parser import HTMLParser
 from typing import Dict, List, Any, Optional
 
@@ -147,3 +149,31 @@ class WebExtractAdapter:
             "query": query,
             "pii_redacted": redacted_text != clean_text
         }
+
+
+class WebSnapshotManager:
+    """Manages deterministic snapshots of web content for $\Delta$Determinism (UM-2.36)."""
+    
+    def __init__(self, snapshot_dir: str | Path = ".system_generated/snapshots/web"):
+        self.snapshot_dir = Path(snapshot_dir)
+        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    def save_snapshot(self, url: str, content: str) -> str:
+        """Saves content to a deterministic file and returns the snapshot hash."""
+        url_hash = hashlib.sha256(url.encode('utf-8')).hexdigest()
+        snapshot_path = self.snapshot_dir / f"{url_hash}.snap"
+        
+        # Canonicalize content
+        raw_bytes = content.encode('utf-8')
+        content_hash = hashlib.sha256(raw_bytes).hexdigest()
+        
+        snapshot_path.write_bytes(raw_bytes)
+        return content_hash
+
+    def get_snapshot(self, snapshot_hash: str) -> str | None:
+        """Retrieves content based on hash (scans directory)."""
+        for snap_file in self.snapshot_dir.glob("*.snap"):
+            if hashlib.sha256(snap_file.read_bytes()).hexdigest() == snapshot_hash:
+                return snap_file.read_text(encoding='utf-8')
+        return None
+

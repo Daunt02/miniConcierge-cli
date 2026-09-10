@@ -145,29 +145,53 @@ def set_current_key(key_id: str) -> None:
 
 
 def get_current_key_id() -> str | None:
-    _ensure_keystore()
-    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    return data.get('current')
+    from mini_concierge.cli.core.key_lifecycle import get_current_key_id as _get_current_key_id
+    return _get_current_key_id()
 
 
 def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
-    _ensure_keystore()
-    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    from mini_concierge.cli.core.key_lifecycle import get_current_key_paths, get_version_paths, get_current_version_id, load_registry
+    
     if key_id is None:
-        key_id = data.get('current')
-    if not key_id:
+        return get_current_key_paths()
+    
+    # If key_id is provided, find the active version for that key_id
+    registry = load_registry()
+    versions = registry.get_versions_for_key_id(key_id)
+    if not versions:
         return None, None
-    entry = data['keys'].get(key_id)
-    if not entry:
-        return None, None
-    return Path(entry['private']), Path(entry['public'])
+    
+    # Find the ACTIVE version
+    for v in reversed(versions):
+        if v.state.value == "ACTIVE":
+            return get_version_paths(v.version_id)
+    
+    # Fallback to latest version
+    return get_version_paths(versions[-1].version_id)
 
 
 def get_all_keys() -> dict:
     """Return the keystore keys mapping (key_id -> {private, public})."""
-    _ensure_keystore()
-    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    return data.get('keys', {})
+    from mini_concierge.cli.core.key_lifecycle import load_registry, get_version_paths
+    
+    registry = load_registry()
+    result = {}
+    for key_id, versions in registry.key_families.items():
+        # Get the active version
+        for v in reversed(versions):
+            if v.state.value == "ACTIVE":
+                priv, pub = get_version_paths(v.version_id)
+                if priv and pub:
+                    result[key_id] = {'private': str(priv), 'public': str(pub)}
+                break
+        else:
+            # No active version, use latest
+            if versions:
+                v = versions[-1]
+                priv, pub = get_version_paths(v.version_id)
+                if priv and pub:
+                    result[key_id] = {'private': str(priv), 'public': str(pub)}
+    return result
 
 
 def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str | None = None) -> str:

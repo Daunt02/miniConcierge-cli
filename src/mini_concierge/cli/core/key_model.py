@@ -279,6 +279,9 @@ class KeyRegistry:
         """Get the currently ACTIVE version."""
         if not self.current:
             return None
+        # Handle both old format (string version_id) and new format (dict)
+        if isinstance(self.current, str):
+            return self.get_version(self.current)
         return self.get_version(self.current['version_id'])
 
     def get_versions_for_key_id(self, key_id: str) -> List[KeyVersion]:

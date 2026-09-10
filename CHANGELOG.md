@@ -44,7 +44,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TRANSACT effects remain disabled (deferred to future UM, e.g. Economic-Sealing).
 - Formal (TLA+) verification deferred (candidate UM-2.36-Formal).
 
-## [Unreleased]
+## [Unreleased] — v2.36.2 Phase 1 (miniSLM L1-cache / ΔDeterminism + Gemma3 hardening)
+
+### Added
+
+- **MC-D2 TUB config-hash** (`src/mini_concierge/cli/core/tub_config.py`): canonical deterministic configuration digest — any hardening-field change changes the config hash and resulting vector.
+- **MC-D3 EvidenceIndex** (`evidence_index.py`): B-tree index over `TUB_WRITE` events keyed by `(tenant_id, tub_id)`; derived from EventLog so rebuild reproduces it exactly.
+- **MC-D4/D5 miniSLM L1 cache** (`l1_cache.py`): pure replay-able cache with `rebuild_from_eventlog()` deterministic bootstrap and `compare_states()` typed MEMORY `DriftPoint` emission.
+- **MC-D6 ModelConfigValidator** (`model_config_validator.py`): runtime guard rejecting `temperature != 0` / `top_p != 1` and non-SHA-256 vocabulary hashes.
+- **MC-A1 Gemma3 profile** (`gemma3_profile.py`): backend detection + native context-window profile; `slm health` reports `runtime=gemma3` + exact `context_window`.
+- **MC-A2 Prompt-template registry** (`prompt_template_registry.py`): frozen, versioned templates with byte-deterministic rendering.
+- **MC-A3 Overflow decay** (`overflow_decay.py`): deterministic `v_new = v_old·e^(−γ·Δt)` with fixed-precision rounding to mask arch jitter.
+- **MC-A4 Vocabulary freeze** (`vocabulary_freeze.py`): frozen vocab manifest; changes without a version bump fail validation; wired into `slm calibrate`.
+- **MC-A6 Citations** (`citation.py` + `mini_slm_translator.py`): `<fact source=… confidence=…/>` tags + `【c=0.84】` confidence prefix (verified within ±0.02).
+- **P0-6 EventLog v2 semantics** (`event_log_v2.py` + migration): canonical payload hashing, forensic-metadata exclusion from replay, cross-process serialization stability.
+- **Sealing/pinning surface**: `dag_sealer` accepts `adapter_manifest` / `environment_fingerprint` / `event_log_hash` and reports `determinism_level`; `ledger_integrity.seal_ledger_record` carries `event_log_hash`; `gate_engine.run_gate_sequence` accepts a compiled `EffectivePolicy`.
+
+### Tests
+
+- `tests/test_phase1_slm_hardening.py` — config-hash stability, EvidenceIndex replay, Gemma3 profile, overflow decay, zero-temp enforcement, citation tags, L1-cache rebuild.
+- `tests/test_p06_eventlog_semantics.py` — canonical EventLog semantics (A–L).
+
+## [Unreleased] — docs backlog (pre-existing)
 
 ### Added
 

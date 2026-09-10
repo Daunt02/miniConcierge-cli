@@ -111,10 +111,12 @@ def test_verify_signature_invalid(tmp_path: Path):
 
 
 def test_sign_without_registered_key_raises(monkeypatch, tmp_path: Path):
-    from mini_concierge.cli.core.crypto import _ensure_keystore
+    from mini_concierge.cli.core.crypto import _ensure_keystore, KEYSTORE_FILE
+    from mini_concierge.cli.core.key_lifecycle import KEYSTORE_REGISTRY_FILE
 
     keystore = tmp_path / "keystore_empty.json"
     monkeypatch.setattr("mini_concierge.cli.core.crypto.KEYSTORE_FILE", keystore)
+    monkeypatch.setattr("mini_concierge.cli.core.key_lifecycle.KEYSTORE_REGISTRY_FILE", keystore)
     _ensure_keystore()
 
     with pytest.raises(FileNotFoundError):

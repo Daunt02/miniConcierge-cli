@@ -53,6 +53,22 @@ Thumbs.db
 .pytest/
 coverage.xml
 test-results.xml
+_filelist.txt
+_pyv.txt
+_testslist.txt
+_verify_p06.txt
+_v1.txt
+_corelist.txt
+_status_tmp.txt
+_log_tmp.txt
+_item1_verify.txt
+_item1_status.txt
+*.snap
+*.tubz
+.system_generated/
+.miniconcierge/
+ledger.json
+SealedCapsule.json
 
 # ── Node / frontend ──────────────────────────────────────────────────────────
 node_modules/

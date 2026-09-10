@@ -162,6 +162,7 @@ def setup_keystore(tmp_path, monkeypatch):
     keystore_file = tmp_path / ".miniconcierge" / "keys.json"
     keystore_dir.mkdir(parents=True, exist_ok=True)
     
+    # Patch crypto module
     import mini_concierge.cli.core.crypto as crypto_mod
     monkeypatch.setattr(crypto_mod, "KEYSTORE_DIR", keystore_dir)
     monkeypatch.setattr(crypto_mod, "KEYSTORE_FILE", keystore_file)
@@ -173,8 +174,27 @@ def setup_keystore(tmp_path, monkeypatch):
     except ImportError:
         pass
     
-    from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key
+    # Patch key_lifecycle module (new versioned key API)
+    import mini_concierge.cli.core.key_lifecycle as kl_mod
+    monkeypatch.setattr(kl_mod, "KEYSTORE_DIR", keystore_dir)
+    monkeypatch.setattr(kl_mod, "KEYSTORE_REGISTRY_FILE", keystore_file)
+
+    try:
+        import mini_concierge.cli.core.key_lifecycle as mc_kl_mod
+        monkeypatch.setattr(mc_kl_mod, "KEYSTORE_DIR", keystore_dir)
+        monkeypatch.setattr(mc_kl_mod, "KEYSTORE_REGISTRY_FILE", keystore_file)
+    except ImportError:
+        pass
+    
+    # Use new versioned key API
+    from mini_concierge.cli.core.crypto import generate_keypair
+    from mini_concierge.cli.core.key_lifecycle import (
+        register_versioned_keypair,
+        set_active_key_version,
+    )
     priv, pub = generate_keypair()
-    register_keypair("default_test_key", priv, pub)
-    set_current_key("default_test_key")
+    key_id = "default_test_key"
+    version_id = "default_test_key-v1"
+    register_versioned_keypair(key_id, version_id, priv, pub, rotation_reason=None)
+    set_active_key_version(version_id)
 
