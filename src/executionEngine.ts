@@ -34,12 +34,12 @@ export class ExecutionEngine {
     const caps = await this.resolver.resolve(request);
     // caps could be used to select specific adapters.
 
-    // Planning stage
-    const { planHash, plan } = await this.planner.createPlan(request);
+    // Planning stage – generate deterministic hash
+    const { planHash } = await this.planner.createPlan(request);
     emit({ request_id: request.request_id, status: 'planned', plan_hash: planHash } as ExecutionResponse);
 
-    // Execution via adapters
-    const { execResult, verified, receipt } = await this.dispatcher.run(plan);
+    // Execution via adapters, respecting mode
+    const { execResult, verified, receipt } = await this.dispatcher.run(request, request.mode);
     const execReceipt: Receipt = { step: 'execute', timestamp: new Date().toISOString(), details: receipt };
     this.ledger.add(execReceipt);
     emit({ request_id: request.request_id, status: 'executed', execution_id: 'exec-' + request.request_id } as ExecutionResponse);
@@ -60,7 +60,8 @@ export class ExecutionEngine {
     emit({
       request_id: request.request_id,
       status: 'completed',
-      receipts: this.ledger.getAll()
+      receipts: this.ledger.getAll(),
+      final_state: { capsuleId: 'capsule-' + request.request_id, receipts: this.ledger.getAll() }
     } as ExecutionResponse);
   }
 }
