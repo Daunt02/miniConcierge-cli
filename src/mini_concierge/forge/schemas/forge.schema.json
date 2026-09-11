@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Forge ArtifactSpec",
+  "type": "object",
+  "required": ["id", "type", "category", "format", "version", "source", "target"],
+  "properties": {
+    "id": {"type": "string"},
+    "type": {"type": "string"},
+    "category": {"type": "string"},
+    "format": {"type": "string"},
+    "version": {"type": "string"},
+    "source": {"type": "object"},
+    "target": {"type": "object"},
+    "dependencies": {"type": "array"},
+    "config": {"type": "object"},
+    "createdAt": {"type": "number"}
+  }
+}

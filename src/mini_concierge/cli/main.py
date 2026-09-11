@@ -40,6 +40,7 @@ from mini_concierge.cli.commands import minitest
 from mini_concierge.cli.commands import dossier
 from mini_concierge.cli.commands import cab
 from mini_concierge.cli.commands import tubz_cmd
+from mini_concierge.cli.commands import forge
 
 
 
@@ -89,7 +90,7 @@ class CategorizedGroup(TyperGroup):
             "🛡️ Audit & Verification": ["ledger", "audit", "civ", "dossier"],
             "🔍 Observability & Telemetry": ["sentinel"],
             "🔒 Configuration & Security": ["vault", "keygen"],
-            "📦 Build & Package": ["pack", "minibuild", "dag", "portal"],
+            "📦 Build & Package": ["pack", "minibuild", "dag", "portal", "forge", "tubz"],
             "⚙️ System & Utilities": ["docs", "system", "matrix", "hdc", "slm", "minitest"]
         }
 
@@ -143,6 +144,7 @@ app.add_typer(portal.app,     name="portal",      help="Interactive Portal build
 app.add_typer(dossier.app,    name="dossier",     help="Manage high-resolution Dossiers and perform interactive/non-interactive updates")
 app.add_typer(cab.app,        name="cab",         help="CabDriver: routing, education, portal boundary and MiniSLM help")
 app.add_typer(tubz_cmd.app,   name="tubz",        help="CabDriver Binary TUBz Asset Management")
+app.add_typer(forge.app,      name="forge",       help="Forge — Artifact Builder + Deliverable Compiler (canonical ArtifactType→Adapter→Renderer→Verified Deliverable)")
 
 
 # Global states
