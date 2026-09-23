@@ -8,7 +8,9 @@ the T14 contract:
 
 What it does:
   - builds a deterministic MuseExecutionRequest (generates/preserves request_id)
-  - consumes a GovernanceReference through V1-V7 (unchanged T13 semantics)
+  - consumes a GovernanceReference through V1-V8 (V1-V7 unchanged T13
+    semantics; V8-authoritative is the S2-03 signature verification at the
+    trust boundary: NO VERIFIED GOVERNANCE -> NO EXECUTION)
   - re-checks capability presence at Execute time (declaration != entitlement)
   - delegates execution to an injected executor -- the existing miniConcierge
     adapter surface (AdapterBase.execute via get_adapter). This module never
@@ -17,7 +19,9 @@ What it does:
     authoritative fields.
 
 What it does NOT do:
-  - no miniGovern, no verdict authorship (fixtures only, explicitly ungoverned)
+  - no miniGovern, no verdict authorship, no signature issuance -- it
+    verifies the governance authority's signature (V8) and fails closed
+    without one; unsigned fixtures can no longer authorize execution
   - no remote transport, no telemetry, no second execution engine
 """
 
@@ -31,6 +35,12 @@ from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from mini_concierge.cli.core.governance_verify import (
+    GOVERNANCE_AUTHORITY_ID,
+    resolve_governance_keyring,
+    verify_decision,
+)
 
 
 # --------------------------------------------------------------------------
@@ -79,10 +89,18 @@ class ExecutionStatus(str, Enum):
 
 @dataclass(frozen=True)
 class GovernanceReference:
-    """decision_id + decision_hash only. The adapter stores the reference,
-    never the verdict logic."""
+    """Reference to the governance authority's signed decision.
+
+    The adapter stores the reference, never the verdict logic.  Per S2-01 the
+    reference names the authority and the signing-key fingerprint; the
+    signature itself is verified from the resolved decision document, not
+    from this reference -- presence of a reference is never verification.
+    """
     decision_id: str
     decision_hash: str
+    authority_id: str = "miniconcierge.governor"
+    key_fingerprint: str = ""
+    signature: str = ""
 
 
 @dataclass(frozen=True)
@@ -155,7 +173,11 @@ def build_request(raw: Dict[str, Any]) -> MuseExecutionRequest:
         if "decision_id" not in gov or "decision_hash" not in gov:
             raise ValueError("INVALID_REQUEST: governance_context needs decision_id + decision_hash")
         ref = GovernanceReference(decision_id=gov["decision_id"],
-                                  decision_hash=gov["decision_hash"])
+                                  decision_hash=gov["decision_hash"],
+                                  authority_id=gov.get("authority_id")
+                                  or "miniconcierge.governor",
+                                  key_fingerprint=gov.get("key_fingerprint") or "",
+                                  signature=gov.get("signature") or "")
     return MuseExecutionRequest(
         request_id=raw.get("request_id") or new_request_id(),
         operation=raw["operation"],
@@ -168,7 +190,8 @@ def build_request(raw: Dict[str, Any]) -> MuseExecutionRequest:
 
 
 # --------------------------------------------------------------------------
-# Governance consumption: V1-V7 (unchanged T13 semantics)
+# Governance consumption: V1-V8 (V1-V7 unchanged T13 semantics;
+# V8-authoritative is the S2-03 trust-boundary signature verification)
 # --------------------------------------------------------------------------
 
 _VERDICT_FIELDS = ("decision_id", "verdict", "request_id", "operation",
@@ -179,15 +202,96 @@ def _verdict_body(verdict: Dict[str, Any]) -> Dict[str, Any]:
     return {k: verdict[k] for k in verdict if k != "decision_hash"}
 
 
+def _scope_ceiling(scope: Dict[str, Any]) -> Optional[str]:
+    """Derive the expected requested ceiling from the request scope.
+
+    Implements the S2-02 §4 scope vocabulary.  Returns "READ", or None when
+    the scope demands -- or obscures -- anything above READ.  Callers fail
+    closed on None.
+    """
+    allowed_keys = {"mutation_level", "target_branch", "ceiling"}
+    for key in scope:
+        if key not in allowed_keys:
+            return None
+    mutation = scope.get("mutation_level")
+    if mutation is not None and mutation not in (
+            "NONE", "INWARD-READ", "OUTWARD-READ"):
+        return None
+    if "target_branch" in scope:
+        return None  # branch targeting implies mutation
+    ceiling = scope.get("ceiling")
+    if ceiling is not None and ceiling != "READ":
+        return None
+    return "READ"
+
+
+def _v8_verify_authority(verdict: Dict[str, Any],
+                         ref: GovernanceReference,
+                         *,
+                         expected_run_id: str,
+                         expected_ceiling: Optional[str],
+                         expected_policy_id: Optional[str],
+                         authority_keyring: Optional[Dict[str, bytes]],
+                         v) -> Optional[str]:
+    """V8-authoritative: verify the governance authority's signature.
+
+    Runs BEFORE the executor can be entered.  Returns None on success, else
+    the failure detail.  Presence of a signature, a governance reference, or
+    a decision hash is never treated as successful verification.
+    """
+    decision = verdict.get("decision")
+    if not isinstance(decision, dict) or not decision:
+        v("V8-authoritative", False, "no embedded signed GovernanceDecision")
+        return "V8: verdict carries no signed GovernanceDecision (fail closed)"
+    embedded_sig = decision.get("signature") or ""
+    if ref.signature and ref.signature != embedded_sig:
+        v("V8-authoritative", False,
+          "governance reference signature != decision signature")
+        return "V8: reference signature does not match the signed decision"
+    if expected_ceiling is None:
+        v("V8-authoritative", False,
+          "request scope demands an unsupported ceiling")
+        return "V8: cannot derive a supported expected ceiling from scope"
+    keyring = authority_keyring
+    if keyring is None:
+        try:
+            keyring = resolve_governance_keyring()
+        except Exception as exc:
+            keyring = {}
+    claimed_fp = ref.key_fingerprint or verdict.get("key_fingerprint") or None
+    result = verify_decision(
+        decision,
+        expected_run_id=expected_run_id,
+        expected_requested_ceiling=expected_ceiling,
+        expected_policy_id=expected_policy_id,
+        expected_authority_id=ref.authority_id or GOVERNANCE_AUTHORITY_ID,
+        claimed_key_fingerprint=claimed_fp,
+        pinned_keys=keyring,
+    )
+    for check in result.checks:
+        v(f"V8-{check.name}", check.ok, check.detail)
+    if not result.ok:
+        return f"V8: governance verification failed ({result.failure_code})"
+    return None
+
+
 def consume_verdict(request: MuseExecutionRequest,
                     verdict_dir: str,
-                    now: Optional[datetime] = None
+                    now: Optional[datetime] = None,
+                    *,
+                    expected_policy_id: Optional[str] = None,
+                    authority_keyring: Optional[Dict[str, bytes]] = None
                     ) -> Tuple[Optional[Dict[str, Any]], List[VRuleOutcome], Optional[str]]:
     """Validate the request's GovernanceReference against the verdict file.
 
     Returns (verdict_dict_or_None, v_rule_outcomes, failure_or_None).
     Any V-rule failure => failure is set; the caller must terminate the
     request in GOVERNANCE_DENIED (never retry, never reinterpret).
+
+    ``authority_keyring`` overrides the pinned governance-authority keys
+    (fingerprint -> public-PEM bytes); when omitted they resolve from the
+    kernel keystore's ``governance`` key family.  An unresolvable/empty
+    keyring fails closed.
     """
     now = now or datetime.now(timezone.utc)
     ref = request.governance_context
@@ -256,6 +360,21 @@ def consume_verdict(request: MuseExecutionRequest,
     if not v("V7-scope-binding", scope_ok, scope_detail):
         return None, outcomes, "V7: scope binding failed"
 
+    # V8-authoritative (S2-03): the governance authority's signature is
+    # verified BEFORE the executor can be entered.  A verdict that is valid
+    # under V1-V7 but unverifiable under V8 is GOVERNANCE_DENIED -- presence
+    # of a signature, reference, or hash is never verification.
+    v8_failure = _v8_verify_authority(
+        verdict, ref,
+        expected_run_id=request.request_id,
+        expected_ceiling=_scope_ceiling(request.scope),
+        expected_policy_id=expected_policy_id,
+        authority_keyring=authority_keyring,
+        v=v,
+    )
+    if v8_failure is not None:
+        return None, outcomes, v8_failure
+
     return verdict, outcomes, None
 
 
@@ -318,7 +437,9 @@ def submit(request: MuseExecutionRequest,
            executor: Optional[Executor] = None,
            capability_checker: Optional[Checker] = None,
            receipts_dir: Optional[str] = None,
-           now: Optional[datetime] = None) -> Dict[str, Any]:
+           now: Optional[datetime] = None,
+           expected_policy_id: Optional[str] = None,
+           authority_keyring: Optional[Dict[str, bytes]] = None) -> Dict[str, Any]:
     """Run the full pipeline and return the canonical receipt (dict).
 
     State path: DISCOVERED -> ACCEPTED -> GOVERNED -> EXECUTING ->
@@ -326,6 +447,10 @@ def submit(request: MuseExecutionRequest,
     classified GOVERNANCE_DENIED -- never retried, never reinterpreted.
     `executor` is the existing miniConcierge adapter surface
     (AdapterBase.execute via get_adapter); the adapter never executes itself.
+
+    `authority_keyring` pins the governance authority's verification keys
+    (fingerprint -> public-PEM bytes) for the V8 trust-boundary check; when
+    omitted they resolve from the kernel keystore's ``governance`` family.
     """
     now = now or datetime.now(timezone.utc)
     states: List[str] = ["DISCOVERED"]
@@ -397,7 +522,10 @@ def submit(request: MuseExecutionRequest,
         verdict_info = {"governance_ref": "null/not_required",
                         "detail": "side-effect-free op; no verdict required"}
     else:
-        verdict, v_rules, failure = consume_verdict(request, verdict_dir, now=now)
+        verdict, v_rules, failure = consume_verdict(
+            request, verdict_dir, now=now,
+            expected_policy_id=expected_policy_id,
+            authority_keyring=authority_keyring)
         v_outcomes = [asdict(r) for r in v_rules]
         checks += [_check_entry(f"verdict {r.rule}", "D0", r.outcome, r.detail)
                    for r in v_rules]

@@ -8,9 +8,8 @@ E. tampered governance reference
 F. successful bounded read
 G. capability unavailable
 """
-import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -22,6 +21,11 @@ from mini_concierge.muse_adapter import (
 from mini_concierge.muse_lazy_bridge import (
     Interpretation,
     interpret_and_route,
+)
+from _s2_test_authority import (
+    KEYRING,
+    governance_context_for,
+    write_signed_verdict,
 )
 
 NOW = datetime(2026, 9, 23, 13, 30, 0, tzinfo=timezone.utc)
@@ -45,24 +49,12 @@ ROWS = [READ_ROW, EXEC_ROW]
 
 def write_verdict(verdicts_dir, decision_id, verdict, request_id, operation,
                   scope, tamper=False):
-    body = {
-        "decision_id": decision_id,
-        "verdict": verdict,
-        "request_id": request_id,
-        "operation": operation,
-        "scope": scope,
-        "constraints": {"time_bound_s": 60},
-        "issued_by": "test-fixture",
-        "issued_at": (NOW - timedelta(minutes=5)).isoformat(),
-        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
-        "authority_note": "test fixture; not a miniGovern verdict",
-    }
-    body["decision_hash"] = sha(body)
-    if tamper:
-        body["verdict"] = "ALLOW" if verdict == "DENY" else "DENY"
-    with open(os.path.join(verdicts_dir, f"{decision_id}.json"), "w") as fh:
-        json.dump(body, fh)
-    return body
+    # S2-03: verdicts are projections of S1-signed decisions; the test
+    # authority key is pinned via authority_keyring in base_kwargs.
+    return write_signed_verdict(
+        verdicts_dir, decision_id, verdict, request_id, operation, scope,
+        NOW.isoformat(),
+        mutate="tamper-after-hash" if tamper else None)
 
 
 @pytest.fixture()
@@ -118,18 +110,18 @@ def bounded_read_executor(mc_request):
 
 def base_kwargs(verdicts_dir, receipts_dir):
     return dict(verdict_dir=verdicts_dir, manifest_rows=ROWS,
-                receipts_dir=receipts_dir, now=NOW)
+                receipts_dir=receipts_dir, now=NOW,
+                authority_keyring=KEYRING)
 
 
 # A. deterministic read request (with externally supplied ALLOW reference)
 def test_a_deterministic_read_request(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-a", "ALLOW", "req-a",
+    body = write_verdict(verdicts_dir, "req-a", "ALLOW", "req-a",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
     out = interpret_and_route(
         "check my gmail for the landlord's rent email",
         interpreter=deterministic_read_interpreter,
-        governance_context={"decision_id": "v-a",
-                            "decision_hash": body["decision_hash"]},
+        governance_context=governance_context_for(body),
         request_id="req-a",
         executor=bounded_read_executor,
         **base_kwargs(verdicts_dir, receipts_dir))
@@ -158,14 +150,15 @@ def test_b_ambiguous_request(verdicts_dir, receipts_dir):
 
 # C. explicitly denied request
 def test_c_explicitly_denied_request(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-c", "DENY", "req-c",
+    # Signed DENY whose scope cannot form a verifiable READ expectation:
+    # the boundary fails closed at V8, before any DENY/ALLOW branch.
+    body = write_verdict(verdicts_dir, "req-c", "DENY", "req-c",
                          "shell.exec", {"mutation_level": "LOCAL-WRITE"})
     calls = []
     out = interpret_and_route(
         "commit everything to main",
         interpreter=deterministic_exec_interpreter,
-        governance_context={"decision_id": "v-c",
-                            "decision_hash": body["decision_hash"]},
+        governance_context=governance_context_for(body),
         request_id="req-c",
         executor=lambda r: calls.append(r) or {},
         **base_kwargs(verdicts_dir, receipts_dir))
@@ -189,14 +182,13 @@ def test_d_missing_governance_reference(verdicts_dir, receipts_dir):
 
 # E. tampered governance reference
 def test_e_tampered_governance_reference(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-e", "DENY", "req-e",
+    body = write_verdict(verdicts_dir, "req-e", "DENY", "req-e",
                          "shell.exec", {"mutation_level": "LOCAL-WRITE"},
                          tamper=True)
     out = interpret_and_route(
         "run echo hi",
         interpreter=deterministic_exec_interpreter,
-        governance_context={"decision_id": "v-e",
-                            "decision_hash": body["decision_hash"]},
+        governance_context=governance_context_for(body),
         request_id="req-e",
         executor=lambda r: {},
         **base_kwargs(verdicts_dir, receipts_dir))
@@ -206,13 +198,12 @@ def test_e_tampered_governance_reference(verdicts_dir, receipts_dir):
 
 # F. successful bounded read
 def test_f_successful_bounded_read(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-f", "ALLOW", "req-f",
+    body = write_verdict(verdicts_dir, "req-f", "ALLOW", "req-f",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
     out = interpret_and_route(
         "find the rent email, max 3 results",
         interpreter=deterministic_read_interpreter,
-        governance_context={"decision_id": "v-f",
-                            "decision_hash": body["decision_hash"]},
+        governance_context=governance_context_for(body),
         request_id="req-f",
         executor=bounded_read_executor,
         **base_kwargs(verdicts_dir, receipts_dir))
@@ -225,7 +216,7 @@ def test_f_successful_bounded_read(verdicts_dir, receipts_dir):
 
 # G. capability unavailable
 def test_g_capability_unavailable(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-g", "ALLOW", "req-g",
+    body = write_verdict(verdicts_dir, "req-g", "ALLOW", "req-g",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
 
     def dead_checker(op, rows):
@@ -236,8 +227,7 @@ def test_g_capability_unavailable(verdicts_dir, receipts_dir):
     out = interpret_and_route(
         "check my gmail",
         interpreter=deterministic_read_interpreter,
-        governance_context={"decision_id": "v-g",
-                            "decision_hash": body["decision_hash"]},
+        governance_context=governance_context_for(body),
         request_id="req-g",
         executor=lambda r: {},
         capability_checker=dead_checker,

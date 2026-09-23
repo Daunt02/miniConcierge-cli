@@ -78,6 +78,7 @@ def interpret_and_route(intent: str,
                         receipts_dir: Optional[str] = None,
                         governance_context: Optional[Dict[str, str]] = None,
                         request_id: Optional[str] = None,
+                        authority_keyring: Optional[Dict[str, bytes]] = None,
                         now: Optional[datetime] = None) -> Dict[str, Any]:
     """Interpret a natural-language intent and route it.
 
@@ -88,6 +89,10 @@ def interpret_and_route(intent: str,
 
     `governance_context`, when given, must come from outside the bridge
     (human approval / future issuer). The bridge never manufactures one.
+
+    `authority_keyring` pins the governance authority keys the adapter
+    verifies against (S2-03: NO VERIFIED GOVERNANCE -> NO EXECUTION). When
+    omitted the adapter resolves the pinned set from the local keystore.
     """
     now = now or datetime.now(timezone.utc)
     interp = interpreter(intent)
@@ -118,5 +123,6 @@ def interpret_and_route(intent: str,
                      executor=executor,
                      capability_checker=capability_checker,
                      receipts_dir=receipts_dir,
+                     authority_keyring=authority_keyring,
                      now=now)
     return {"type": "receipt", "receipt": receipt}

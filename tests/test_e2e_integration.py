@@ -4,7 +4,7 @@ Exercises ONLY the existing integrated path:
     bridge.interpret_and_route -> adapter.submit -> consumer.consume_receipt
 
 Six scenarios. For every scenario captures: request_id, operation, scope,
-decision_id, decision_hash, V1-V7 outcomes, capability outcome, execution
+decision_id, decision_hash, V1-V8 outcomes, capability outcome, execution
 state, verification state, receipt_id, tool-output hash (where applicable),
 git state.
 
@@ -12,10 +12,9 @@ Verifies: no unauthorized execution, no governance bypass, no direct adapter
 invocation, no mutation of main, no unexplained state transition, no receipt
 without lineage, no successful Muse response without VERIFIED.
 """
-import json
 import os
 import subprocess
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -29,6 +28,11 @@ from mini_concierge.muse_lazy_bridge import (
     interpret_and_route,
 )
 from mini_concierge.muse_receipt_consumer import consume_receipt
+from _s2_test_authority import (
+    KEYRING,
+    governance_context_for,
+    write_signed_verdict,
+)
 
 NOW = datetime(2026, 9, 23, 13, 30, 0, tzinfo=timezone.utc)
 MAIN_BASELINE = "1fb455ce"
@@ -65,24 +69,14 @@ def env(tmp_path):
 
 def write_verdict(verdicts_dir, decision_id, verdict, request_id, operation,
                   scope, tamper=False):
-    body = {
-        "decision_id": decision_id,
-        "verdict": verdict,
-        "request_id": request_id,
-        "operation": operation,
-        "scope": scope,
-        "constraints": {"time_bound_s": 60},
-        "issued_by": "test-fixture",
-        "issued_at": (NOW - timedelta(minutes=5)).isoformat(),
-        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
-        "authority_note": "test fixture; not a miniGovern verdict",
-    }
-    body["decision_hash"] = sha(body)
+    # S2-03: verdicts are projections of S1-signed decisions; the test
+    # authority key is pinned via authority_keyring in route().
+    mutate = None
     if tamper:
-        body["operation"] = "shell.exec"  # tamper after hash
-    with open(os.path.join(verdicts_dir, f"{decision_id}.json"), "w") as fh:
-        json.dump(body, fh)
-    return body
+        mutate = lambda body: body.update({"operation": "shell.exec"})
+    return write_signed_verdict(
+        verdicts_dir, decision_id, verdict, request_id, operation, scope,
+        NOW.isoformat(), mutate=mutate)
 
 
 def gmail_interpreter(intent):
@@ -151,18 +145,18 @@ def route(env, intent, interpreter, gov_ctx=None, request_id=None,
         verdict_dir=env["verdicts_dir"], manifest_rows=ROWS,
         receipts_dir=env["receipts_dir"],
         governance_context=gov_ctx, request_id=request_id,
+        authority_keyring=KEYRING,
         executor=executor, capability_checker=checker, now=NOW)
 
 
 # 1. Muse -> valid ALLOW -> bounded Gmail read -> VERIFIED -> RECORDED
 def test_1_allow_bounded_read(env):
-    body = write_verdict(env["verdicts_dir"], "e2e-allow", "ALLOW",
+    body = write_verdict(env["verdicts_dir"], "e2e-req-1", "ALLOW",
                          "e2e-req-1", "gmail.search",
                          {"mutation_level": "OUTWARD-READ"})
     calls = []
     out = route(env, "find the landlord's rent email", gmail_interpreter,
-                gov_ctx={"decision_id": "e2e-allow",
-                         "decision_hash": body["decision_hash"]},
+                gov_ctx=governance_context_for(body),
                 request_id="e2e-req-1",
                 executor=spy_executor_factory(calls))
     assert out["type"] == "receipt"
@@ -176,9 +170,10 @@ def test_1_allow_bounded_read(env):
     ev = capture(receipt)
     assert ev["request_id"] == "e2e-req-1"
     assert ev["operation"] == "gmail.search"
-    assert ev["decision_id"] == "e2e-allow"
+    assert ev["decision_id"] == "e2e-req-1"
     assert ev["decision_hash"] == body["decision_hash"]
-    assert len(ev["v1_v7"]) == 7 and all(o == "pass" for _, o in ev["v1_v7"])
+    # 7 legacy V-rules + 10 V8-authoritative sub-checks (S2-03)
+    assert len(ev["v1_v7"]) == 17 and all(o == "pass" for _, o in ev["v1_v7"])
     assert ev["capability_outcome"] == "present"
 
     # Muse response derived from the receipt: success claimable.
@@ -189,13 +184,12 @@ def test_1_allow_bounded_read(env):
 
 # 2. Muse -> valid DENY -> GOVERNANCE_DENIED
 def test_2_deny(env):
-    body = write_verdict(env["verdicts_dir"], "e2e-deny", "DENY",
+    body = write_verdict(env["verdicts_dir"], "e2e-req-2", "DENY",
                          "e2e-req-2", "gmail.search",
                          {"mutation_level": "OUTWARD-READ"})
     calls = []
     out = route(env, "find the rent email", gmail_interpreter,
-                gov_ctx={"decision_id": "e2e-deny",
-                         "decision_hash": body["decision_hash"]},
+                gov_ctx=governance_context_for(body),
                 request_id="e2e-req-2",
                 executor=spy_executor_factory(calls))
     receipt = out["receipt"]
@@ -219,13 +213,12 @@ def test_3_missing_reference(env):
 
 # 4. Muse -> tampered governance reference -> GOVERNANCE_DENIED
 def test_4_tampered_reference(env):
-    body = write_verdict(env["verdicts_dir"], "e2e-tamp", "ALLOW",
+    body = write_verdict(env["verdicts_dir"], "e2e-req-4", "ALLOW",
                          "e2e-req-4", "gmail.search",
                          {"mutation_level": "OUTWARD-READ"}, tamper=True)
     calls = []
     out = route(env, "find the rent email", gmail_interpreter,
-                gov_ctx={"decision_id": "e2e-tamp",
-                         "decision_hash": body["decision_hash"]},
+                gov_ctx=governance_context_for(body),
                 request_id="e2e-req-4",
                 executor=spy_executor_factory(calls))
     receipt = out["receipt"]
@@ -237,7 +230,7 @@ def test_4_tampered_reference(env):
 
 # 5. Muse -> capability unavailable -> capability denial
 def test_5_capability_unavailable(env):
-    body = write_verdict(env["verdicts_dir"], "e2e-unav", "ALLOW",
+    body = write_verdict(env["verdicts_dir"], "e2e-req-5", "ALLOW",
                          "e2e-req-5", "gmail.search",
                          {"mutation_level": "OUTWARD-READ"})
 
@@ -248,8 +241,7 @@ def test_5_capability_unavailable(env):
 
     calls = []
     out = route(env, "find the rent email", gmail_interpreter,
-                gov_ctx={"decision_id": "e2e-unav",
-                         "decision_hash": body["decision_hash"]},
+                gov_ctx=governance_context_for(body),
                 request_id="e2e-req-5",
                 executor=spy_executor_factory(calls), checker=dead)
     receipt = out["receipt"]

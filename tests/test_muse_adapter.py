@@ -9,10 +9,17 @@ verdicts; the tests only author fixtures for the harness to consume).
 """
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
+from cryptography.hazmat.primitives import serialization
+
+from mini_concierge.cli.core.governance_verify import (
+    canonical_decision_bytes,
+    fingerprint_of_pem,
+)
+from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.muse_adapter import (
     AdapterInvocationError,
     CapabilityCheck,
@@ -26,6 +33,25 @@ from mini_concierge.muse_adapter import (
     sha,
     submit,
 )
+
+# ---------------------------------------------------------------------------
+# S2-03 test authority: a single hermetic Ed25519 keypair stands in for the
+# governance authority.  It is PINNED for every test below via the autouse
+# fixture (the adapter's default keystore resolution is replaced), so the
+# V8 trust-boundary check runs against exactly this key.
+# ---------------------------------------------------------------------------
+_TEST_PRIV_PEM, _TEST_PUB_PEM = generate_keypair()
+_TEST_PRIV = serialization.load_pem_private_key(_TEST_PRIV_PEM, password=None)
+TEST_FP = fingerprint_of_pem(_TEST_PUB_PEM)
+TEST_KEYRING = {TEST_FP: _TEST_PUB_PEM}
+TEST_AUTHORITY = "miniconcierge.governor"
+
+
+@pytest.fixture(autouse=True)
+def _pin_test_authority(monkeypatch):
+    import mini_concierge.muse_adapter as ma
+    monkeypatch.setattr(ma, "resolve_governance_keyring",
+                        lambda key_id="governance": dict(TEST_KEYRING))
 
 NOW = datetime(2026, 9, 23, 13, 30, 0, tzinfo=timezone.utc)
 
@@ -48,6 +74,28 @@ EXEC_ROW = {
 ROWS = [READ_ROW, EXEC_ROW]
 
 
+def _signed_decision(decision_id, verdict):
+    """S1-shaped GovernanceDecision signed by the test authority.
+
+    Per S2-01 the decision is per-run: decision_id IS the run_id.
+    """
+    record = {
+        "run_id": decision_id,
+        "decision": verdict,
+        "requested_effect_ceiling": "READ",
+        "granted_effect_ceiling": "READ",
+        "policy_id": "pol-test-adapter",
+        "gates": [{"gate": "test-harness", "result": "pass",
+                   "detail": "signed fixture for the adapter harness"}],
+        "civ_preflight_ref": None,
+        "decided_at": NOW.isoformat(),
+        "decider": TEST_AUTHORITY,
+    }
+    payload = canonical_decision_bytes(record)  # the exact bytes S1 signs
+    record["signature"] = _TEST_PRIV.sign(payload).hex()
+    return record
+
+
 def write_verdict(verdicts_dir, decision_id, verdict, request_id, operation,
                   scope, mutate=None):
     body = {
@@ -57,14 +105,16 @@ def write_verdict(verdicts_dir, decision_id, verdict, request_id, operation,
         "operation": operation,
         "scope": scope,
         "constraints": {"time_bound_s": 60},
-        "issued_by": "test-fixture",
-        "issued_at": (NOW - timedelta(minutes=5)).isoformat(),
-        "expires_at": (NOW + timedelta(hours=1)).isoformat(),
-        "authority_note": "test fixture; not a miniGovern verdict",
+        "issued_by": TEST_AUTHORITY,
+        "issued_at": NOW.isoformat(),
+        "authority_id": TEST_AUTHORITY,
+        "key_fingerprint": TEST_FP,
+        "decision": _signed_decision(decision_id, verdict),
     }
     if mutate and mutate != "tamper-after-hash":
         body.update(mutate)
-    body["decision_hash"] = sha(body)
+    body["decision_hash"] = sha(
+        {k: v for k, v in body.items() if k != "decision_hash"})
     if mutate == "tamper-after-hash":
         body["verdict"] = "ALLOW" if verdict == "DENY" else "DENY"
     with open(os.path.join(verdicts_dir, f"{decision_id}.json"), "w") as fh:
@@ -87,7 +137,7 @@ def receipts_dir(tmp_path):
 
 
 def make_request(request_id, operation, scope=None, decision_id=None,
-                 decision_hash=None, parameters=None):
+                 decision_hash=None, parameters=None, verdict_body=None):
     raw = {
         "request_id": request_id,
         "operation": operation,
@@ -95,8 +145,12 @@ def make_request(request_id, operation, scope=None, decision_id=None,
         "scope": scope or {},
     }
     if decision_id is not None:
-        raw["governance_context"] = {"decision_id": decision_id,
-                                     "decision_hash": decision_hash}
+        gov = {"decision_id": decision_id, "decision_hash": decision_hash}
+        if verdict_body is not None:
+            gov["authority_id"] = verdict_body["authority_id"]
+            gov["key_fingerprint"] = verdict_body["key_fingerprint"]
+            gov["signature"] = verdict_body["decision"]["signature"]
+        raw["governance_context"] = gov
     return build_request(raw)
 
 
@@ -108,10 +162,10 @@ def safe_executor(mc_request):
 
 # ---------------------------------------------------------------- valid ALLOW
 def test_valid_allow(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-allow-1", "ALLOW", "req-allow-1",
+    body = write_verdict(verdicts_dir, "req-allow-1", "ALLOW", "req-allow-1",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
-    req = make_request("req-allow-1", "gmail.search", decision_id="v-allow-1",
-                       decision_hash=body["decision_hash"])
+    req = make_request("req-allow-1", "gmail.search", decision_id="req-allow-1",
+                       decision_hash=body["decision_hash"], verdict_body=body)
     calls = []
     receipt = submit(req, verdict_dir=verdicts_dir, manifest_rows=ROWS,
                      executor=lambda r: calls.append(r) or safe_executor(r),
@@ -121,10 +175,13 @@ def test_valid_allow(verdicts_dir, receipts_dir):
     assert receipt["trace_id"] == "req-allow-1"
     assert receipt["operation"] == "gmail.search"
     assert receipt["governance"]["verdict"] == "ALLOW"
-    assert receipt["governance"]["decision_id"] == "v-allow-1"
+    assert receipt["governance"]["decision_id"] == "req-allow-1"
     assert receipt["governance"]["decision_hash"] == body["decision_hash"]
     assert all(r["outcome"] == "pass" for r in receipt["governance"]["v_rules"])
-    assert len(receipt["governance"]["v_rules"]) == 7
+    # 7 legacy V-rules + 10 V8-authoritative sub-checks (S2-03)
+    assert len(receipt["governance"]["v_rules"]) == 17
+    assert any(r["rule"].startswith("V8-")
+               for r in receipt["governance"]["v_rules"])
     assert receipt["capability_check"]["outcome"] == "present"
     assert receipt["output_hash"] == sha({"messages": [{"id": "m1", "subject": "rent"}]})
     assert receipt["verification"]["status"] == "VERIFIED"
@@ -140,12 +197,15 @@ def test_valid_allow(verdicts_dir, receipts_dir):
 
 # ------------------------------------------------------------------ valid DENY
 def test_valid_deny(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-deny-1", "DENY", "req-deny-1",
+    # Signed DENY whose scope cannot form a verifiable READ expectation:
+    # the boundary fails closed at V8, before any DENY/ALLOW branch.
+    body = write_verdict(verdicts_dir, "req-deny-1", "DENY", "req-deny-1",
                          "shell.exec",
                          {"mutation_level": "LOCAL-WRITE", "target_branch": "main"})
     req = make_request("req-deny-1", "shell.exec",
                        scope={"mutation_level": "LOCAL-WRITE", "target_branch": "main"},
-                       decision_id="v-deny-1", decision_hash=body["decision_hash"],
+                       decision_id="req-deny-1", decision_hash=body["decision_hash"],
+                       verdict_body=body,
                        parameters={"command": "git commit -m x"})
     calls = []
     receipt = submit(req, verdict_dir=verdicts_dir, manifest_rows=ROWS,
@@ -189,11 +249,11 @@ def test_invalid_governance_reference(verdicts_dir, receipts_dir):
 
 # ------------------------------------------------ tampered governance ref
 def test_tampered_governance_reference(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-tamp-1", "DENY", "req-tamp-1",
+    body = write_verdict(verdicts_dir, "req-tamp-1", "DENY", "req-tamp-1",
                          "shell.exec", {"mutation_level": "LOCAL-WRITE"},
                          mutate="tamper-after-hash")
-    req = make_request("req-tamp-1", "shell.exec", decision_id="v-tamp-1",
-                       decision_hash=body["decision_hash"],
+    req = make_request("req-tamp-1", "shell.exec", decision_id="req-tamp-1",
+                       decision_hash=body["decision_hash"], verdict_body=body,
                        parameters={"command": "echo hi"})
     receipt = submit(req, verdict_dir=verdicts_dir, manifest_rows=ROWS,
                      executor=lambda r: {}, receipts_dir=receipts_dir, now=NOW)
@@ -217,10 +277,10 @@ def test_capability_unavailable_unknown(verdicts_dir, receipts_dir):
 
 
 def test_capability_unavailable_recheck(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-allow-2", "ALLOW", "req-allow-2",
+    body = write_verdict(verdicts_dir, "req-allow-2", "ALLOW", "req-allow-2",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
-    req = make_request("req-allow-2", "gmail.search", decision_id="v-allow-2",
-                       decision_hash=body["decision_hash"])
+    req = make_request("req-allow-2", "gmail.search", decision_id="req-allow-2",
+                       decision_hash=body["decision_hash"], verdict_body=body)
     calls = []
 
     def dead_checker(op, rows):
@@ -241,10 +301,10 @@ def test_capability_unavailable_recheck(verdicts_dir, receipts_dir):
 
 # ------------------------------------------- successful safe read execution
 def test_successful_safe_read_execution(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-read-1", "ALLOW", "req-read-1",
+    body = write_verdict(verdicts_dir, "req-read-1", "ALLOW", "req-read-1",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
-    req = make_request("req-read-1", "gmail.search", decision_id="v-read-1",
-                       decision_hash=body["decision_hash"],
+    req = make_request("req-read-1", "gmail.search", decision_id="req-read-1",
+                       decision_hash=body["decision_hash"], verdict_body=body,
                        parameters={"query": "from:landlord subject:rent",
                                    "max_results": 3})
     tool_bytes = b'[{"id": "m1", "subject": "rent due"}]'
@@ -278,10 +338,10 @@ def test_request_id_generated_when_absent(verdicts_dir):
 
 
 def test_executor_errors_classified(verdicts_dir, receipts_dir):
-    body = write_verdict(verdicts_dir, "v-err-1", "ALLOW", "req-err-1",
+    body = write_verdict(verdicts_dir, "req-err-1", "ALLOW", "req-err-1",
                          "gmail.search", {"mutation_level": "OUTWARD-READ"})
-    req = make_request("req-err-1", "gmail.search", decision_id="v-err-1",
-                       decision_hash=body["decision_hash"])
+    req = make_request("req-err-1", "gmail.search", decision_id="req-err-1",
+                       decision_hash=body["decision_hash"], verdict_body=body)
 
     def boom_adapter(r):
         raise AdapterInvocationError("timeout")
