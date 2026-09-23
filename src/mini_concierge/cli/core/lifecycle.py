@@ -874,6 +874,11 @@ def run_s1_lifecycle(
     to replay an identical run (replay must reuse the run id or the trace
     hash cannot reproduce).
 
+    S2-05 class A -- governed production execution. This is the CANONICAL
+    governed lifecycle: the only surface through which Muse-originated
+    execution may reach ExecutorAgent (via the sanctioned executor from
+    ``execution_surfaces.make_governed_muse_executor``).
+
     S2-04 executor containment: if the executor raises, the exception does
     NOT escape uncaught.  It is translated into a canonical node_failed
     event (the error becomes hash-bound evidence) and the run flows through

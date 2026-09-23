@@ -16,6 +16,15 @@ def execute_dag_replay(capsule: dict[str, Any], timeout_per_node: int = 10) -> l
     """Execute a sealed DAG capsule by running each node in topological order.
 
     Returns a list of execution summaries: {nodeId, action, run_id}.
+
+    S2-05 class C -- replay verification/re-execution. Trust boundary:
+    the capsule signature is verified first; each node is then
+    RE-EMULATED as a synthetic script inside the simulated HVM sandbox
+    (``execute_sandboxed``). This never reproduces the original node's
+    side effects and never seals receipts or capsules -- it is a
+    drift-verification tool, not a production execution path. No
+    governance decision is involved because no governed actions are
+    performed.
     """
     # Verify signature first (no public key -> HMAC fallback)
     if not verify_capsule_signature(capsule):

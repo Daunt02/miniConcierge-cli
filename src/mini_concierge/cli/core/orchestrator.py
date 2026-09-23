@@ -48,6 +48,13 @@ class ExecutorAgent:
     2. ExecutorAgent
     - Dispatches nodes in single-pass topological order to Tool Sandboxes.
     - Purely reactionary to DAG plan; cannot mutate graph at runtime.
+
+    S2-05 trust boundary (class B -- trusted internal execution): this is
+    the kernel execution primitive and it trusts its caller completely --
+    it performs no governance itself. Production callers must be class-A
+    (``run_s1_lifecycle``). Direct instantiation outside the kernel is
+    out-of-contract; Muse-originated calls are refused at the adapter
+    boundary unless routed via the canonical governed lifecycle.
     """
 
     def __init__(self, dry_run: bool = False):
@@ -305,6 +312,16 @@ class BoundedAgentOrchestrator:
         self.verifier = VerifierAgent()
 
     def run_workflow(self, intent: str, context: Optional[Dict[str, Any]] = None, on_node_status_change: Optional[Callable[[str, str, Any], None]] = None) -> Dict[str, Any]:
+        """Plan -> execute -> verify for one intent.
+
+        S2-05 class E -- DEPRECATED/legacy. This path predates S1 and
+        executes with NO governance decision: it never calls decide() and
+        records no governance. It is superseded by
+        ``run_s1_lifecycle`` (class A), the canonical governed lifecycle.
+        Removal path: migrate the ``workflow`` and ``auto-exec`` CLI
+        commands to ``run_s1_lifecycle``, then delete this method.
+        Must not be bound as a Muse executor -- the adapter refuses it.
+        """
         state_guard = ExecutionStateGuard(ExecutionState.IntentReceived)
 
         # 1. Planning Phase
@@ -327,7 +344,14 @@ class BoundedAgentOrchestrator:
 
 # Maintain backward compatibility for existing DIGESTCAPSULE executor
 class DAGExecutor:
-    """Legacy wrapper delegating to BoundedAgentOrchestrator."""
+    """Legacy wrapper delegating to BoundedAgentOrchestrator.
+
+    S2-05 class E -- DEPRECATED/legacy. ``load_capsule``'s DIGESTCAPSULE
+    ``APPROVED`` check is not S1 governance; ``execute_plan`` drives the
+    ungoverned ``run_workflow`` path. Removal path: migrate the
+    ``auto-exec`` CLI command to ``run_s1_lifecycle``, then delete this
+    class. Must not be bound as a Muse executor -- the adapter refuses it.
+    """
     def __init__(self, dry_run: bool = False):
         self.orchestrator = BoundedAgentOrchestrator(dry_run=dry_run)
 
@@ -339,6 +363,15 @@ class DAGExecutor:
         return capsule
 
     def execute_plan(self, capsule: Dict, context: Dict[str, Any] = None) -> List[Dict]:
+        """S2-05 class E -- DEPRECATED (see DAGExecutor docstring)."""
         intent = capsule.get("intent", "generic:run")
         res = self.orchestrator.run_workflow(intent, context=context)
         return res["execution_log"]
+
+
+# S2-05: class-E (deprecated/legacy) ungoverned surfaces. The Muse adapter
+# refuses any executor carrying this marker. The literal name is kept in
+# sync with execution_surfaces.UNGOVERNED_SURFACE_MARK (no import here to
+# avoid a module cycle: execution_surfaces imports this module).
+BoundedAgentOrchestrator.run_workflow._s2_05_ungoverned_surface = True
+DAGExecutor.execute_plan._s2_05_ungoverned_surface = True

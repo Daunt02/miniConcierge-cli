@@ -41,6 +41,15 @@ from mini_concierge.cli.core.governance_verify import (
     resolve_governance_keyring,
     verify_decision,
 )
+from mini_concierge.cli.core.execution_surfaces import (
+    is_governed_muse_executor,
+    make_governed_muse_executor,
+    ungoverned_bypass_reason,
+)
+
+# Note for integrators: make_governed_muse_executor (imported above) is the
+# sanctioned factory -- the only supported way to let Muse-originated
+# execution reach the kernel executor.
 
 
 # --------------------------------------------------------------------------
@@ -573,6 +582,37 @@ def submit(request: MuseExecutionRequest,
     checks.append(_check_entry("capability re-check at Execute", "D1",
                                "pass" if cc.outcome == "present" else "fail",
                                cc.detail))
+    # S2-05 -- execution-surface enforcement. Muse-originated execution
+    # MUST NOT reach ExecutorAgent except through the canonical governed
+    # lifecycle (run_s1_lifecycle). Two rules, checked before EXECUTING is
+    # entered and before the executor is invoked; either refusal fails
+    # closed as GOVERNANCE_DENIED with EXECUTING never entered:
+    #   1. Denylist: the known ungoverned kernel entry points (a raw
+    #      ExecutorAgent.execute_dag binding, the deprecated
+    #      BoundedAgentOrchestrator.run_workflow / DAGExecutor.execute_plan)
+    #      are never valid Muse executors, on any execution plane.
+    #   2. Kernel-plane allowlist: a manifest row declaring
+    #      execution_plane="kernel" may only be served by the sanctioned
+    #      executor from make_governed_muse_executor().
+    bypass_reason = ungoverned_bypass_reason(executor)
+    if bypass_reason is None and \
+            str(row.get("execution_plane", "capability-adapter")) == "kernel":
+        if not is_governed_muse_executor(executor):
+            bypass_reason = (
+                "execution_plane='kernel' requires the sanctioned "
+                "governed-lifecycle executor (make_governed_muse_executor)"
+            )
+    if bypass_reason is not None:
+        status = ExecutionStatus.GOVERNANCE_DENIED
+        errors.append({"code": "GOVERNANCE_DENIED",
+                       "detail": f"S2-05 execution-surface refusal: {bypass_reason}; "
+                                 "Muse-originated execution must not reach "
+                                 "ExecutorAgent except through the canonical "
+                                 "governed lifecycle; EXECUTING never entered"})
+        checks.append(_check_entry("executor surface is governed", "D0",
+                                   "fail", bypass_reason))
+        states.append("GOVERNANCE_DENIED")
+        return _finish()
     states.append("EXECUTING")
     if cc.outcome != "present":
         status = ExecutionStatus.ADAPTER_FAILURE
