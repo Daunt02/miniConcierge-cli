@@ -193,6 +193,135 @@ def artifact_id_for(run_id: str, node_id: str) -> str:
 # miniGovern -> decide()
 # ---------------------------------------------------------------------------
 
+#: Gates that must each explicitly grant ALLOW for a decision of ALLOW.
+#: S2-04 default-deny: the decision starts DENY, and only unanimous
+#: explicit passes flip it to ALLOW.  A missing gate, a silently skipped
+#: gate, a duplicated gate, an unknown gate result, or any other unexpected
+#: gate state can never produce ALLOW.
+REQUIRED_GATES = ("C0", "structural", "C3")
+
+#: Closed gate-result vocabulary.  Any record outside it fails closed.
+GATE_RESULTS = frozenset({"pass", "fail"})
+
+
+def _eval_gate_c0(intent: str) -> Dict[str, Any]:
+    """C0 — prompt-injection screen (existing IntakeV2 mechanism)."""
+    from mini_concierge.mini_concierge.core.intake import IntakeV2
+
+    try:
+        IntakeV2("miniConcierge S1", intent).check_prompt_injection()
+    except ValueError as exc:
+        return {"gate": "C0", "result": "fail", "detail": str(exc)}
+    except Exception as exc:  # unexpected gate state -> fail closed, never pass
+        return {
+            "gate": "C0",
+            "result": "fail",
+            "detail": f"gate evaluation error: {type(exc).__name__}: {exc}",
+        }
+    return {"gate": "C0", "result": "pass",
+            "detail": "prompt-injection screen clear"}
+
+
+def _eval_gate_structural(dag: ExecutionDag) -> Dict[str, Any]:
+    """Structural — existing DAG validator limits (<=25 nodes, acyclic, ...)."""
+    try:
+        DagValidator.validate_dag(dag)
+    except Exception as exc:  # validator raises ValueError on violation
+        return {"gate": "structural", "result": "fail", "detail": str(exc)}
+    return {
+        "gate": "structural",
+        "result": "pass",
+        "detail": (
+            f"{len(dag.nodes)} nodes / {len(dag.edges)} edges "
+            "within validator limits"
+        ),
+    }
+
+
+def _eval_gate_c3(
+    requested_ceiling: str, policy_path: str | Path
+) -> Dict[str, Any]:
+    """C3 — effect ceiling.  S1 grants at most READ and never escalates."""
+    try:
+        thresholds = _read_policy_thresholds(policy_path)
+    except Exception as exc:
+        return {
+            "gate": "C3",
+            "result": "fail",
+            "detail": f"policy unreadable: {type(exc).__name__}: {exc}",
+        }
+    if requested_ceiling not in CEILING_ORDER:
+        return {
+            "gate": "C3",
+            "result": "fail",
+            "detail": f"unknown effect ceiling {requested_ceiling!r}",
+        }
+    if CEILING_ORDER[requested_ceiling] > CEILING_ORDER[S1_MAX_CEILING]:
+        return {
+            "gate": "C3",
+            "result": "fail",
+            "detail": (
+                f"requested {requested_ceiling} exceeds "
+                f"S1 maximum {S1_MAX_CEILING}"
+            ),
+        }
+    return {
+        "gate": "C3",
+        "result": "pass",
+        "detail": (
+            f"ceiling {requested_ceiling} within S1 maximum {S1_MAX_CEILING}"
+        ),
+        "threshold": thresholds.get("c3_threshold"),
+    }
+
+
+def _run_gate(name: str, evaluate: Callable[[], Any]) -> Dict[str, Any]:
+    """Evaluate one required gate exactly once.
+
+    A gate that raises, returns nothing, or returns a malformed record is
+    recorded as an explicit fail: silently skipped gates can never grant
+    ALLOW.
+    """
+    try:
+        record = evaluate()
+    except Exception as exc:
+        record = None
+        error = f"{type(exc).__name__}: {exc}"
+    else:
+        error = ""
+    if (
+        not isinstance(record, dict)
+        or record.get("gate") != name
+        or record.get("result") not in GATE_RESULTS
+    ):
+        return {
+            "gate": name,
+            "result": "fail",
+            "detail": "gate produced no valid pass record (skipped)"
+            + (f": {error}" if error else ""),
+        }
+    return record
+
+
+def _all_gates_grant_allow(gates: List[Dict[str, Any]]) -> bool:
+    """Default-deny determination.
+
+    ALLOW iff every required gate has exactly one record and that record
+    explicitly carries result "pass".  The closed result vocabulary fails
+    closed first; then unanimity of explicit passes is required.  Missing,
+    skipped, duplicated, unknown-result, or unexpected-state gates return
+    False.
+    """
+    if any(g.get("result") not in GATE_RESULTS for g in gates):
+        return False
+    by_gate: Dict[Any, List[Any]] = {}
+    for g in gates:
+        by_gate.setdefault(g.get("gate"), []).append(g.get("result"))
+    return all(
+        len(by_gate.get(name, [])) == 1 and by_gate[name][0] == "pass"
+        for name in REQUIRED_GATES
+    )
+
 
 def _read_policy_thresholds(policy_path: str | Path) -> Dict[str, float]:
     with open(policy_path, "rb") as f:
@@ -231,76 +360,25 @@ def decide(
     is null (deontic_pre_flight is per-file; there is no target file at govern
     time).  The decision is signed with Ed25519 whether it is ALLOW or DENY —
     a DENY is evidence too.
+
+    S2-04 default-deny: the decision starts DENY.  Each required gate is
+    evaluated exactly once and must explicitly record result "pass"; a
+    missing, skipped, duplicated, unknown-result, or otherwise unexpected
+    gate state leaves the decision at DENY.  Only unanimous explicit
+    passes produce ALLOW.
     """
-    from mini_concierge.mini_concierge.core.intake import IntakeV2
-
-    gates: List[Dict[str, Any]] = []
-    decision = "ALLOW"
-
-    def deny(reason: str) -> None:
-        nonlocal decision
-        decision = "DENY"
-        gates.append({"gate": "DENIED", "result": "deny", "detail": reason})
-
-    # C0 — prompt-injection screen (existing IntakeV2 mechanism).
-    try:
-        IntakeV2("miniConcierge S1", intent).check_prompt_injection()
-        gates.append(
-            {"gate": "C0", "result": "pass", "detail": "prompt-injection screen clear"}
-        )
-    except ValueError as exc:
-        gates.append({"gate": "C0", "result": "fail", "detail": str(exc)})
-        deny(f"C0: {exc}")
-
-    # Structural — existing DAG validator limits (<=25 nodes, acyclic, ...).
-    try:
-        DagValidator.validate_dag(dag)
-        gates.append(
-            {
-                "gate": "structural",
-                "result": "pass",
-                "detail": f"{len(dag.nodes)} nodes / {len(dag.edges)} edges within validator limits",
-            }
-        )
-    except Exception as exc:  # validator raises ValueError on violation
-        gates.append({"gate": "structural", "result": "fail", "detail": str(exc)})
-        deny(f"structural: {exc}")
-
-    # C3 — effect ceiling.  S1 grants at most READ and never escalates;
-    # absence of DENY is never treated as ALLOW (decision starts ALLOW and
-    # every failed gate explicitly flips it to DENY).
-    thresholds = _read_policy_thresholds(policy_path)
-    granted_ceiling = "NONE"
-    if requested_ceiling not in CEILING_ORDER:
-        gates.append(
-            {
-                "gate": "C3",
-                "result": "fail",
-                "detail": f"unknown effect ceiling {requested_ceiling!r}",
-            }
-        )
-        deny(f"C3: unknown effect ceiling {requested_ceiling!r}")
-    elif CEILING_ORDER[requested_ceiling] > CEILING_ORDER[S1_MAX_CEILING]:
-        gates.append(
-            {
-                "gate": "C3",
-                "result": "fail",
-                "detail": (
-                    f"requested {requested_ceiling} exceeds S1 maximum {S1_MAX_CEILING}"
-                ),
-            }
-        )
-        deny(f"C3: effect ceiling {requested_ceiling} exceeds S1 maximum {S1_MAX_CEILING}")
-    else:
-        granted_ceiling = requested_ceiling
-        gates.append(
-            {
-                "gate": "C3",
-                "result": "pass",
-                "detail": f"ceiling {granted_ceiling} within S1 maximum {S1_MAX_CEILING}",
-                "threshold": thresholds.get("c3_threshold"),
-            }
-        )
+    # S2-04 default-deny: start DENY; only unanimous explicit gate passes
+    # grant ALLOW.  _run_gate records skipped/malformed gates as explicit
+    # fails, and _all_gates_grant_allow requires exactly one "pass" record
+    # per required gate over the closed result vocabulary.
+    gates = [
+        _run_gate("C0", lambda: _eval_gate_c0(intent)),
+        _run_gate("structural", lambda: _eval_gate_structural(dag)),
+        _run_gate("C3", lambda: _eval_gate_c3(requested_ceiling, policy_path)),
+    ]
+    c3_result = next(g["result"] for g in gates if g["gate"] == "C3")
+    granted_ceiling = requested_ceiling if c3_result == "pass" else "NONE"
+    decision = "ALLOW" if _all_gates_grant_allow(gates) else "DENY"
 
     record: Dict[str, Any] = {
         "run_id": run_id,
@@ -795,6 +873,12 @@ def run_s1_lifecycle(
     executor is never entered and the run ends as "denied".  Pass ``run_id``
     to replay an identical run (replay must reuse the run id or the trace
     hash cannot reproduce).
+
+    S2-04 executor containment: if the executor raises, the exception does
+    NOT escape uncaught.  It is translated into a canonical node_failed
+    event (the error becomes hash-bound evidence) and the run flows through
+    the normal VERIFY -> HISTORY path, which records the failure and writes
+    only the REVERT tombstone — no receipt, no .tubz, no success.
     """
     run_id = run_id or mint_run_id()
 
@@ -836,7 +920,24 @@ def run_s1_lifecycle(
     run_executor = executor_fn or (
         lambda d, g: ExecutorAgent(dry_run=False).execute_dag(d, g)
     )
-    execution_log = run_executor(dag, guard)
+    execution_error: Optional[str] = None
+    try:
+        execution_log = run_executor(dag, guard)
+    except Exception as exc:  # noqa: BLE001 -- containment boundary
+        # S2-04 Task B: a node execution exception enters the governed
+        # failure path instead of escaping as an uncaught exception.  The
+        # crash becomes a canonical node_failed event (hash-bound evidence);
+        # with no node recorded completed, the normal VERIFY -> HISTORY path
+        # below fails verification and writes only the REVERT tombstone.
+        execution_error = f"{type(exc).__name__}: {exc}"
+        seq = len(events) + 1
+        crash_payload = {"phase": "EXECUTE", "error": execution_error}
+        events.append(
+            make_event(run_id, seq, "executor", "node_failed",
+                       None, None, crash_payload)
+        )
+        payloads[seq] = crash_payload
+        execution_log = []
 
     # Translate execution output -> canonical events + artifacts.
     events, payloads, artifacts = build_canonical_events(
@@ -870,7 +971,7 @@ def run_s1_lifecycle(
         store_dir=store_dir,
     )
 
-    return {
+    result = {
         "outcome": sealed["outcome"],
         "run_id": run_id,
         "governance": governance,
@@ -878,3 +979,8 @@ def run_s1_lifecycle(
         "sealed": sealed,
         "executed": True,
     }
+    if execution_error is not None:
+        # Post-execution failure: the executor was entered and raised; the
+        # governed path above recorded it as a failed run (tombstone only).
+        result["execution_error"] = execution_error
+    return result
