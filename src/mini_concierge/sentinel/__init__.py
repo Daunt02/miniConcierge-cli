@@ -33,6 +33,13 @@ from .vault_replay import (
     CannedReplayEngine,
 )
 from .engine import SentinelSuperstructureEngine
+from .chat_stream import (
+    SentinelChatStream,
+    STAGES,
+    EVENT_TYPE,
+    UNKNOWN,
+    extract_usage,
+)
 
 __all__ = [
     "MicroMacroSealer",
@@ -58,4 +65,9 @@ __all__ = [
     "ReplayInvarianceProver",
     "CannedReplayEngine",
     "SentinelSuperstructureEngine",
+    "SentinelChatStream",
+    "STAGES",
+    "EVENT_TYPE",
+    "UNKNOWN",
+    "extract_usage",
 ]

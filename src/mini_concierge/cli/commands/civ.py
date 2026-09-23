@@ -15,6 +15,7 @@ from mini_concierge.cli.core.alpomega import (
 )
 
 from mini_concierge.cli.core.cab_driver import CabDriverEducator
+from mini_concierge.sentinel.chat_stream import SentinelChatStream
 
 app = typer.Typer(help="ALPOmega Language Interpreter & Intent-to-DAG Router")
 console = Console()
@@ -33,11 +34,17 @@ def civ_chat(
         return
 
     try:
+        # SENTINEL lightweight telemetry stream: Observe → Explain → Govern → Verify → Trust
+        stream = SentinelChatStream()
+        stream.transition("OBSERVE", detail=f"intent received ({len(intent)} chars)")
+
         console.print(f"[bold dim]User Intent / Script:[/bold dim] {intent}")
         if validate_slm:
             from mini_concierge.cli.core.slm_adapter import get_slm_adapter
             adapter = get_slm_adapter()
-            adapter.query(prompt=f"classify intent: {intent}", k=1)
+            slm_res = adapter.query(prompt=f"classify intent: {intent}", k=1)
+            # The local miniSLM provider exposes no token usage → recorded as "unknown".
+            stream.record_usage(slm_res)
             console.print("[bold green]✔ miniSLM Intent Classification Validation: APPROVED[/bold green]")
         
         # 1. Parse Intent / Script into DAG & Policies
@@ -54,9 +61,13 @@ def civ_chat(
                     if not any(existing["action"] == n["action"] for existing in dag_nodes):
                         dag_nodes.append(n)
 
+        stream.transition("EXPLAIN", detail=f"intent explained as {len(dag_nodes)} DAG node(s)")
+
         # 2. Run C0-C4 Checkpoints
         with console.status("[bold yellow]ALPOmega: Routing through C0-C4 Governance Gates...[/bold yellow]"):
             report = CheckpointGate.run_gates(dag_nodes, policies=eval_res.get("policies"))
+
+        stream.transition("GOVERN", detail=f"C0-C4 gates: {report.get('overall_status', 'unknown')}")
             
         # 2.1 Print ΩΣ-CIV Calculus Mathematical Trace
         if "convergence_history" in report:
@@ -98,12 +109,23 @@ def civ_chat(
         with console.status("[bold yellow]ALPOmega: Sealing DIGESTCAPSULE with E/I/H Provenance...[/bold yellow]"):
             capsule_short = DigestCapsule.create_short(intent, dag_nodes)
             capsule = DigestCapsule.create_long(intent, dag_nodes, report)
+
+        stream.transition("VERIFY", detail=f"DIGESTCAPSULE sealed ({capsule_short.get('capsule_id', '?')})")
             
         # 4. Output Immutable Capsule
         console.print("[bold green]✔ Schema-Valid DAG Plan Generated & Sealed.[/bold green]")
         
         console.print(Panel(JSON(json.dumps(capsule_short, indent=2)), title="[bold cyan]DIGESTCAPSULE (Short Version)[/bold cyan]", border_style="cyan"))
         console.print(Panel(JSON(json.dumps(capsule, indent=2)), title="[bold cyan]DossierCapsule (Long Version)[/bold cyan]", border_style="cyan"))
+
+        # TRUST is only reached when governance approved and the capsule sealed:
+        # the capsule_hash is the existing receipt — no parallel receipt system.
+        stream.transition(
+            "TRUST",
+            detail="sealed plan trusted for execution",
+            receipt=capsule_short.get("capsule_hash"),
+        )
+        console.print(f"[dim]{stream.usage_line()}[/dim]")
         
     except Exception as e:
         console.print(f"[bold red]✖ ALPOmega Fault:[/bold red] {e}")
