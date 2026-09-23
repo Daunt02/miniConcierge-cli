@@ -20,6 +20,9 @@ dependencies = [
     "pydantic>=2.7,<3.0",
     "structlog>=24.0,<25.0",
     "cryptography>=42.0,<44.0",
+    # Direct import in mini_concierge/core/history_simulator.py (click.echo).
+    # typer>=0.16 no longer depends on click, so this must be declared.
+    "click>=8.0,<9.0",
 ]
 
 [project.scripts]
@@ -57,4 +60,19 @@ source = ["src/mini_concierge"]
 omit = ["tests/*"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mini_concierge"]
+# "telemetry" is the repo-root package imported at runtime by
+# mini_concierge.sentinel.chat_stream (SENTINEL chat telemetry sink).
+# It must ship in the wheel or installed `civ chat` silently drops
+# telemetry events (the sink fails closed by design).
+# "miniHDC" is hard-imported at startup by cli.commands.tubz_cmd
+# (imported by cli.main for every invocation, including `civ chat`).
+# Both are self-contained (stdlib-only); neither is a new subsystem.
+packages = ["src/mini_concierge", "telemetry", "miniHDC"]
+
+[tool.hatch.build]
+# Runtime data, not code: a fresh install must start with an empty
+# telemetry log, never with this checkout's events.
+exclude = [
+  "telemetry/events.log",
+  "telemetry/aggregated_events.json",
+]
