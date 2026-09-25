@@ -42,6 +42,8 @@ from mini_concierge.cli.core.governance_verify import (
     verify_decision,
 )
 from mini_concierge.cli.core.execution_surfaces import (
+    InnerGovernanceDenied,
+    InnerLifecycleFailed,
     is_governed_muse_executor,
     make_governed_muse_executor,
     ungoverned_bypass_reason,
@@ -473,6 +475,7 @@ def submit(request: MuseExecutionRequest,
     output_hash: Optional[str] = None
     tool_output_hash: Optional[str] = None
     errors: List[Dict[str, Any]] = []
+    inner_governance_info: Optional[Dict[str, Any]] = None
 
     def _finish() -> Dict[str, Any]:
         failed = [c for c in checks if c["outcome"] != "pass"]
@@ -486,6 +489,7 @@ def submit(request: MuseExecutionRequest,
             "output_hash": output_hash,
             "tool_output_hash": tool_output_hash,
             "governance": verdict_info,
+            "inner_governance": inner_governance_info,
             "capability_check": cap_check,
             "status": status.value,
             "result": result,
@@ -648,6 +652,52 @@ def submit(request: MuseExecutionRequest,
         status = ExecutionStatus.MUSE_FAILURE
         errors.append({"code": "MUSE_FAILURE", "detail": str(exc)})
         states.append("MUSE_FAILURE")
+        return _finish()
+    except InnerGovernanceDenied as exc:
+        # GATE C projection: the inner S1 governed lifecycle denied the
+        # request (its own decide(), independent of the membrane verdict).
+        # The denial is projected to an outer GOVERNANCE_DENIED -- it is
+        # never success, never an execution failure, never unknown.  The
+        # signed inner decision is recorded in inner_governance (why it was
+        # denied, which run it belongs to); no capability result exists, so
+        # result/output_hash stay None.  Checks pass because the denial
+        # handling itself was verified -- same pattern as the membrane's
+        # own DENY path above.
+        status = ExecutionStatus.GOVERNANCE_DENIED
+        errors.append({"code": "GOVERNANCE_DENIED",
+                       "detail": "inner S1 governance DENY projected to outer "
+                                 "result; causal execution never performed; "
+                                 "denial preserved, not laundered into success"})
+        states.append("GOVERNANCE_DENIED")
+        inner_governance_info = {
+            "run_id": exc.run_id,
+            "decision": (exc.governance or {}).get("decision"),
+            "governance": exc.governance,
+        }
+        checks.append(_check_entry("inner governance decision recorded", "D0",
+                                   "pass",
+                                   f"run {exc.run_id}: decision "
+                                   f"{(exc.governance or {}).get('decision')}"))
+        checks.append(_check_entry("no causal execution on inner DENY", "D0",
+                                   "pass",
+                                   "inner executed=False; kernel executor "
+                                   "never entered"))
+        return _finish()
+    except InnerLifecycleFailed as exc:
+        # GATE C projection: the inner lifecycle failed without denying --
+        # a kernel-side execution failure, classified ADAPTER_FAILURE and
+        # kept distinct from governance denial.
+        status = ExecutionStatus.ADAPTER_FAILURE
+        errors.append({"code": "ADAPTER_FAILURE",
+                       "detail": f"inner S1 lifecycle did not succeed: {exc}"})
+        states.append("ADAPTER_FAILURE")
+        return _finish()
+    except Exception as exc:  # noqa: BLE001 -- unclassified executor bug:
+        # a failed execution still seals a receipt (alpha1/03 §3)
+        status = ExecutionStatus.ADAPTER_FAILURE
+        errors.append({"code": "ADAPTER_FAILURE",
+                       "detail": f"unclassified executor error: {type(exc).__name__}: {exc}"})
+        states.append("ADAPTER_FAILURE")
         return _finish()
     states.append("RETURNED")
 

@@ -396,6 +396,71 @@ def decide(
     return record
 
 
+#: The exact field order ``decide()`` signs.  Mirrors
+#: ``governance_verify.DECISION_FIELD_ORDER`` (the membrane-side verifier for
+#: decisions that cross a process boundary); the two must stay identical --
+#: ``tests/test_gated_contract_closure.py`` asserts it.
+_GOVERNANCE_DECISION_FIELDS: Tuple[str, ...] = (
+    "run_id",
+    "decision",
+    "requested_effect_ceiling",
+    "granted_effect_ceiling",
+    "policy_id",
+    "gates",
+    "civ_preflight_ref",
+    "decided_at",
+    "decider",
+)
+
+
+def verify_governance_decision(
+    decision: Dict[str, Any],
+    key_path: Optional[str] = None,
+) -> bool:
+    """Verify the Ed25519 signature on a GovernanceDecision record.
+
+    GATE D (Gap 3): a governance decision gains no authority from its
+    content (``decision == "ALLOW"``) or from arriving via the expected
+    call path.  Before the decision is trusted -- i.e. before
+    ``run_s1_lifecycle`` may execute on it or ``seal_run`` may seal on it --
+    its signature is verified against the local key resolution (the same
+    resolution ``decide()`` signs with).
+
+    This does NOT establish independent authority: signer and verifier are
+    the same kernel instance.  It establishes *integrity and provenance*:
+    the decision actually passed through ``decide()`` (the gates were
+    really evaluated) and was not fabricated, substituted, or mutated
+    afterwards.  Cross-boundary authority -- a signed decision arriving
+    from outside this process -- is verified by the membrane's V8
+    (``governance_verify.verify_decision`` against pinned authority keys),
+    not here.
+
+    Returns False for any malformed, unsigned, or unverifiable decision
+    (fail closed); never raises on untrusted input.
+    """
+    if not isinstance(decision, dict):
+        return False
+    signature = decision.get("signature")
+    if not isinstance(signature, str) or not signature:
+        return False
+    try:
+        record = {f: decision[f] for f in _GOVERNANCE_DECISION_FIELDS}
+    except KeyError:
+        return False
+    if any(k != "signature" and k not in _GOVERNANCE_DECISION_FIELDS
+           for k in decision):
+        # Unknown fields: not a decide() record -- fail closed.  Extra
+        # fields would also change the canonical bytes decide() signed.
+        return False
+    try:
+        return verify_payload(
+            canonical_json_bytes(record), signature,
+            public_key_path=key_path,
+        )
+    except Exception:
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Execution -> canonical events + artifacts (translation layer; the executor
 # itself is the existing ExecutorAgent.execute_dag, untouched).
@@ -699,18 +764,28 @@ def seal_run(
     governance: Dict[str, Any],
     key_path: Optional[str] = None,
     store_dir: str | Path,
+    stage_hook: Optional[Callable[[Path, Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Seal a verified run: receipt + per-run ledger + .tubz WORM capsule.
 
-    Refuses to seal unless governance is an explicit ALLOW and verification
-    passed; on refusal (or verification failure) writes only the
-    ``{run_id}_REVERT.json`` tombstone and returns outcome "failed" — never a
-    valid successful capsule, never rewriting prior history.
+    Refuses to seal unless governance is an explicit ALLOW *carrying a valid
+    decide() signature* (GATE D Gap 3: an unsigned/unverified decision is
+    never trusted) and verification passed; on refusal (or verification
+    failure) writes only the ``{run_id}_REVERT.json`` tombstone and returns
+    outcome "failed" — never a valid successful capsule, never rewriting
+    prior history.
 
     The canonical receipt uses exactly the contract's 8 fields.  Its Ed25519
     signature is verified immediately after issuance (the contract's receipt-
     verification condition, evaluated at the only point the receipt exists);
     the run is "success" IFF that verification succeeds.
+
+    ``stage_hook`` (optional, additive extension for the mission layer): a
+    callable ``(stage_dir, seal_context)`` invoked after all canonical stage
+    files are written and before the WORM seal, so the caller can add
+    payload files (e.g. ``run_manifest.json``) into the capsule.  It is not
+    invoked on refusal paths.  The seal context carries run_id, receipt,
+    trace_hash, governance, verification, events, artifacts, execution_log.
     """
     store = Path(store_dir)
     store.mkdir(parents=True, exist_ok=True)
@@ -722,6 +797,17 @@ def seal_run(
             verification.get("trace_hash", ""))
         return {"outcome": "failed", "run_id": run_id,
                 "reason": "governance_not_allow", "tombstone": str(tombstone)}
+
+    # GATE D (Gap 3): "ALLOW" as a string is not authority.  The decision
+    # must carry a valid decide() signature or seal_run refuses -- a caller
+    # that fabricates {"decision": "ALLOW"} without the kernel key cannot
+    # seal a run.
+    if not verify_governance_decision(governance):
+        tombstone = _write_tombstone(
+            store, run_id, "governance_untrusted", [],
+            verification.get("trace_hash", ""))
+        return {"outcome": "failed", "run_id": run_id,
+                "reason": "governance_untrusted", "tombstone": str(tombstone)}
 
     if verification.get("status") != "passed":
         failed = [c["name"] for c in verification.get("checks", [])
@@ -833,6 +919,23 @@ def seal_run(
     (stage / "verification.json").write_text(
         json.dumps(verification, indent=2), encoding="utf-8")
 
+    # Mission-layer extension point (additive): extra payload files ride
+    # inside the WORM capsule without altering the manifest/signing format.
+    if stage_hook is not None:
+        stage_hook(
+            stage,
+            {
+                "run_id": run_id,
+                "receipt": receipt,
+                "trace_hash": trace_hash,
+                "governance": governance,
+                "verification": verification,
+                "events": final_events,
+                "artifacts": ordered_artifacts,
+                "execution_log": execution_log,
+            },
+        )
+
     tubz_path = store / f"{run_id}.tubz"
     seal_worm_capsule(str(stage), str(tubz_path), "1.0.0")
 
@@ -866,6 +969,7 @@ def run_s1_lifecycle(
     run_id: Optional[str] = None,
     executor_fn: Optional[Callable[[ExecutionDag, ExecutionStateGuard],
                                    List[Dict[str, Any]]]] = None,
+    stage_hook: Optional[Callable[[Path, Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Run one governed run through the complete lifecycle.
 
@@ -873,6 +977,9 @@ def run_s1_lifecycle(
     executor is never entered and the run ends as "denied".  Pass ``run_id``
     to replay an identical run (replay must reuse the run id or the trace
     hash cannot reproduce).
+
+    ``stage_hook`` is passed through to ``seal_run`` (mission-layer payload
+    extension point); it is only invoked on the success path.
 
     S2-05 class A -- governed production execution. This is the CANONICAL
     governed lifecycle: the only surface through which Muse-originated
@@ -896,6 +1003,25 @@ def run_s1_lifecycle(
         policy_path=policy_path,
         key_path=key_path,
     )
+    # GATE D (Gap 3): the decision gains no authority from its content or
+    # from arriving via the expected call path.  Verify the signature
+    # decide() just produced before trusting the "decision" field.  An
+    # unverifiable decision is never trusted: the run cannot be ALLOW, so
+    # it ends "denied" with the executor never entered (fail closed).  This
+    # is not a governance DENY -- no decision was established -- but the
+    # safe outcome vocabulary member is "denied", matching the membrane's
+    # precedent that V8 verification failure -> GOVERNANCE_DENIED.
+    # verify_governance_decision resolves the key exactly the way decide()
+    # signs (env/keystore when key_path is None); a caller that signed with
+    # an explicit key_path the verifier cannot resolve fails closed here.
+    if not verify_governance_decision(governance):
+        return {
+            "outcome": "denied",
+            "run_id": run_id,
+            "governance": governance,
+            "executed": False,
+            "trust_failure": "governance_signature_unverified",
+        }
     if governance["decision"] != "ALLOW":
         return {
             "outcome": "denied",
@@ -974,6 +1100,7 @@ def run_s1_lifecycle(
         governance=governance,
         key_path=key_path,
         store_dir=store_dir,
+        stage_hook=stage_hook,
     )
 
     result = {

@@ -422,10 +422,26 @@ def test_sanctioned_executor_deny_still_denies(
                      receipts_dir=receipts_dir, now=NOW)
     # The membrane executed (executor entered); the kernel denied before
     # the executor was entered -- S1 governance is preserved, not
-    # overridden by the sanctioned binding.
-    assert receipt["status"] == "OK"
-    assert receipt["result"]["outcome"] == "denied"
-    assert receipt["result"]["executed"] is False
+    # overridden by the sanctioned binding.  GATE C: the inner DENY is
+    # projected to an outer GOVERNANCE_DENIED, never laundered into OK.
+    assert receipt["status"] == "GOVERNANCE_DENIED"
+    assert receipt["errors"][0]["code"] == "GOVERNANCE_DENIED"
+    # No capability result exists: the denied payload must not be
+    # presented as output.
+    assert receipt["result"] is None
+    assert receipt["output_hash"] is None
+    # The denial handling was verified, and the state trail records the
+    # terminal denial.
+    assert receipt["verification"]["status"] == "VERIFIED"
+    assert "GOVERNANCE_DENIED" in receipt["states"]
+    # The signed inner governance decision is recorded: why it was denied
+    # (gates) and which inner run it belongs to.
+    inner = receipt["inner_governance"]
+    assert inner["decision"] == "DENY"
+    assert inner["run_id"] is not None
+    assert inner["governance"]["decision"] == "DENY"
+    assert any(g["result"] == "fail"
+               for g in inner["governance"]["gates"])
 
 
 # ---------------------------------------------------------------------------

@@ -332,9 +332,29 @@ def test_verification_failure_tombstones(hermetic):
     assert list(Path(hermetic["store"]).rglob("*.tubz")) == []
 
 
+def _corrupt_receipt_signature_only(monkeypatch):
+    """Simulate receipt-signature failure without breaking governance-decision
+    signatures.  GATE D: run_s1_lifecycle / seal_run now verify the governance
+    decision's Ed25519 signature before trusting it, so the old blanket
+    ``verify_payload=False`` patch would fail closed at governance (earlier,
+    also correct) instead of exercising the receipt path this test names.
+    Corrupting only the receipt payload's signature keeps the simulation
+    faithful: governance crypto intact, receipt self-verification fails."""
+
+    real_sign = L.sign_payload
+
+    def _sign(payload_bytes, *a, **k):
+        sig = real_sign(payload_bytes, *a, **k)
+        if b"receipt_id" in payload_bytes:
+            return "00" * 128  # corrupt only the receipt signature
+        return sig
+
+    monkeypatch.setattr(L, "sign_payload", _sign)
+
+
 def test_receipt_signature_failure_tombstones(hermetic, monkeypatch):
     """Required test 4: receipt signature failure -> tombstone, no success."""
-    monkeypatch.setattr(L, "verify_payload", lambda *a, **k: False)
+    _corrupt_receipt_signature_only(monkeypatch)
     result = L.run_s1_lifecycle(
         intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
         policy_path=POLICY,
@@ -379,7 +399,7 @@ def _run_scenario(hermetic, monkeypatch, scenario):
             intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
             policy_path=POLICY, executor_fn=_failed_log_executor)
     if scenario == "receipt-signature":
-        monkeypatch.setattr(L, "verify_payload", lambda *a, **k: False)
+        _corrupt_receipt_signature_only(monkeypatch)
         return L.run_s1_lifecycle(
             intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
             policy_path=POLICY)

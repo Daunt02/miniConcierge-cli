@@ -329,6 +329,24 @@ def test_successful_safe_read_execution(verdicts_dir, receipts_dir):
 
 
 # ------------------------------------------------------------- misc invariants
+def test_unclassified_executor_error_still_seals_receipt(verdicts_dir, receipts_dir):
+    body = write_verdict(verdicts_dir, "req-unc-1", "ALLOW", "req-unc-1",
+                         "gmail.search", {"mutation_level": "OUTWARD-READ"})
+    req = make_request("req-unc-1", "gmail.search", decision_id="req-unc-1",
+                       decision_hash=body["decision_hash"], verdict_body=body)
+
+    def buggy_executor(r):
+        raise ValueError("unexpected bug in adapter")
+
+    receipt = submit(req, verdict_dir=verdicts_dir, manifest_rows=ROWS,
+                     executor=buggy_executor, receipts_dir=receipts_dir, now=NOW)
+    assert receipt["status"] == "ADAPTER_FAILURE"
+    assert "unclassified executor error" in receipt["errors"][0]["detail"]
+    assert receipt["states"][-1] == "ADAPTER_FAILURE"
+    path = os.path.join(receipts_dir, receipt["receipt_id"] + ".json")
+    assert os.path.exists(path)
+
+
 def test_request_id_generated_when_absent(verdicts_dir):
     req = build_request({"operation": "gmail.search", "parameters": {}})
     assert req.request_id and len(req.request_id) == 36

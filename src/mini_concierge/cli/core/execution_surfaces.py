@@ -62,6 +62,75 @@ GOVERNED_LIFECYCLE_MARK = "_s2_05_governed_lifecycle_executor"
 # adapter treats any executor carrying it as a bypass attempt.
 UNGOVERNED_SURFACE_MARK = "_s2_05_ungoverned_surface"
 
+
+class InnerGovernanceDenied(RuntimeError):
+    """The inner S1 governed lifecycle denied the request.
+
+    GATE C projection: raised by the sanctioned Muse executor when
+    ``run_s1_lifecycle`` returns outcome "denied".  Carries the inner
+    run_id and the signed governance decision so the membrane can record
+    the denial truthfully (GOVERNANCE_DENIED) instead of laundering it
+    into a successful result.  The adapter never authors this decision --
+    it projects miniConcierge's own inner governance outcome onto the
+    outer result vocabulary.
+    """
+
+    def __init__(self, run_id: Any, governance: Any) -> None:
+        super().__init__(
+            f"inner S1 governance DENY for run {run_id}: "
+            "causal execution never performed"
+        )
+        self.run_id = run_id
+        self.governance = governance or {}
+
+
+class InnerLifecycleFailed(RuntimeError):
+    """The inner S1 lifecycle failed without denying.
+
+    Raised by the sanctioned Muse executor when ``run_s1_lifecycle``
+    returns an outcome that is neither "denied" nor "success" (the
+    "failed" outcome, or anything unrecognized).  The membrane classifies
+    this as ADAPTER_FAILURE -- a kernel-side execution failure, kept
+    distinct from governance denial (DENY != EXECUTION_FAILURE).  It must
+    never be presented as a capability result.
+    """
+
+    def __init__(self, run_id: Any, outcome: Any) -> None:
+        super().__init__(
+            f"inner S1 lifecycle outcome {outcome!r} is not a capability "
+            f"result (run {run_id}); failing closed"
+        )
+        self.run_id = run_id
+        self.outcome = outcome
+
+
+def _project_inner_outcome(
+    inner: Dict[str, Any], mc_request: Any
+) -> Dict[str, Any]:
+    """Project the inner S1 lifecycle outcome onto the outer result channel.
+
+    GATE C: the sanctioned executor owned the inner-lifecycle invocation
+    but translated nothing, so an inner DENY was returned verbatim and the
+    membrane classified it as success.  This function is total over the
+    inner outcome vocabulary::
+
+        "denied"  -> raise InnerGovernanceDenied
+                     (outer: GOVERNANCE_DENIED; DENY != SUCCESS)
+        "failed"  -> raise InnerLifecycleFailed
+                     (outer: ADAPTER_FAILURE; DENY != EXECUTION_FAILURE)
+        "success" -> return the inner dict unchanged (existing successful
+                     path is untouched)
+
+    Any unrecognized outcome fails closed via InnerLifecycleFailed: an
+    unknown inner outcome must never be presented as a capability result.
+    """
+    outcome = inner.get("outcome")
+    if outcome == "denied":
+        raise InnerGovernanceDenied(inner.get("run_id"), inner.get("governance"))
+    if outcome == "success":
+        return inner
+    raise InnerLifecycleFailed(inner.get("run_id"), outcome)
+
 CLASSIFICATIONS = ("A", "B", "C", "D", "E")
 
 SURFACE_INVENTORY: List[Dict[str, Any]] = [
@@ -362,7 +431,7 @@ def make_governed_muse_executor(
 
     def _governed_executor(mc_request: Any) -> Dict[str, Any]:
         dag = _compile(mc_request)
-        return run_s1_lifecycle(
+        inner = run_s1_lifecycle(
             intent=(
                 "muse-originated:"
                 f"{mc_request.capability_id}:{mc_request.trace_id}"
@@ -373,6 +442,13 @@ def make_governed_muse_executor(
             store_dir=store_dir,
             policy_path=policy_path,
         )
+        # GATE C: project the inner lifecycle outcome onto the outer
+        # result channel.  An inner DENY must never be returned verbatim
+        # as a capability result (it would be classified as success by
+        # the membrane); it raises InnerGovernanceDenied, and any other
+        # non-success outcome raises InnerLifecycleFailed.  Only a true
+        # inner success flows through as a result.
+        return _project_inner_outcome(inner, mc_request)
 
     setattr(_governed_executor, GOVERNED_LIFECYCLE_MARK, True)
     _governed_executor.__doc__ = (
