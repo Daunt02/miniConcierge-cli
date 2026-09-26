@@ -1,0 +1,215 @@
+{
+  "artifact_hashes": {
+    "src/mini_concierge/forge/capability.py": "7bfbed38a492d1fe0f93ee8b443714dbe97f54227aa2efe7f87cc975da413a85"
+  },
+  "capabilities_examined": 29,
+  "commit_after": "635363f450f14662e7fb748c883e7ed88b313570",
+  "commit_before": "d55bf4231fa712c4c4614933bf91f4d36305d82b",
+  "demotion_count": 16,
+  "demotions": [
+    {
+      "capability": "forge.blender.native",
+      "evidence": "src/mini_concierge/forge/materializers.py:317-324 audit=NOT genuine: portable blend emits b'BLENDER-PORTABLE:<id>:blend' token; declares runtimeDependencies=['blender'] which is not present",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: token output, no Blender production toolchain. Must never satisfy a blend production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.cad.step",
+      "evidence": "src/mini_concierge/forge/materializers.py:284-286 audit=NOT genuine: ISO-10303-21 wrapper with 2 placeholder entities (CARTESIAN_POINT/DIRECTION) -> skeleton, not a STEP model",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: STEP skeleton with placeholder entities. Must never satisfy a step production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.doc.docx",
+      "evidence": "src/mini_concierge/forge/materializers.py:159-162 audit=NOT genuine: emits b'PK\\x03\\x04:DOCX:'+text, no ZIP central directory (len=34)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: emits magic-bytes + text, not a valid OOXML/ZIP package. Must never satisfy a docx production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.doc.pdf",
+      "evidence": "src/mini_concierge/forge/materializers.py:150-154 audit=NOT genuine: %PDF-1.4 header with EMPTY xref table (no byte offsets); not parseable as PDF",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: skeleton PDF with empty xref. Must never satisfy a pdf production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.doc.pptx",
+      "evidence": "src/mini_concierge/forge/materializers.py:165-170 audit=NOT genuine: emits b'PK\\x03\\x04:PPTX:'+text, no ZIP central directory (len=33)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: emits magic-bytes + text, not a valid OOXML/ZIP package. Must never satisfy a pptx production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.doc.xlsx",
+      "evidence": "src/mini_concierge/forge/materializers.py:140-144 audit=NOT genuine: emits b'PK\\x03\\x04:XLSX:'+tsv text, no ZIP central directory (len=34)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: emits magic-bytes + text, not a valid OOXML/ZIP package. Must never satisfy an xlsx production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.game.unity",
+      "evidence": "src/mini_concierge/forge/materializers.py:306-313 audit=NOT genuine: portable prefab is a minimal YAML skeleton (GameObject name only); other formats emit b'UNITY-PORTABLE:<id>:<fmt>' tokens; declares runtimeDependencies=['unity-editor'] which is not present",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: minimal prefab skeleton / portable tokens, no Unity production toolchain. Must never satisfy a prefab/scene production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.game.unreal",
+      "evidence": "src/mini_concierge/forge/materializers.py:295-302 audit=NOT genuine: portable mode emits b'UNREAL-PORTABLE:<id>:<fmt>' token; declares runtimeDependencies=['unreal-engine'] which is not present",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: token output, no Unreal production toolchain. Must never satisfy a uasset/umap production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.graphics.jpeg",
+      "evidence": "src/mini_concierge/forge/materializers.py:213-216 audit=NOT genuine: SOI/text/EOI, no SOF marker, 35 bytes -> not a JPEG image",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: SOI/text/EOI fake. Must never satisfy a jpeg production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.graphics.png",
+      "evidence": "src/mini_concierge/forge/materializers.py:202-204 audit=NOT genuine: PNG signature + text, NO IHDR chunk -> not decodable as PNG",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: signature-only fake PNG. Must never satisfy a png production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.graphics.webp",
+      "evidence": "src/mini_concierge/forge/materializers.py:221-222 audit=NOT genuine: RIFF/WEBP wrapper + text, no VP8/VP8L/VP8X chunk (len=44)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: container wrapper with no image data. Must never satisfy a webp production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.media.mp4",
+      "evidence": "src/mini_concierge/forge/materializers.py:234-238 audit=NOT genuine: ftyp box + text, no moov box (len=66)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: ftyp header only, not a playable MP4. Must never satisfy an mp4 production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.media.wav",
+      "evidence": "src/mini_concierge/forge/materializers.py:226-230 audit=NOT genuine: b'RIFF....WAVEfmt :'+text, no fmt/data chunks (len=49)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: header text, not a WAV. Must never satisfy a wav production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.media.webm",
+      "evidence": "src/mini_concierge/forge/materializers.py:240-243 audit=NOT genuine: EBML header bytes + text only (len=39)",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: EBML magic + text, not a WebM. Must never satisfy a webm production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.scene.glb",
+      "evidence": "src/mini_concierge/forge/materializers.py:261-265 audit=NOT genuine: glTF magic + the same schema-invalid JSON payload as gltf",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: magic bytes wrapping an invalid glTF skeleton. Must never satisfy a glb production requirement.",
+      "to": "SIMULATION_TOKEN"
+    },
+    {
+      "capability": "forge.scene.gltf",
+      "evidence": "src/mini_concierge/forge/materializers.py:247-257 audit=NOT genuine: asset.version 2.0 but attributes.POSITION references accessor 0 with NO accessors array -> schema-invalid glTF",
+      "from": "registered (unclassified)",
+      "reason": "DEMOTED: schema-invalid glTF skeleton (dangling accessor refs). Must never satisfy a gltf production requirement.",
+      "to": "SIMULATION_TOKEN"
+    }
+  ],
+  "manifestHash": "e052e9d7daf6350aae8e28f0f07dfd6102215365035014f1814cce3434e50d7c",
+  "mission_id": "MC-GAME-PRODUCTION-001-P0P2-CAPABILITY-REGISTRY-001",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P0P2-DEMOTION-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "4eabc5de3257db05452cf909113c2e93e3fa4288021862829994cd448d07219bb4285e550e2ff60c6775d6d45b7fe14f551bbb2d1423c64ef7ad87599f82af0f",
+  "signed": "true",
+  "signer": "miniConcierge-cli repo dev key (private.pem; verify with public.pem)",
+  "state_transitions": [
+    {
+      "capability": "forge.blender.native",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.cad.step",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.doc.docx",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.doc.pdf",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.doc.pptx",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.doc.xlsx",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.game.unity",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.game.unreal",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.graphics.jpeg",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.graphics.png",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.graphics.webp",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.media.mp4",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.media.wav",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.media.webm",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.scene.glb",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    },
+    {
+      "capability": "forge.scene.gltf",
+      "current": "SIMULATION_TOKEN",
+      "previous": "registered (unclassified)"
+    }
+  ],
+  "timestamp": "2026-09-26T06:18:57.275261+00:00",
+  "verification_note": "Demotion set re-verified: live registry contains exactly these 16 SIMULATION_TOKEN records.",
+  "verification_result": "PASS"
+}

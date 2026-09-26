@@ -1,0 +1,53 @@
+{
+  "artifact_hashes": {
+    "tests/test_capability_freeze.py": "18ee3cf5c464306cc330356a4b41a735b4c657d44d01bfcc7e4814cb7d61aea3"
+  },
+  "capabilities_examined": 29,
+  "commit_after": "635363f450f14662e7fb748c883e7ed88b313570",
+  "commit_before": "d55bf4231fa712c4c4614933bf91f4d36305d82b",
+  "manifestHash": "0ae69b8744de3968ede07a3dc37d0a0ffe71e1dd6a95f482579aea78322b09c8",
+  "mission_id": "MC-GAME-PRODUCTION-001-P0P2-CAPABILITY-REGISTRY-001",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P0P2-TEST-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "ee2b1c5458ec8a2fbcd18f5aee22ebdb2b2c123b779ad2533fee77d6365a0365783a1f42613aa8f78db48e3e3951c682d20e2e76242608561470e6ba31d07d0c",
+  "signed": "true",
+  "signer": "miniConcierge-cli repo dev key (private.pem; verify with public.pem)",
+  "tests": {
+    "existing": {
+      "count": 10,
+      "file": "tests/test_forge.py",
+      "note": "1 transient failure observed in 1 of 4 runs: test_manifests_deterministic; root-caused to PRE-EXISTING ms-boundary flake (createdAt=int(time.time()*1000) differs across paired executes ~9% of the time; manifest path untouched by this mission). Test left unmodified per \u00a710 (record, do not silently repair).",
+      "result": "10 passed (3 consecutive runs)"
+    },
+    "full_suite": {
+      "note": "Full tests/ run hangs in tests/test_end_to_end.py on HDC ledger file-lock contention (locks_lock_inode_wait) \u2014 pre-existing test-infra issue, unrelated to this mission's changes; documented, not repaired.",
+      "status": "see mission report"
+    },
+    "new": {
+      "count": 20,
+      "covers": [
+        "8-state production-eligibility matrix",
+        "resolver ADMISSIBLE/BLOCKED matrix",
+        "explicit simulation opt-in",
+        "unknown capability fail-closed",
+        "unhandled type/format fail-closed",
+        "no stub substitution (ambiguity)",
+        "missing state record fail-closed",
+        "malformed seed/transition rejection",
+        "evidence-mandatory transitions",
+        "no rung-skipping",
+        "PRODUCTION receipt gate",
+        "unclassified-adapter freeze rejection",
+        "malformed live state fail-closed",
+        "16-demotion integrity",
+        "type/format demotion fail-closed",
+        "determinism"
+      ],
+      "file": "tests/test_capability_freeze.py",
+      "result": "20 passed"
+    }
+  },
+  "timestamp": "2026-09-26T06:18:57.275261+00:00",
+  "verification_note": "Targeted suites re-run at seal time: 30/30 passed.",
+  "verification_result": "PASS"
+}
