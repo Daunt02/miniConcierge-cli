@@ -41,6 +41,86 @@ class ArtifactFormat(str, Enum):
 class VerificationStatus(str, Enum):
     passed="passed"; failed="failed"; skipped="skipped"; pending="pending"
 
+class CapabilityState(str, Enum):
+    """Canonical capability lifecycle — MC-GAME-PRODUCTION-001 P0/P2.
+
+    A registry entry's state is DATA, not documentation. Only PRODUCTION
+    satisfies a production requirement. SIMULATION_TOKEN is an explicit
+    demotion: the adapter emits placeholders/tokens/skeletons, never
+    production artifacts.
+    """
+    DECLARED = "DECLARED"
+    SCAFFOLDED = "SCAFFOLDED"
+    IMPLEMENTED = "IMPLEMENTED"
+    ARTIFACT_PRODUCING = "ARTIFACT_PRODUCING"
+    VERIFIED = "VERIFIED"
+    REPRODUCIBLE = "REPRODUCIBLE"
+    PRODUCTION = "PRODUCTION"
+    SIMULATION_TOKEN = "SIMULATION_TOKEN"
+
+# States that are terminal-without-evidence: a transition INTO any of these
+# from SIMULATION_TOKEN, or INTO PRODUCTION from anything, requires evidence.
+_CAPABILITY_STATE_ORDER = (
+    "DECLARED", "SCAFFOLDED", "IMPLEMENTED", "ARTIFACT_PRODUCING",
+    "VERIFIED", "REPRODUCIBLE", "PRODUCTION",
+)
+
+class ResolutionStatus(str, Enum):
+    ADMISSIBLE = "ADMISSIBLE"
+    BLOCKED = "BLOCKED"
+
+@dataclass(frozen=True)
+class StateTransition:
+    """One machine-recorded capability state change. Evidence is mandatory:
+    no implicit transitions are allowed."""
+    previous: str
+    current: str
+    reason: str
+    evidence: str
+    timestamp: int = 0
+
+@dataclass
+class CapabilityRecord:
+    """Machine-readable capability state for one adapter capability."""
+    capability_id: str            # adapterId, e.g. forge.graphics.png
+    adapter_id: str
+    version: str
+    domain: str                   # e.g. raster, game_unity
+    artifact_types: List[str] = field(default_factory=list)
+    state: str = CapabilityState.DECLARED.value
+    state_history: List[StateTransition] = field(default_factory=list)
+    implementation_hash: Optional[str] = None   # hash of adapter source
+    source_file: Optional[str] = None
+    verification_required: List[str] = field(default_factory=list)
+    verification_completed: List[str] = field(default_factory=list)
+    reproducibility_policy: Optional[str] = None
+    reproducibility_status: Optional[str] = None
+    promotion_evidence: Optional[str] = None
+    promotion_receipt: Optional[str] = None
+    demotion_reason: Optional[str] = None
+    demotion_receipt: Optional[str] = None
+
+    def is_production_eligible(self) -> bool:
+        return self.state == CapabilityState.PRODUCTION.value
+
+@dataclass(frozen=True)
+class CapabilityRequirement:
+    """What a caller needs. production=True is fail-closed: only a
+    PRODUCTION-state capability returns ADMISSIBLE."""
+    adapter_id: Optional[str] = None
+    artifact_type: Optional[str] = None
+    format: Optional[str] = None
+    production: bool = True
+    allow_simulation: bool = False   # explicit opt-in to SIMULATION_TOKEN
+
+@dataclass(frozen=True)
+class ResolutionResult:
+    status: str                   # ADMISSIBLE | BLOCKED
+    adapter_id: Optional[str]
+    state: Optional[str]
+    reason: str
+    evidence: Optional[str] = None
+
 class BuildStage(str, Enum):
     intake="intake"; spec="spec"; plan="plan"; govern="govern"; prepare="prepare"; build="build"; materialize="materialize"; verify="verify"; package="package"; receipt="receipt"; seal="seal"
 

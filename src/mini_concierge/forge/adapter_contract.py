@@ -85,6 +85,7 @@ class AdapterCapabilityRegistry:
     def __init__(self): self._adapters: Dict[str, ForgeAdapter] = {}
     def register(self, adapter: ForgeAdapter): self._adapters[adapter.id]=adapter
     def get(self, adapter_id: str): return self._adapters.get(adapter_id)
+    def adapter_ids(self): return sorted(self._adapters.keys())
     def list(self): return [a.capability for a in self._adapters.values()]
     def resolve(self, type_: str, fmt: str, mode: Optional[str]=None):
         for a in self._adapters.values():

@@ -1,0 +1,205 @@
+{
+  "forge.data.csv": {
+    "present": true,
+    "bytes_len": 12,
+    "head": "a,b\n1,\"x,y\"\n",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.tsv": {
+    "present": true,
+    "bytes_len": 4,
+    "head": "a\n1\n",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.json": {
+    "present": true,
+    "bytes_len": 14,
+    "head": "{\n  \"k\": \"v\"\n}",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.jsonl": {
+    "present": true,
+    "bytes_len": 8,
+    "head": "{\"a\":1}\n",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.yaml": {
+    "present": true,
+    "bytes_len": 7,
+    "head": "k: \"v\"\n",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.xml": {
+    "present": true,
+    "bytes_len": 84,
+    "head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rows>\n  ",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.data.sql": {
+    "present": true,
+    "bytes_len": 101,
+    "head": "-- Forge SQL dump for data\nCREATE TABLE IF NOT E",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.doc.md": {
+    "present": true,
+    "bytes_len": 7,
+    "head": "# T\n\nB\n",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.doc.html": {
+    "present": true,
+    "bytes_len": 120,
+    "head": "<!DOCTYPE html><html lang=\"en\"><head><meta chars",
+    "genuine_format": true,
+    "validation_detail": "text format, structurally generated"
+  },
+  "forge.doc.xlsx": {
+    "present": true,
+    "bytes_len": 34,
+    "head": "PK\u0003\u0004:XLSX:audit-forge-doc-xlsx:a\n1",
+    "genuine_format": false,
+    "validation_detail": "zip_central_directory=no (magic bytes only) len=34"
+  },
+  "forge.doc.pdf": {
+    "present": true,
+    "bytes_len": 292,
+    "head": "%PDF-1.4\n% Forge PDF for audit-forge-doc-pdf\n1 0",
+    "genuine_format": false,
+    "validation_detail": "valid_xref_table=False"
+  },
+  "forge.doc.docx": {
+    "present": true,
+    "bytes_len": 34,
+    "head": "PK\u0003\u0004:DOCX:audit-forge-doc-docx:T:B",
+    "genuine_format": false,
+    "validation_detail": "zip_central_directory=no (magic bytes only) len=34"
+  },
+  "forge.doc.pptx": {
+    "present": true,
+    "bytes_len": 33,
+    "head": "PK\u0003\u0004:PPTX:audit-forge-doc-pptx:T:",
+    "genuine_format": false,
+    "validation_detail": "zip_central_directory=no (magic bytes only) len=33"
+  },
+  "forge.graphics.svg": {
+    "present": true,
+    "bytes_len": 148,
+    "head": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1",
+    "genuine_format": true,
+    "validation_detail": "xml-parse root={http://www.w3.org/2000/svg}svg valid=True"
+  },
+  "forge.graphics.png": {
+    "present": true,
+    "bytes_len": 42,
+    "head": "\ufffdPNG\r\n\u001a\nPNG:audit-forge-graphics-png:16x16",
+    "genuine_format": false,
+    "validation_detail": "no IHDR chunk -> not a decodable PNG"
+  },
+  "forge.graphics.jpeg": {
+    "present": true,
+    "bytes_len": 35,
+    "head": "\ufffd\ufffd\ufffdJPEG:audit-forge-graphics-jpeg\ufffd\ufffd",
+    "genuine_format": false,
+    "validation_detail": "len=35 has_SOF=no"
+  },
+  "forge.graphics.webp": {
+    "present": true,
+    "bytes_len": 44,
+    "head": "RIFF....WEBP:Forge:audit-forge-graphics-webp",
+    "genuine_format": false,
+    "validation_detail": "len=44 has_VP8_chunk=no (RIFF/WEBP wrapper only)"
+  },
+  "forge.media.wav": {
+    "present": true,
+    "bytes_len": 49,
+    "head": "RIFF....WAVEfmt :audit-forge-media-wav:1s:44100H",
+    "genuine_format": false,
+    "validation_detail": "len=49"
+  },
+  "forge.media.mp4": {
+    "present": true,
+    "bytes_len": 66,
+    "head": "\u0000\u0000\u0000\u0018ftypmp42\u0000\u0000\u0000\u0000mp42Forge:audit-forge-media-mp4:",
+    "genuine_format": false,
+    "validation_detail": "len=66 has_moov_box=no (ftyp header only)"
+  },
+  "forge.media.webm": {
+    "present": true,
+    "bytes_len": 39,
+    "head": "\u001aE\u00df\u00a3WEBM:Forge:audit-forge-media-webm",
+    "genuine_format": false,
+    "validation_detail": "len=39"
+  },
+  "forge.scene.gltf": {
+    "present": true,
+    "bytes_len": 195,
+    "head": "{\"asset\":{\"generator\":\"Forge-1.0.0\",\"version\":\"2",
+    "genuine_format": false,
+    "validation_detail": "version_ok=True dangling_accessor_refs=[('POSITION', 0)]"
+  },
+  "forge.scene.glb": {
+    "present": true,
+    "bytes_len": 203,
+    "head": "glTF\u0002\u0000\u0000\u0000{\"asset\":{\"generator\":\"Forge-1.0.0\",\"ver",
+    "genuine_format": false,
+    "validation_detail": "magic_ok=True"
+  },
+  "forge.scene.obj": {
+    "present": true,
+    "bytes_len": 50,
+    "head": "# Forge OBJ m\no m\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 ",
+    "genuine_format": true,
+    "validation_detail": "has_vertices+faces=True"
+  },
+  "forge.scene.stl": {
+    "present": true,
+    "bytes_len": 145,
+    "head": "solid audit-forge-scene-stl\nfacet normal 0 0 1\no",
+    "genuine_format": true,
+    "validation_detail": "ascii_stl_structure=True"
+  },
+  "forge.cad.step": {
+    "present": true,
+    "bytes_len": 262,
+    "head": "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('Forge S",
+    "genuine_format": false,
+    "validation_detail": "skeleton_entities=2"
+  },
+  "forge.cad.dxf": {
+    "present": true,
+    "bytes_len": 156,
+    "head": "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n0\nENDSEC\n",
+    "genuine_format": true,
+    "validation_detail": "valid_sections_through_EOF=True (watermark comment after EOF)"
+  },
+  "forge.game.unreal": {
+    "present": true,
+    "bytes_len": 46,
+    "head": "UNREAL-PORTABLE:audit-forge-game-unreal:uasset",
+    "genuine_format": false,
+    "validation_detail": "simulation_token=True sample='UNREAL-PORTABLE:audit-forge-game-unreal:uasset'"
+  },
+  "forge.game.unity": {
+    "present": true,
+    "bytes_len": 119,
+    "head": "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!",
+    "genuine_format": true,
+    "validation_detail": "simulation_token=False sample='%YAML 1.1\\n%TAG !u! tag:unity3d.com,2011:\\n--- !u!1 &audit-for'"
+  },
+  "forge.blender.native": {
+    "present": true,
+    "bytes_len": 49,
+    "head": "BLENDER-PORTABLE:audit-forge-blender-native:blen",
+    "genuine_format": false,
+    "validation_detail": "simulation_token=True sample='BLENDER-PORTABLE:audit-forge-blender-native:blend'"
+  }
+}

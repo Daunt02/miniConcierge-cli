@@ -70,16 +70,25 @@ def adapters(action: str = typer.Argument("list", help="list|inspect"), name: st
     f = _forge()
     if action == "list":
         table = Table(title="Forge Adapters")
-        table.add_column("AdapterId"); table.add_column("Version"); table.add_column("Formats"); table.add_column("Determinism")
+        table.add_column("AdapterId"); table.add_column("Version"); table.add_column("Formats"); table.add_column("Determinism"); table.add_column("CapabilityState")
         for c in f["adapters"].list():
-            table.add_row(c.adapterId, c.version, ",".join(c.supportedFormats), c.determinism)
+            rec = f["capability_states"].get(c.adapterId)
+            state = rec.state if rec else "UNRECORDED"
+            table.add_row(c.adapterId, c.version, ",".join(c.supportedFormats), c.determinism, state)
         console.print(table)
     elif action == "inspect":
         if not name:
             console.print("[red]Usage: forge adapters inspect <adapterId>[/red]"); raise typer.Exit(1)
         ad = f["adapters"].get(name)
         if not ad: console.print(f"[red]Adapter not found: {name}[/red]"); raise typer.Exit(1)
-        console.print_json(json.dumps(ad.capability.__dict__, indent=2))
+        detail = dict(ad.capability.__dict__)
+        rec = f["capability_states"].get(name)
+        if rec:
+            detail["capabilityState"] = rec.state
+            detail["stateHistory"] = [t.__dict__ for t in rec.state_history]
+            if rec.demotion_reason:
+                detail["demotionReason"] = rec.demotion_reason
+        console.print_json(json.dumps(detail, indent=2))
 
 @app.command("matrix")
 def matrix():
@@ -109,6 +118,7 @@ def build(
     type_: str = typer.Option("Dataset", "--type", "-t", help="artifact type"),
     target: str = typer.Option(None, "--target", help="adapter id override"),
     output: str = typer.Option(None, "--output", "-o", help="output file"),
+    allow_simulation: bool = typer.Option(False, "--allow-simulation", help="explicitly permit a SIMULATION_TOKEN adapter (non-production output)"),
 ):
     f = _forge()
     # Choose inlineData appropriate to type/format for deterministic demo
@@ -132,8 +142,25 @@ def build(
         adapter = f["adapters"].resolve(spec.type, spec.format)
         if not adapter:
             console.print(f"[red]No adapter for {spec.type} -> {spec.format}[/red]"); raise typer.Exit(1)
+        # P0/P2 capability freeze: SIMULATION_TOKEN adapters fail closed here.
+        # The only way through is the explicitly named simulation pathway.
+        cap_state = None
+        cap_reason = None
+        rec = f["capability_states"].get(adapter.id)
+        if rec:
+            cap_state = rec.state
+            cap_reason = rec.demotion_reason
+        if cap_state == "SIMULATION_TOKEN" and not allow_simulation:
+            console.print(f"[red]BLOCKED: adapter {adapter.id} is SIMULATION_TOKEN, not a production capability.[/red]")
+            if cap_reason:
+                console.print(f"[yellow]{cap_reason}[/yellow]")
+            console.print("[yellow]This output would be a placeholder/token, not a genuine artifact.[/yellow]")
+            console.print("[dim]Re-run with --allow-simulation to explicitly accept non-production output.[/dim]")
+            raise typer.Exit(2)
         result = await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode": "portable", "dryRun": False, "permissions": ["read","write"]})
-        info = {"artifactId": spec.id, "type": spec.type, "format": spec.format, "adapterId": result["manifest"].adapterId, "adapterVersion": result["manifest"].adapterVersion, "outputHash": result["manifest"].outputHash, "verification": result["verification"].status, "receiptId": result["receipt"].receiptId, "bytesLength": len(result["bytes"])}
+        info = {"artifactId": spec.id, "type": spec.type, "format": spec.format, "adapterId": result["manifest"].adapterId, "adapterVersion": result["manifest"].adapterVersion, "capabilityState": cap_state, "outputHash": result["manifest"].outputHash, "verification": result["verification"].status, "receiptId": result["receipt"].receiptId, "bytesLength": len(result["bytes"])}
+        if cap_state == "SIMULATION_TOKEN":
+            info["simulationWarning"] = "SIMULATION_TOKEN output: placeholder/token, NOT a production artifact"
         console.print(Panel(json.dumps(info, indent=2), title=f"Forge Build — {artifact_id}", border_style="green"))
         if output:
             Path(output).write_bytes(result["bytes"])
