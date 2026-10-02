@@ -21,7 +21,8 @@ jobs:
         run: cargo install cargo-deny
 
       - name: Run Cargo Deny Audit
-        run: cargo deny --log-level warn check advisories
+        working-directory: cabdriver
+        run: cargo deny --log-level warn --config ../deny.toml check advisories
 
   python-audit:
     runs-on: ubuntu-latest

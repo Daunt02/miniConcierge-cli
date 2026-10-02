@@ -1,9 +1,9 @@
-use std::fs;
-use std::path::Path;
-use crate::manifest::Manifest;
-use crate::receipt::Receipt;
 use crate::capsule::SealedCapsule;
 use crate::crypto::load_verifying_key;
+use crate::manifest::Manifest;
+use crate::receipt::Receipt;
+use std::fs;
+use std::path::Path;
 
 pub fn execute(
     manifest_path: &str,
@@ -15,8 +15,8 @@ pub fn execute(
     if !manifest_file.exists() {
         return Err(format!("Manifest file not found: '{}'", manifest_path));
     }
-    let manifest_content = fs::read_to_string(manifest_file)
-        .map_err(|e| format!("Failed to read manifest: {}", e))?;
+    let manifest_content =
+        fs::read_to_string(manifest_file).map_err(|e| format!("Failed to read manifest: {}", e))?;
     let manifest: Manifest = serde_json::from_str(&manifest_content)
         .map_err(|e| format!("Invalid manifest JSON: {}", e))?;
 
@@ -24,8 +24,8 @@ pub fn execute(
     if !receipt_file.exists() {
         return Err(format!("Receipt file not found: '{}'", receipt_path));
     }
-    let receipt_content = fs::read_to_string(receipt_file)
-        .map_err(|e| format!("Failed to read receipt: {}", e))?;
+    let receipt_content =
+        fs::read_to_string(receipt_file).map_err(|e| format!("Failed to read receipt: {}", e))?;
     let receipt: Receipt = serde_json::from_str(&receipt_content)
         .map_err(|e| format!("Invalid receipt JSON: {}", e))?;
 

@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::capsule::SealedCapsule;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct DiffReport {
@@ -17,8 +17,18 @@ pub fn diff_capsules(a: &SealedCapsule, b: &SealedCapsule) -> DiffReport {
     let manifest_id_changed = a.manifest.id != b.manifest.id;
     let manifest_version_changed = a.manifest.version != b.manifest.version;
 
-    let a_nodes: std::collections::HashSet<String> = a.manifest.nodes.iter().map(|n| n.id().to_string()).collect();
-    let b_nodes: std::collections::HashSet<String> = b.manifest.nodes.iter().map(|n| n.id().to_string()).collect();
+    let a_nodes: std::collections::HashSet<String> = a
+        .manifest
+        .nodes
+        .iter()
+        .map(|n| n.id().to_string())
+        .collect();
+    let b_nodes: std::collections::HashSet<String> = b
+        .manifest
+        .nodes
+        .iter()
+        .map(|n| n.id().to_string())
+        .collect();
 
     let nodes_removed: Vec<String> = a_nodes.difference(&b_nodes).cloned().collect();
     let nodes_added: Vec<String> = b_nodes.difference(&a_nodes).cloned().collect();
@@ -47,12 +57,21 @@ pub fn print_diff(report: &DiffReport) {
     println!(" miniConcierge Sealed Capsule Diff Report                    ");
     println!("============================================================");
     println!("Manifest ID changed       : {}", report.manifest_id_changed);
-    println!("Manifest Version changed  : {}", report.manifest_version_changed);
+    println!(
+        "Manifest Version changed  : {}",
+        report.manifest_version_changed
+    );
     println!("Nodes Added               : {:?}", report.nodes_added);
     println!("Nodes Removed             : {:?}", report.nodes_removed);
     println!("Edges Configuration change: {}", report.edges_changed);
     println!("Execution Trace Hash drift: {}", report.trace_hash_changed);
-    println!("Key Fingerprint change    : {}", report.key_fingerprint_changed);
-    println!("Correlation ID changed    : {}", report.correlation_id_changed);
+    println!(
+        "Key Fingerprint change    : {}",
+        report.key_fingerprint_changed
+    );
+    println!(
+        "Correlation ID changed    : {}",
+        report.correlation_id_changed
+    );
     println!("============================================================");
 }
