@@ -1,6 +1,6 @@
 use crate::manifest::{Manifest, Node};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use chrono::{Utc, DateTime};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
