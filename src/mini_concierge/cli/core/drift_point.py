@@ -146,7 +146,7 @@ class ReplayReport(BaseModel):
     determinism_level: str = "full"  # full | legacy-v2.35
     nodes_replayed: int = 0
 
-    def evaluate(self) -> "ReplayReport":
+    def evaluate(self) -> ReplayReport:
         """Recompute status from drift points (drift must never be generic)."""
         real = [dp for dp in self.drift_points if dp.is_drift() or (dp.expected_hash == "" and dp.actual_hash != "")]
         self.status = "DRIFT" if real else "PASS"

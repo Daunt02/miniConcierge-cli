@@ -12,11 +12,11 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 # Immutable registry of frozen templates. Keys are payload types; each value is
 # a PAC-pipe template string using ``{placeholders}`` for substitution.
-FROZEN_TEMPLATES: Dict[str, str] = {
+FROZEN_TEMPLATES: dict[str, str] = {
     "kairos": (
         "Component {component} executed operation {operation} with potential "
         "{potential} against threshold {threshold}."
@@ -54,7 +54,7 @@ class RenderedPrompt:
     version: str = TEMPLATE_VERSION
     template_hash: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "text": self.text,
             "template_key": self.template_key,
@@ -67,7 +67,7 @@ def _template_hash(template: str) -> str:
     return hashlib.sha256(template.encode("utf-8")).hexdigest()
 
 
-def render_prompt(payload_type: str, fields: Dict[str, Any]) -> RenderedPrompt:
+def render_prompt(payload_type: str, fields: dict[str, Any]) -> RenderedPrompt:
     """Deterministically render a frozen template for a payload type.
 
     Args:
@@ -81,7 +81,7 @@ def render_prompt(payload_type: str, fields: Dict[str, Any]) -> RenderedPrompt:
     template_key = payload_type if payload_type in FROZEN_TEMPLATES else "default"
     template = FROZEN_TEMPLATES[template_key]
 
-    safe_fields: Dict[str, str] = {}
+    safe_fields: dict[str, str] = {}
     for name in fields:
         val = fields[name]
         safe_fields[name] = val if isinstance(val, str) else json.dumps(val, sort_keys=True)
@@ -94,7 +94,7 @@ def render_prompt(payload_type: str, fields: Dict[str, Any]) -> RenderedPrompt:
     )
 
 
-def _substitute(template: str, fields: Dict[str, str]) -> str:
+def _substitute(template: str, fields: dict[str, str]) -> str:
     """Replace ``{name}`` placeholders, leaving unknown ones deterministic."""
     out = template
     for name, value in fields.items():
@@ -108,7 +108,7 @@ def _substitute(template: str, fields: Dict[str, str]) -> str:
     return out
 
 
-def registry_snapshot() -> Dict[str, Any]:
+def registry_snapshot() -> dict[str, Any]:
     """Snapshot of the template registry (version + per-key hashes)."""
     return {
         "version": TEMPLATE_VERSION,

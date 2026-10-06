@@ -1,9 +1,13 @@
 from __future__ import annotations
-import json
+
 import hashlib
+import json
 from datetime import datetime, timezone
-from mini_concierge.cli.core.dag_ir import ExecutionDag
+from typing import Any
+
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.dag_ir import ExecutionDag
+
 
 class DigestCapsule:
     @staticmethod
@@ -40,13 +44,13 @@ class DigestCapsule:
         # Manifest hash captures the core identity of the execution run
         serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         manifest_hash = hashlib.sha256(serialized.encode('utf-8')).hexdigest()
-        
+
         payload["manifestHash"] = manifest_hash
-        
+
         # Cryptographic seal
         final_serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["signature"] = sign_payload(final_serialized.encode('utf-8'), key_path=key_path)
-        
+
         return payload
 
     @staticmethod
@@ -54,7 +58,7 @@ class DigestCapsule:
         """Verifies the integrity of a sealed Digest Capsule."""
         payload_to_verify = capsule.copy()
         sig = payload_to_verify.pop("signature", "")
-        
+
         serialized = json.dumps(payload_to_verify, sort_keys=True, separators=(',', ':'))
         return verify_payload(serialized.encode('utf-8'), sig, public_key_path=public_key_path)
 
@@ -127,11 +131,11 @@ class DossierCapsule:
                 "nodes": [node.dict() if hasattr(node, "dict") else (node.model_dump() if hasattr(node, "model_dump") else (node.to_dict() if hasattr(node, "to_dict") else node)) for node in dag.nodes] if hasattr(dag, "nodes") else []
             }
         })
-        
+
         # Update manifest hash & signature with the full payload
         serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["manifestHash"] = hashlib.sha256(serialized.encode('utf-8')).hexdigest()
-        
+
         # Cryptographic seal
         final_serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["signature"] = sign_payload(final_serialized.encode('utf-8'), key_path=key_path)

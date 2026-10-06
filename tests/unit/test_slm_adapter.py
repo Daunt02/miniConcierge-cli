@@ -1,6 +1,8 @@
 import pytest
+
 from miniSLM.encoder import SemanticEncoder
-from miniSLM.mcp_client import MCPClient, EffectLattice
+from miniSLM.mcp_client import MCPClient
+
 
 def test_encoder_determinism():
     encoder = SemanticEncoder(dimension=10000)
@@ -28,11 +30,11 @@ def test_mcp_client_permission_denied():
 def test_mcp_client_stochastic_isolation():
     # Test stochastic isolation logic
     client = MCPClient(command=None, effect_ceiling="DETERMINISTIC")
-    
+
     # Running a deterministic tool should succeed
     res = client.execute_tool("pure_add", {"a": 1, "b": 2}, tool_effect="DETERMINISTIC")
     assert res["result"]["status"] == "SUCCESS"
-    
+
     # Running a stochastic tool in deterministic ceiling must raise ValueError
     with pytest.raises(ValueError):
         client.execute_tool("random_sample", {}, tool_effect="STOCHASTIC")

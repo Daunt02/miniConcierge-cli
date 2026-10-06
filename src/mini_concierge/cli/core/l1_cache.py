@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Any
 
-from mini_concierge.cli.core.event_log import EventLog, EventType, LogEvent
 from mini_concierge.cli.core.drift_point import DriftCategory, DriftPoint
+from mini_concierge.cli.core.event_log import EventLog, EventType, LogEvent
 from mini_concierge.cli.core.evidence_index import EvidenceEntry, EvidenceIndex
 
 
@@ -64,9 +64,9 @@ class L1Cache:
     """
 
     def __init__(self) -> None:
-        self._records: Dict[str, TubRecord] = {}
+        self._records: dict[str, TubRecord] = {}
         self._index = EvidenceIndex()
-        self._event_log: Optional[EventLog] = None
+        self._event_log: EventLog | None = None
 
     def attach_event_log(self, event_log: EventLog) -> None:
         """Attach the authoritative EventLog for reads/rebuild."""
@@ -100,7 +100,7 @@ class L1Cache:
             )
         )
 
-    def get(self, tenant_id: str, tub_id: str) -> Optional[TubRecord]:
+    def get(self, tenant_id: str, tub_id: str) -> TubRecord | None:
         """Authoritative read: consult in-memory projection (from EventLog)."""
         return self._records.get((tenant_id, tub_id))
 
@@ -152,14 +152,14 @@ def rebuild_state_from_eventlog(event_log: EventLog) -> L1Cache:
     return cache
 
 
-def compare_states(expected: L1Cache, actual: L1Cache) -> List[DriftPoint]:
+def compare_states(expected: L1Cache, actual: L1Cache) -> list[DriftPoint]:
     """Compare two L1 cache states, returning typed MEMORY DriftPoints.
 
     A drift is flagged when a record present in ``expected`` is missing or
     differs in ``actual`` (or vice versa). Non-empty drift points indicate a
     deterministic-replay violation.
     """
-    drifts: List[DriftPoint] = []
+    drifts: list[DriftPoint] = []
     expected_hash = expected.state_hash()
     actual_hash = actual.state_hash()
     if expected_hash == actual_hash:

@@ -3,7 +3,7 @@ CLI Core Bridge for miniSLM Adapter
 Exposes instance singleton and convenient CLI helpers for miniSLM operations.
 """
 
-from typing import Optional, Dict, Any, List
+from typing import Any, Optional
 
 from mini_concierge.cli.core.gemma3_profile import Gemma3Profile, detect_gemma3_profile
 from mini_concierge.cli.core.l1_cache import L1Cache
@@ -21,7 +21,7 @@ except ImportError:  # pragma: no cover
             return {"fallback": f"dossier for {prompt}"}
         def run(self, prompt: str) -> str:
             return f"[fallback] response for {prompt}"
-        def get_health(self) -> Dict[str, Any]:
+        def get_health(self) -> dict[str, Any]:
             return {"status": "healthy", "stats": {"corpusSize": 0}}
     SLMAdapter = _FallbackAdapter
 
@@ -53,7 +53,7 @@ def get_l1_cache() -> L1Cache:
     return _GLOBAL_L1_CACHE
 
 
-def get_slm_health(model_id: str = "gemma3-1b") -> Dict[str, Any]:
+def get_slm_health(model_id: str = "gemma3-1b") -> dict[str, Any]:
     """Return a hardened health report including the Gemma3 runtime profile.
 
     v2.36.2 (A1): ``slm health`` must report ``runtime=gemma3`` and the exact
@@ -69,9 +69,9 @@ def get_slm_health(model_id: str = "gemma3-1b") -> Dict[str, Any]:
     return base
 
 
-def generate_core(prompt: Optional[str] = None) -> Dict[str, Any]:
+def generate_core(prompt: Optional[str] = None) -> dict[str, Any]:
     return get_slm_adapter().generate_core(prompt=prompt)
 
-def generate_dossier(prompt: Optional[str] = None) -> Dict[str, Any]:
+def generate_dossier(prompt: Optional[str] = None) -> dict[str, Any]:
     return get_slm_adapter().generate_dossier(prompt=prompt)
 

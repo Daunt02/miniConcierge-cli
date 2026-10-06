@@ -5,27 +5,29 @@ Covers: compile_tubz_artifact, inspect_tubz_geometry
 """
 from __future__ import annotations
 
-import zipfile
 import json
-import pytest
+import zipfile
 from pathlib import Path
+
+import pytest
 
 from mini_concierge.cli.core.build_engine import compile_tubz_artifact, inspect_tubz_geometry
 from mini_concierge.cli.exceptions import SandboxError
+
 
 def test_compile_tubz_artifact_success(tmp_path):
     """Compiling a valid directory builds a sealed .tubz artifact containing a manifest."""
     src = tmp_path / "src_dir"
     src.mkdir()
     (src / "dummy.txt").write_text("Hello World", encoding="utf-8")
-    
+
     result = compile_tubz_artifact(str(src), "1.0.0")
     out_path = Path(result["output_path"])
-    
+
     assert out_path.exists()
     assert result["build_duration_sec"] >= 0
     assert "manifest" in result
-    
+
     # Check WORM manifest keys inside ZIP
     with zipfile.ZipFile(out_path, "r") as z:
         assert "TUB_MANIFEST.json" in z.namelist()
@@ -43,10 +45,10 @@ def test_inspect_tubz_geometry_success(tmp_path):
     src = tmp_path / "src_dir"
     src.mkdir()
     (src / "run.py").write_text("pass", encoding="utf-8")
-    
+
     comp_res = compile_tubz_artifact(str(src), "2.0.0")
     tubz_file = comp_res["output_path"]
-    
+
     inspection = inspect_tubz_geometry(tubz_file)
     assert "manifest" in inspection
     assert "geometry" in inspection

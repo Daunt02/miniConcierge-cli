@@ -2,10 +2,12 @@
 CLI namespace commands for miniSLM (Local Semantic Encoder & Adapter) operations.
 """
 
-import typer
 import json
+
+import typer
 from rich.console import Console
 from rich.panel import Panel
+
 from mini_concierge.cli.core.slm_adapter import get_slm_adapter, get_slm_health
 
 app = typer.Typer(
@@ -90,6 +92,7 @@ def calibrate_cmd(
     produces a different calibration signature.
     """
     import hashlib
+
     from mini_concierge.cli.core.tub_config import TubConfig
 
     # Deterministic calibration signature binding the frozen vocab version and

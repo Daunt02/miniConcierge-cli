@@ -1,9 +1,9 @@
-import pytest
-from mini_concierge.cli.core.slm_adapter import generate_core, generate_dossier
-from mini_concierge.cli.core.alpomega import IntentParser, CheckpointGate, DigestCapsule
+from mini_concierge.cli.core.alpomega import CheckpointGate, DigestCapsule, IntentParser
 from mini_concierge.cli.core.dag_compiler import compile_intent
-from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
 from mini_concierge.cli.core.dag_replay import execute_dag_replay
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
+from mini_concierge.cli.core.slm_adapter import generate_core, generate_dossier
+
 
 def test_slm_pass_a_core_generation():
     core = generate_core(prompt="Canonical Architecture Sync")

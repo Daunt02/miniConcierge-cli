@@ -1,15 +1,16 @@
-import typer
 import json
 import shutil
-from mini_concierge.cli.core.dag_ir import ExecutionDag
-from mini_concierge.cli.core.exceptions import IntegrityError
+from pathlib import Path
+
+import typer
 from rich.console import Console
 from rich.table import Table
-from pathlib import Path
-from mini_concierge.cli.core.dag_compiler import compile_intent
-from mini_concierge.cli.core.dag_ir import DagValidator
-from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+
 from mini_concierge.cli.core.cab_driver import PortalParser
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_ir import DagValidator, ExecutionDag
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
+from mini_concierge.cli.core.exceptions import IntegrityError
 
 app = typer.Typer(help="Manage planning DAG graphs and compliance sealing")
 console = Console()
@@ -25,7 +26,7 @@ def _load_and_verify_capsule(capsule_file: str, key: str | None) -> dict:
     path = Path(capsule_file)
     if not path.exists():
         raise FileNotFoundError(capsule_file)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         capsule = json.load(f)
     if not verify_capsule_signature(capsule, public_key_path=key):
         raise IntegrityError(
@@ -51,11 +52,11 @@ def lint(
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(config_dict, f, indent=2)
 
-        console.print(f"[bold green][OK] Portal parameters are valid. Written to portal_config.json[/bold green]")
+        console.print("[bold green][OK] Portal parameters are valid. Written to portal_config.json[/bold green]")
         console.print(f"[bold cyan]Config Hash:[/bold cyan] {config_hash}")
     except Exception as e:
         console.print(f"[bold red]✖ Lint failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("compile")
@@ -72,7 +73,6 @@ def compile_cmd(
     try:
         if provider == "node":
             import subprocess
-            import sys
             node_cli = str(Path(__file__).parent.parent.parent / "node_implementation" / "dist" / "cli.js")
             res = subprocess.run(
                 ["node", node_cli, "compile", "--intent", intent, "--out", out_file],
@@ -89,7 +89,7 @@ def compile_cmd(
             console.print(f"[bold green][OK] DAG compiled successfully and written to {out_file}[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] DAG compilation failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("seal")
 def seal_cmd(
@@ -105,7 +105,7 @@ def seal_cmd(
     if not path.exists():
         console.print(f"[bold red][ERROR] Plan file {plan_file} not found.[/bold red]")
         raise typer.Exit(code=1)
-        
+
     try:
         # Prefer local Python sealer when Node CLI is not present.
         node_cli = Path(__file__).parent.parent.parent / "node_implementation" / "dist" / "cli.js"
@@ -128,7 +128,7 @@ def seal_cmd(
             console.print(f"[bold green][OK] Signed capsule successfully created at {out_file}[/bold green]")
         else:
             # Local Python sealing path
-            with open(plan_file, "r", encoding="utf-8") as f:
+            with open(plan_file, encoding="utf-8") as f:
                 plan_json = json.load(f)
 
             # Validate and construct ExecutionDag
@@ -141,7 +141,7 @@ def seal_cmd(
             console.print(f"[bold green][OK] Signed capsule successfully created at {out_file}[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Sealing failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("replay")
 def replay_cmd(
@@ -170,7 +170,7 @@ def replay_cmd(
                 args.extend(["--key", resolved_key])
             res = subprocess.run(args, capture_output=True, text=True)
             if res.returncode != 0:
-                console.print(f"[bold red][WARNING] INTEGRITY DRIFT: Capsule replay failed![/bold red]")
+                console.print("[bold red][WARNING] INTEGRITY DRIFT: Capsule replay failed![/bold red]")
                 raise typer.Exit(code=1)
             console.print("[bold green][OK] Signature is VALID. Zero drift detected in payload structure.[/bold green]")
         else:
@@ -187,16 +187,16 @@ def replay_cmd(
                     console.print(f"- Node {r['nodeId']}: run_id={r['run_id']}")
             except Exception as e:
                 console.print(f"[bold red][ERROR] Replay execution failed: {e}[/bold red]")
-                raise typer.Exit(code=1)
+                raise typer.Exit(code=1) from e
     except IntegrityError as e:
         console.print(f"[bold red][ERROR] {e}[/bold red]")
-        raise typer.Exit(code=7)
+        raise typer.Exit(code=7) from e
     except FileNotFoundError:
         console.print(f"[bold red][ERROR] Capsule file {capsule_file} not found.[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
     except Exception as e:
         console.print(f"[bold red][ERROR] Replay check failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("auto-exec")
 def auto_exec_cmd(
@@ -219,7 +219,7 @@ def auto_exec_cmd(
         raise typer.Exit(code=1)
 
     try:
-        with open(capsule_file, "r", encoding="utf-8") as f:
+        with open(capsule_file, encoding="utf-8") as f:
             capsule = json.load(f)
 
         executor = DAGExecutor(dry_run=(dry_run or not force))
@@ -272,7 +272,7 @@ def auto_exec_cmd(
 
     except PermissionError as pe:
         console.print(f"[bold red][ERROR] Governance Rejection: {pe}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from pe
     except Exception as e:
         console.print(f"[bold red][ERROR] Auto-execution failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e

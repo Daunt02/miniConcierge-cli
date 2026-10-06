@@ -1,7 +1,7 @@
 use crate::manifest::{Manifest, Node};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ExecutionTrace {
@@ -17,6 +17,8 @@ pub struct TraceEntry {
     pub node_id: String,
     pub node_type: String,
     #[serde(skip_serializing)]
+    #[allow(dead_code)]
+    // retained intentionally: per-node wall-clock for the execution trace record
     pub timestamp: DateTime<Utc>,
     pub input_snapshot: String,
     pub output_snapshot: String,

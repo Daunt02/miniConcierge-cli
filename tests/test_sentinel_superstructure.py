@@ -4,34 +4,32 @@ Tests all 20 novel features across Pillars I - IV.
 """
 
 import os
-import pytest
 import tempfile
-import json
+
 from src.mini_concierge.sentinel import (
-    MicroMacroSealer,
-    HDCTrajectoryAuditor,
-    DeterministicKairosTrigger,
-    EmissionStateFreezer,
-    EDFTScorer,
-    TLCInvariantChecker,
+    AppendOnlyVaultLedger,
+    ArtifactLineageGraph,
     BoundaryIsolationEnforcer,
     BoundaryType,
-    S0ContractEnforcer,
-    PortalHandleActuator,
-    GovernanceCeiling,
-    IdempotencyRollbackManager,
-    DualControlGate,
-    HardBudgetMonitor,
-    MiniSLMVetoAuthority,
-    SchemaBoundExtractor,
-    SnapshotCitationAnchor,
-    ArtifactLineageGraph,
-    AppendOnlyVaultLedger,
-    ReplayInvarianceProver,
     CannedReplayEngine,
+    DeterministicKairosTrigger,
+    DualControlGate,
+    EDFTScorer,
+    EmissionStateFreezer,
+    GovernanceCeiling,
+    HardBudgetMonitor,
+    HDCTrajectoryAuditor,
+    IdempotencyRollbackManager,
+    MicroMacroSealer,
+    MiniSLMVetoAuthority,
+    PortalHandleActuator,
+    ReplayInvarianceProver,
+    S0ContractEnforcer,
+    SchemaBoundExtractor,
     SentinelSuperstructureEngine,
+    SnapshotCitationAnchor,
+    TLCInvariantChecker,
 )
-
 
 # --- Pillar I Tests ---
 

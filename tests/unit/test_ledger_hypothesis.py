@@ -1,6 +1,6 @@
 import pytest
+
 try:
-    import hypothesis
     from hypothesis import given, settings
     from hypothesis import strategies as st
 except ImportError:

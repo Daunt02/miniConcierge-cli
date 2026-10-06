@@ -1,11 +1,12 @@
 from typing import Optional
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
-from pathlib import Path
+from rich.table import Table
+
 from mini_concierge.cli.core.crypto import generate_geometry_hash
-from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
 from mini_concierge.utils import get_private_key_path
 
 app = typer.Typer(help="Manage Prompt Packs and WORM Capsules")
@@ -21,7 +22,7 @@ def pack_hash(target_dir: str = typer.Argument(..., help="Path to the directory 
         console.print(f"[bold green][OK] Geometry Poetry Hash Computed:[/bold green] {geo_hash}")
     except Exception as e:
         console.print(f"[bold red][ERROR] Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("publish")
 def pack_publish(
@@ -35,16 +36,16 @@ def pack_publish(
     try:
         manifest = seal_worm_capsule(source_dir, output_tubz, version)
         console.print("[bold blue][SEALED] WORM Capsule Successfully Sealed[/bold blue]")
-        
+
         table = Table("Key", "Value", show_header=True, header_style="bold magenta")
         for k, v in manifest.items():
             table.add_row(str(k), str(v))
-            
+
         console.print(table)
         console.print(f"[bold green][OK] Saved to:[/bold green] {output_tubz}")
     except Exception as e:
         console.print(f"[bold red][ERROR] Error during WORM sealing:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("extract")
 def pack_extract(
@@ -60,7 +61,7 @@ def pack_extract(
         console.print(f"[bold green][OK] ZERO DRIFT DETECTED.[/bold green] TUBz extracted successfully to [cyan]{dest_dir}[/cyan]")
     except Exception as e:
         console.print(f"[bold red][ERROR] INTEGRITY_DRIFT or Execution Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("verify")
 def pack_verify(

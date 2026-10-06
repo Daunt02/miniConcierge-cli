@@ -14,13 +14,15 @@ can stop it cleanly with Ctrl‑C.
 """
 
 import json
-import time
 import signal
-from pathlib import Path
+import time
 from datetime import datetime, timezone
+from pathlib import Path
+
 import click
 
 from ..utils import data_root
+
 # Attempt to import miniSLM adapter; provide fallback if unavailable
 try:
     from miniSLM.adapter import SLMAdapter
@@ -90,7 +92,7 @@ class HistorySimulator:
         try:
             return int(path.stem.split("_")[2])
         except (IndexError, ValueError):
-            raise RuntimeError(f"Unable to parse block index from {path.name}")
+            raise RuntimeError(f"Unable to parse block index from {path.name}") from None
 
     def _walk_chain(self, start_path: Path, depth: int) -> list[Path]:
         """Return list of block paths up to ``depth`` ancestors (including start)."""

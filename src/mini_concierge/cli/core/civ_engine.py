@@ -8,8 +8,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mini_concierge.cli.exceptions import LedgerError, VerificationError
 from mini_concierge.cli.core.crypto import sign_payload
+from mini_concierge.cli.exceptions import LedgerError, VerificationError
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 
@@ -77,7 +77,7 @@ def deontic_pre_flight(target_path: str) -> bool:
     if not target.exists():
         raise VerificationError(f"Deontic engine cannot verify {target_path}: File not found.")
 
-    with open(target, 'r', encoding='utf-8') as f:
+    with open(target, encoding='utf-8') as f:
         content = f.read()
 
     # Skip verification if file is an internal HVM module
@@ -111,7 +111,7 @@ def generate_compliance_receipt(run_id: str) -> dict[str, Any]:
     if revert_path.exists():
         raise VerificationError(f"Compliance Failed: Run {run_id} has been mathematically reverted. Cannot certify.")
 
-    with open(trace_path, "r", encoding="utf-8") as f:
+    with open(trace_path, encoding="utf-8") as f:
         trace: dict[str, Any] = json.load(f)
 
     if trace.get("status") != "COMPLETED":

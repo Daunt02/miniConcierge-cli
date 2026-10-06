@@ -11,8 +11,9 @@ so that a rebuild from the EventLog can reconstruct the index exactly.
 from __future__ import annotations
 
 import bisect
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any
 
 
 @dataclass
@@ -45,8 +46,8 @@ class EvidenceIndex:
     """
 
     def __init__(self) -> None:
-        self._entries: List[Tuple[str, str, int, EvidenceEntry]] = []
-        self._tenants: Dict[str, int] = {}
+        self._entries: list[tuple[str, str, int, EvidenceEntry]] = []
+        self._tenants: dict[str, int] = {}
 
     # -- mutation ---------------------------------------------------------
     def add(self, entry: EvidenceEntry) -> None:
@@ -60,8 +61,8 @@ class EvidenceIndex:
 
     # -- queries ----------------------------------------------------------
     def query(
-        self, tenant_id: str, tub_id: Optional[str] = None
-    ) -> List[EvidenceEntry]:
+        self, tenant_id: str, tub_id: str | None = None
+    ) -> list[EvidenceEntry]:
         """Return all TUB_WRITE evidence for a tenant (optionally a tub)."""
         if tub_id is None:
             lo = (tenant_id, "", -1)
@@ -79,7 +80,7 @@ class EvidenceIndex:
 
     def get_latest(
         self, tenant_id: str, tub_id: str
-    ) -> Optional[EvidenceEntry]:
+    ) -> EvidenceEntry | None:
         """Return the most recent evidence entry for a (tenant, tub)."""
         results = self.query(tenant_id, tub_id)
         return results[-1] if results else None
@@ -97,7 +98,7 @@ class EvidenceIndex:
         return len(self._entries)
 
     # -- serialization / replay ------------------------------------------
-    def to_dicts(self) -> List[Dict[str, Any]]:
+    def to_dicts(self) -> list[dict[str, Any]]:
         """Serialize all entries as plain dicts (for persistence / replay)."""
         return [
             {
@@ -112,7 +113,7 @@ class EvidenceIndex:
         ]
 
     @classmethod
-    def from_dicts(cls, rows: List[Dict[str, Any]]) -> "EvidenceIndex":
+    def from_dicts(cls, rows: list[dict[str, Any]]) -> EvidenceIndex:
         """Rebuild an index from serialized dicts (deterministic replay)."""
         idx = cls()
         for row in rows:

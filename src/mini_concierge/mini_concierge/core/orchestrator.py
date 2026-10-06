@@ -7,23 +7,24 @@ class with stub methods that can be expanded later.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from mini_concierge.core.alpomega_engine import ALPOmegaEngine, Node, ValidationException
+
 
 class Orchestrator:
     """
     Central façade for LLM/agent execution, now secured with ALPOmega compliance.
     """
 
-    def __init__(self, config: Dict[str, Any] | None = None) -> None:
+    def __init__(self, config: dict[str, Any] | None = None) -> None:
         self.config = config or {}
         self.engine = ALPOmegaEngine(
             budget_limit=self.config.get("budget_limit", 100.0),
             max_time_ms=self.config.get("max_time_ms", 5000)
         )
 
-    def run_intent(self, intent: str, portal_name: str = "miniConcierge v2.35 ScrapeAllowed + ToolsAllowed", **kwargs: Any) -> Dict[str, Any]:
+    def run_intent(self, intent: str, portal_name: str = "miniConcierge v2.35 ScrapeAllowed + ToolsAllowed", **kwargs: Any) -> dict[str, Any]:
         """
         Execute a user intent securely via the ALPOmega engine, validated by IntakeV2.
         """
@@ -32,14 +33,14 @@ class Orchestrator:
             from mini_concierge.core.intake import IntakeV2
             intake = IntakeV2(portal_name, intent)
             plan = intake.build_plan_graph()
-            
+
             # Map IntakeV2 plan to ALPOmega nodes
             nodes = [Node(**d) for d in plan.get("nodes", [])]
-            
+
             # C2 Validation and Execution (ALPOmega)
             capsule_path = self.engine.run_dag(nodes, expected_dag_hash=plan.get("dag_hash"))
             return {
-                "result": f"Executed via ALPOmega", 
+                "result": "Executed via ALPOmega",
                 "capsule": capsule_path,
                 "metadata": {"status": "success", "trace": self.engine.execution_trace}
             }
@@ -56,7 +57,7 @@ class Orchestrator:
                 "metadata": {"status": "error", "error": str(e)}
             }
 
-    def plan_dag(self, description: str, portal_name: str = "miniConcierge v2.35 ScrapeAllowed + ToolsAllowed") -> List[Dict[str, Any]]:
+    def plan_dag(self, description: str, portal_name: str = "miniConcierge v2.35 ScrapeAllowed + ToolsAllowed") -> list[dict[str, Any]]:
         """
         Generate a DAG (directed‑acyclic graph) representation.
         C0 and C1 rules enforced.

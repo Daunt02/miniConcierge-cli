@@ -6,9 +6,7 @@ Covers: status, route, help, explain, inspect, educate, translate, create
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
 from mini_concierge.cli.commands.cab import app

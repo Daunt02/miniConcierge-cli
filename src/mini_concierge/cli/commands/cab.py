@@ -53,10 +53,14 @@ def _parse_portal(portal_name: str) -> PortalConfig:
 
 def _flags_str(config: PortalConfig) -> str:
     flags = []
-    if config.chat_only:     flags.append("ChatOnly")
-    if config.web_allowed:   flags.append("WebAllowed")
-    if config.tools_allowed: flags.append("ToolsAllowed")
-    if config.scrape_allowed: flags.append("ScrapeAllowed")
+    if config.chat_only:
+        flags.append("ChatOnly")
+    if config.web_allowed:
+        flags.append("WebAllowed")
+    if config.tools_allowed:
+        flags.append("ToolsAllowed")
+    if config.scrape_allowed:
+        flags.append("ScrapeAllowed")
     return ", ".join(flags) if flags else "—"
 
 
@@ -502,7 +506,7 @@ def cab_translate(
 
 @app.command("create")
 def cab_create(
-    output: Path = typer.Option(
+    output: Path = typer.Option(  # noqa: B008 -- typer.Option in defaults is the documented typer API
         Path("portal_config.json"),
         "--output", "-o",
         help="Path to write the serialized portal_config.json",
@@ -530,11 +534,16 @@ def cab_create(
         transact       = typer.confirm("Transact?      (ledger write authority)", default=False)
 
     flags: list[str] = []
-    if chat_only:      flags.append("ChatOnly")
-    if web_allowed:    flags.append("WebAllowed")
-    if tools_allowed:  flags.append("ToolsAllowed")
-    if scrape_allowed: flags.append("ScrapeAllowed")
-    if transact:       flags.append("Transact")
+    if chat_only:
+        flags.append("ChatOnly")
+    if web_allowed:
+        flags.append("WebAllowed")
+    if tools_allowed:
+        flags.append("ToolsAllowed")
+    if scrape_allowed:
+        flags.append("ScrapeAllowed")
+    if transact:
+        flags.append("Transact")
 
     canonical = f"miniConcierge v{ver} " + (" + ".join(flags) if flags else "ChatOnly")
     config = PortalParser.parse(canonical)

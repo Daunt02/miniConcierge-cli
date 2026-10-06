@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, asdict, field
-from typing import Any, Dict
+from dataclasses import asdict, dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class TubConfig:
     overflow_gamma: float = 0.1
     context_window: int = 8192
 
-    def canonical_dict(self) -> Dict[str, Any]:
+    def canonical_dict(self) -> dict[str, Any]:
         """Return a canonical, sorted dict for hashing."""
         return dict(sorted(asdict(self).items()))
 
@@ -52,7 +52,7 @@ class TubConfig:
         return hashlib.sha256(raw).hexdigest()
 
 
-def canonical_config_hash(config: Dict[str, Any]) -> str:
+def canonical_config_hash(config: dict[str, Any]) -> str:
     """Compute a canonical SHA-256 from an arbitrary config mapping.
 
     Accepts a plain dict (eg. from a CLI or config file) and produces the same
@@ -67,7 +67,7 @@ def default_tub_config() -> TubConfig:
     return TubConfig()
 
 
-def config_hash_from_dict(config: Dict[str, Any]) -> str:
+def config_hash_from_dict(config: dict[str, Any]) -> str:
     """Build a :class:`TubConfig` from a partial dict and hash it.
 
     Unknown or missing keys fall back to the dataclass defaults, ensuring the

@@ -1,8 +1,10 @@
-import typer
 import json
 from pathlib import Path
+
+import typer
 from rich.console import Console
 from rich.panel import Panel
+
 from mini_concierge.cli.core.cab_driver import PortalParser
 
 app = typer.Typer(help="Interactive Portal builder and Naming configuration wizard")
@@ -22,11 +24,11 @@ def create_portal():
     # Prompts
     ver = typer.prompt("Portal Version (e.g. 2.35, 2.32)", default="2.35")
     chat_only = typer.confirm("Is this a ChatOnly portal?", default=True)
-    
+
     web_allowed = False
     tools_allowed = False
     scrape_allowed = False
-    
+
     if not chat_only:
         web_allowed = typer.confirm("Enable WebAccess (WebAllowed)?", default=False)
         tools_allowed = typer.confirm("Enable local tools execution (ToolsAllowed)?", default=False)
@@ -57,11 +59,11 @@ def create_portal():
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(config_dict, f, indent=2)
 
-        console.print(f"[bold green]✔ Portal Config compiled and written to portal_config.json[/bold green]")
+        console.print("[bold green]✔ Portal Config compiled and written to portal_config.json[/bold green]")
         console.print(f"[bold cyan]Config SHA-256 Hash:[/bold cyan] {config_hash}")
     except Exception as e:
         console.print(f"[bold red]✖ Wizard Compilation Failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("trace-reflex")
 def trace_reflex_cmd(
@@ -86,13 +88,13 @@ def guide_portal():
     """
     Step-by-step interactive walk-through of the entire miniConcierge workflow for beginners.
     """
-    import os
-    import tempfile
     import shutil
+    import tempfile
+
     from rich.table import Table
-    from rich.markdown import Markdown
-    from mini_concierge.cli.core.alpomega import CheckpointGate, DigestCapsule, IntentParser
-    from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+
+    from mini_concierge.cli.core.alpomega import CheckpointGate, IntentParser
+    from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
     from mini_concierge.cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
 
     console.print(Panel(
@@ -113,10 +115,10 @@ def guide_portal():
     flags = ["ChatOnly"] if chat_only else ["ToolsAllowed"]
     canonical_name = f"miniConcierge v{ver} " + " + ".join(flags)
     config = PortalParser.parse(canonical_name)
-    
+
     console.print(f"✔ Portal Name parsed: [cyan]{canonical_name}[/cyan]")
     console.print(f"  Ceiling permissions set to: [magenta]{config.effect_ceiling}[/magenta]\n")
-    
+
     if not typer.confirm("Proceed to Step 2 (Intent Compilation & Gates)?"):
         return
 
@@ -148,18 +150,18 @@ def guide_portal():
         "A WORM (Write-Once-Read-Many) capsule packages files into a secure, signed zip.\n"
         "We will create a dummy script and package it."
     )
-    
+
     tmp_src = tempfile.mkdtemp()
     tmp_out_dir = tempfile.mkdtemp()
     capsule_path = Path(tmp_out_dir) / "onboarding_test.tubz"
     try:
         script_file = Path(tmp_src) / "app.py"
         script_file.write_text("print('Executing sealed task inside the HVM Sandbox successfully!')\n", encoding="utf-8")
-        
+
         # Seal capsule
         seal_worm_capsule(tmp_src, str(capsule_path), "1.0-0")
         console.print(f"✔ Capsule successfully sealed and written to: [cyan]{capsule_path.name}[/cyan]")
-        
+
         if not typer.confirm("Proceed to Step 4 (HVM Sandbox Execution)?"):
             return
 
@@ -169,12 +171,12 @@ def guide_portal():
             "We extract the WORM capsule into an isolated environment and run it,\n"
             "creating a tamper-evident audit trace."
         )
-        
+
         # Extract and run
         extract_dir = tempfile.mkdtemp()
         extract_tubz(str(capsule_path), extract_dir)
         target_script = Path(extract_dir) / "payload" / "app.py"
-        
+
         run_id = execute_sandboxed(str(target_script))
         console.print(f"✔ Executed sandbox run with ID: [cyan]{run_id}[/cyan]")
 
@@ -184,7 +186,7 @@ def guide_portal():
         # --- STEP 5: LEDGER AUDIT ---
         console.print("\n[bold yellow]Step 5: Verifying Ledger Trace[/bold yellow]")
         console.print("Let's query the secure audit ledger to verify execution integrity.")
-        
+
         trace = get_forensic_trace(run_id)
         if trace:
             console.print(Panel(
@@ -195,7 +197,7 @@ def guide_portal():
                 title=f"Ledger Audit: run-{run_id}",
                 border_style="green"
             ))
-            
+
     finally:
         shutil.rmtree(tmp_src, ignore_errors=True)
         shutil.rmtree(tmp_out_dir, ignore_errors=True)

@@ -1,12 +1,13 @@
 import pytest
+
 from mini_concierge.cli.core.memory_guard import (
     ExecutionState,
     ExecutionStateGuard,
     InvalidStateTransitionError,
+    MemoryBarrierViolationError,
     MemoryWriteGuard,
-    MemoryBarrierViolationError
 )
-from miniHDC.engine import Hypervector, HDCMemory
+from miniHDC.engine import HDCMemory, Hypervector
 
 
 def test_state_guard_valid_transitions():

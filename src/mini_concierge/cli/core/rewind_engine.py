@@ -28,7 +28,7 @@ def execute_temporal_rewind(run_id: str) -> dict[str, Any]:
         raise LedgerError(f"Temporal Paradox Prevented: Run {run_id} has already been reverted.")
 
     # Load original trace to compute its hash
-    with open(trace_path, "r", encoding="utf-8") as f:
+    with open(trace_path, encoding="utf-8") as f:
         original_trace: dict[str, Any] = json.load(f)
 
     original_trace_bytes = json.dumps(original_trace, sort_keys=True).encode('utf-8')
@@ -66,7 +66,7 @@ def get_ledger_status() -> list[dict[str, Any]]:
             continue
 
         run_id = filepath.stem
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, encoding="utf-8") as f:
             data: dict[str, Any] = json.load(f)
             runs[run_id] = {
                 "run_id": run_id,
@@ -78,7 +78,7 @@ def get_ledger_status() -> list[dict[str, Any]]:
 
     # Second pass: apply tombstones
     for filepath in LEDGER_DIR.glob("run-*_REVERT.json"):
-        with open(filepath, "r", encoding="utf-8") as f:
+        with open(filepath, encoding="utf-8") as f:
             revert_data: dict[str, Any] = json.load(f)
             target_id = revert_data.get("target_run_id")
             if target_id in runs:

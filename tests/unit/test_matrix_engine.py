@@ -7,13 +7,9 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from pathlib import Path
-
-import pytest
 
 import mini_concierge.cli.core.matrix_engine as matrix_mod
 from mini_concierge.cli.core.matrix_engine import run_global_diagnostics
-
 
 # ---------------------------------------------------------------------------
 # Schema / structure tests

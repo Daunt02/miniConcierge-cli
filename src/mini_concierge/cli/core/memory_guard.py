@@ -6,8 +6,8 @@ per SYSTEM_CONTRACT.md Sections 6, 17, 19.
 
 import re
 from enum import Enum
-from typing import List, Dict, Set, Any, Optional
-from miniHDC.engine import Hypervector, HDCMemory
+
+from miniHDC.engine import HDCMemory, Hypervector
 
 
 class ExecutionState(str, Enum):
@@ -24,7 +24,7 @@ class ExecutionState(str, Enum):
 
 
 # Allowed state transitions per SYSTEM_CONTRACT.md Section 1.1
-ALLOWED_TRANSITIONS: Dict[ExecutionState, Set[ExecutionState]] = {
+ALLOWED_TRANSITIONS: dict[ExecutionState, set[ExecutionState]] = {
     ExecutionState.IntentReceived: {ExecutionState.CompilingDAG, ExecutionState.Terminated},
     ExecutionState.CompilingDAG: {ExecutionState.DAGCompiled, ExecutionState.Terminated},
     ExecutionState.DAGCompiled: {ExecutionState.ExecutionStarted, ExecutionState.Terminated},
@@ -46,7 +46,7 @@ class ExecutionStateGuard:
 
     def __init__(self, initial_state: ExecutionState = ExecutionState.IntentReceived):
         self.current_state = initial_state
-        self.history: List[ExecutionState] = [initial_state]
+        self.history: list[ExecutionState] = [initial_state]
 
     def transition_to(self, target_state: ExecutionState) -> ExecutionState:
         allowed = ALLOWED_TRANSITIONS.get(self.current_state, set())
@@ -103,7 +103,7 @@ class MemoryWriteGuard:
             )
 
     @classmethod
-    def scan_pii(cls, text: str) -> List[str]:
+    def scan_pii(cls, text: str) -> list[str]:
         """
         Scans input string for sensitive PII/secrets.
         Returns list of detected PII type labels.

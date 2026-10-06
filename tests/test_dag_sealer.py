@@ -17,7 +17,7 @@ def test_seal_and_verify_roundtrip(tmp_path: Path):
         json.dump(capsule, f)
 
     # Verify using the public/local pathless HMAC fallback
-    with open(out, "r", encoding="utf-8") as f:
+    with open(out, encoding="utf-8") as f:
         loaded = json.load(f)
 
     assert verify_capsule_signature(loaded) is True

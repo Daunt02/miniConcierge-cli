@@ -12,8 +12,8 @@ architecture-dependent jitter in ``exp``.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
 
 _DECIMAL_PLACES = 6
 
@@ -34,7 +34,7 @@ class DecayResult:
     gamma: float
     decay_factor: float
     evicted_tokens: int
-    vector: List[float]
+    vector: list[float]
 
 
 def _round(value: float) -> float:
@@ -57,7 +57,7 @@ def decay_vector(
     context_window: int,
     token_count: int,
     gamma: float = 0.1,
-    seed: Optional[int] = None,
+    seed: int | None = None,
 ) -> DecayResult:
     """Apply deterministic exponential decay when the input overflows.
 

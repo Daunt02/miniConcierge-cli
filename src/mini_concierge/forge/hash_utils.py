@@ -1,8 +1,10 @@
 """Deterministic hashing & canonical serialization for Forge."""
 from __future__ import annotations
-import json
+
 import hashlib
+import json
 from typing import Any
+
 
 def stable_stringify(value: Any) -> str:
     # dataclass support

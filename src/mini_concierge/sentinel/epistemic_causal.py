@@ -11,9 +11,9 @@ Features implemented:
 13. Hard Budget Exhaustion Halts
 """
 
-from enum import Enum
-from typing import Dict, Any, List, Optional
 import time
+from enum import Enum
+from typing import Any
 
 
 class BoundaryType(str, Enum):
@@ -35,7 +35,7 @@ class BoundaryIsolationEnforcer:
     """Enforces absolute architectural boundary between WebAllowed and ToolsAllowed."""
 
     @staticmethod
-    def validate_action(action_type: str, boundary: BoundaryType) -> Dict[str, Any]:
+    def validate_action(action_type: str, boundary: BoundaryType) -> dict[str, Any]:
         web_epistemic_actions = {"FETCH_URL", "EXTRACT_TABLE", "SCRAPE_TEXT", "SEARCH_WEB", "PARSE_HTML"}
         tools_causal_actions = {"WRITE_FILE", "EXEC_COMMAND", "MUTATE_DB", "TRANSACT_FUNDS", "SEND_API"}
 
@@ -61,10 +61,10 @@ class BoundaryIsolationEnforcer:
 class S0ContractEnforcer:
     """Blocks any execution violating explicitly declared S0 Execution Contract."""
 
-    def __init__(self, s0_contract: Dict[str, Any]):
+    def __init__(self, s0_contract: dict[str, Any]):
         self.s0_contract = s0_contract
 
-    def validate_execution_request(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    def validate_execution_request(self, request: dict[str, Any]) -> dict[str, Any]:
         required_keys = self.s0_contract.get("required_keys", [])
         forbidden_capabilities = set(self.s0_contract.get("forbidden_capabilities", []))
 
@@ -91,7 +91,7 @@ class S0ContractEnforcer:
 class PortalHandleActuator:
     """Treats intake strings like FLRT.Kairos.SalesAssist... as executable contracts setting governance ceilings."""
 
-    def parse_handle(self, handle_string: str) -> Dict[str, Any]:
+    def parse_handle(self, handle_string: str) -> dict[str, Any]:
         parts = handle_string.split(".")
         if len(parts) < 2:
             return {
@@ -127,7 +127,7 @@ class PortalHandleActuator:
 class IdempotencyRollbackManager:
     """Requires declared idempotency keys or compensation plans for WRITE/TRANSACT effects."""
 
-    def validate_effect(self, effect_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def validate_effect(self, effect_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         if effect_type in {"WRITE", "TRANSACT", "MUTATE"}:
             idempotency_key = payload.get("idempotency_key")
             rollback_plan = payload.get("rollback_plan")
@@ -145,7 +145,7 @@ class DualControlGate:
     """Halts execution for irreversible TRANSACT effects until explicit multi-party approval is recorded."""
 
     def __init__(self):
-        self.approvals: Dict[str, List[str]] = {}
+        self.approvals: dict[str, list[str]] = {}
 
     def register_approval(self, transaction_id: str, approver_id: str):
         if transaction_id not in self.approvals:
@@ -153,7 +153,7 @@ class DualControlGate:
         if approver_id not in self.approvals[transaction_id]:
             self.approvals[transaction_id].append(approver_id)
 
-    def evaluate_gate(self, transaction_id: str, effect_type: str, required_approvers: int = 2) -> Dict[str, Any]:
+    def evaluate_gate(self, transaction_id: str, effect_type: str, required_approvers: int = 2) -> dict[str, Any]:
         if effect_type != "TRANSACT":
             return {"passed": True, "reason": "Non-TRANSACT action bypasses dual-control gate."}
 
@@ -184,7 +184,7 @@ class HardBudgetMonitor:
         self.bytes_used = 0
         self.start_time = time.time()
 
-    def record_usage(self, bytes_transferred: int = 0) -> Dict[str, Any]:
+    def record_usage(self, bytes_transferred: int = 0) -> dict[str, Any]:
         self.calls_used += 1
         self.bytes_used += bytes_transferred
         elapsed = time.time() - self.start_time

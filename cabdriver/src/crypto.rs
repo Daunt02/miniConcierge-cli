@@ -1,4 +1,5 @@
-use p256::ecdsa::{signature::Signer, signature::Verifier, Signature, SigningKey, VerifyingKey};
+use p256::ecdsa::{signature::Signer, signature::Verifier, Signature};
+pub use p256::ecdsa::{SigningKey, VerifyingKey};
 use rand::rngs::OsRng;
 use sha2::{Digest, Sha256};
 use std::fs::File;

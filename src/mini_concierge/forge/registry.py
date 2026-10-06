@@ -1,10 +1,12 @@
 """Artifact & Format registries."""
 from __future__ import annotations
-from typing import List, Dict, Optional
-from .types import ArtifactTypeRegistration, UnsupportedCombinationError
-from .hash_utils import canonical_hash
 
-ARTIFACT_REGISTRATIONS: List[ArtifactTypeRegistration] = [
+from dataclasses import dataclass
+
+from .hash_utils import canonical_hash
+from .types import ArtifactTypeRegistration, UnsupportedCombinationError
+
+ARTIFACT_REGISTRATIONS: list[ArtifactTypeRegistration] = [
     ArtifactTypeRegistration(type="Dataset", category="data", supportedFormats=["csv","tsv","json","jsonl","yaml","xml","parquet","sqlite","sql"], defaultFormat="json", verificationStrategy="schema+hash", receiptStrategy="hash-lineage", description="Dataset"),
     ArtifactTypeRegistration(type="Table", category="data", supportedFormats=["csv","tsv","json","xlsx","parquet","sqlite"], defaultFormat="csv", verificationStrategy="schema+hash", receiptStrategy="hash-lineage", description="Table"),
     ArtifactTypeRegistration(type="Database", category="data", supportedFormats=["sqlite","sql","parquet"], defaultFormat="sqlite", verificationStrategy="integrity-check", receiptStrategy="hash-lineage", description="Database"),
@@ -72,34 +74,50 @@ ARTIFACT_REGISTRATIONS: List[ArtifactTypeRegistration] = [
 
 class ArtifactRegistry:
     def __init__(self):
-        self._map: Dict[str, ArtifactTypeRegistration] = {r.type: r for r in ARTIFACT_REGISTRATIONS}
-    def list(self): return list(self._map.values())
-    def get(self, t: str) -> Optional[ArtifactTypeRegistration]: return self._map.get(t)
+        self._map: dict[str, ArtifactTypeRegistration] = {r.type: r for r in ARTIFACT_REGISTRATIONS}
+    def list(self):
+        return list(self._map.values())
+    def get(self, t: str) -> ArtifactTypeRegistration | None:
+        return self._map.get(t)
     def get_or_throw(self, t: str) -> ArtifactTypeRegistration:
         r = self._map.get(t)
-        if not r: raise KeyError(f"Unknown artifact type: {t}")
+        if not r:
+            raise KeyError(f"Unknown artifact type: {t}")
         return r
     def is_supported(self, t: str, fmt: str) -> bool:
         r = self._map.get(t)
         return bool(r and fmt in r.supportedFormats)
     def assert_supported(self, t: str, fmt: str):
-        if not self.is_supported(t, fmt): raise UnsupportedCombinationError(t, fmt)
-    def supported_formats_for(self, t: str): return list(self._map.get(t).supportedFormats) if self._map.get(t) else []
-    def hash(self): return canonical_hash([{"t": r.type, "f": sorted(r.supportedFormats)} for r in ARTIFACT_REGISTRATIONS])
+        if not self.is_supported(t, fmt):
+            raise UnsupportedCombinationError(t, fmt)
+    def supported_formats_for(self, t: str):
+        return list(self._map.get(t).supportedFormats) if self._map.get(t) else []
+    def hash(self):
+        return canonical_hash([{"t": r.type, "f": sorted(r.supportedFormats)} for r in ARTIFACT_REGISTRATIONS])
 
 def _mime(fmt: str) -> str:
     m={"csv":"text/csv","tsv":"text/tab-separated-values","json":"application/json","yaml":"application/yaml","xml":"application/xml","pdf":"application/pdf","png":"image/png","jpeg":"image/jpeg","jpg":"image/jpeg","webp":"image/webp","svg":"image/svg+xml","mp4":"video/mp4","webm":"video/webm","wav":"audio/wav","mp3":"audio/mpeg","glb":"model/gltf-binary","gltf":"model/gltf+json","fbx":"application/octet-stream","usd":"model/vnd.usd","obj":"model/obj","stl":"model/stl","step":"application/step","dxf":"application/dxf","xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation","sqlite":"application/vnd.sqlite3","sql":"application/sql","html":"text/html","md":"text/markdown","txt":"text/plain","cs":"text/x-csharp"}
     return m.get(fmt,"application/octet-stream")
 
 # Format registry entries
-from dataclasses import dataclass
+
+
 @dataclass
 class FormatRegistryEntry:
-    format: str; category: str; mimeType: str; extension: str; status: str
-    adapterId: Optional[str]; version: Optional[str]; inputTypes: List[str]; outputFormats: List[str]
-    runtimeDependencies: List[str]; platformConstraints: List[str]; verificationMethod: str
+    format: str
+    category: str
+    mimeType: str
+    extension: str
+    status: str
+    adapterId: str | None
+    version: str | None
+    inputTypes: list[str]
+    outputFormats: list[str]
+    runtimeDependencies: list[str]
+    platformConstraints: list[str]
+    verificationMethod: str
 
-FORMAT_ENTRIES: List[FormatRegistryEntry] = [
+FORMAT_ENTRIES: list[FormatRegistryEntry] = [
     FormatRegistryEntry(format="csv", category="data", mimeType=_mime("csv"), extension=".csv", status="implemented", adapterId="forge.data.csv", version="1.0.0", inputTypes=["Dataset","Table","BOM","CutList"], outputFormats=["csv"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash+row-count"),
     FormatRegistryEntry(format="tsv", category="data", mimeType=_mime("tsv"), extension=".tsv", status="implemented", adapterId="forge.data.tsv", version="1.0.0", inputTypes=["Dataset","Table"], outputFormats=["tsv"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash+row-count"),
     FormatRegistryEntry(format="json", category="data", mimeType=_mime("json"), extension=".json", status="verified", adapterId="forge.data.json", version="1.0.0", inputTypes=["Dataset","Table","Graph","KnowledgeGraph","IntakeV2","HDCState","DAG"], outputFormats=["json"], runtimeDependencies=[], platformConstraints=[], verificationMethod="json-schema+hash"),
@@ -142,12 +160,16 @@ FORMAT_ENTRIES: List[FormatRegistryEntry] = [
 ]
 
 class FormatRegistry:
-    def __init__(self): self._map={e.format:e for e in FORMAT_ENTRIES}
-    def list(self): return list(self._map.values())
-    def get(self, fmt: str): return self._map.get(fmt)
+    def __init__(self):
+        self._map={e.format:e for e in FORMAT_ENTRIES}
+    def list(self):
+        return list(self._map.values())
+    def get(self, fmt: str):
+        return self._map.get(fmt)
     def get_or_throw(self, fmt: str):
         e=self._map.get(fmt)
-        if not e: raise KeyError(f"Unknown format: {fmt}")
+        if not e:
+            raise KeyError(f"Unknown format: {fmt}")
         return e
     def matrix(self):
         out=[]
@@ -155,7 +177,8 @@ class FormatRegistry:
             for t in e.inputTypes:
                 out.append({"artifactType": t, "format": e.format, "adapterId": e.adapterId, "status": e.status})
         return sorted(out, key=lambda x: (x["artifactType"], x["format"]))
-    def hash(self): return canonical_hash(sorted([{"f": e.format, "s": e.status, "a": e.adapterId} for e in self._map.values()], key=lambda x: x["f"]))
+    def hash(self):
+        return canonical_hash(sorted([{"f": e.format, "s": e.status, "a": e.adapterId} for e in self._map.values()], key=lambda x: x["f"]))
 
 artifact_registry = ArtifactRegistry()
 format_registry = FormatRegistry()

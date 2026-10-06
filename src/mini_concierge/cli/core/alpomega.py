@@ -6,27 +6,27 @@ C0-C4 policy enforcement, and DAG transformation.
 """
 from __future__ import annotations
 
-import re
-import json
-import uuid
-import math
 import hashlib
-from enum import Enum, auto
+import json
+import math
+import re
+import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple, Union, Set
+from enum import Enum, auto
+from typing import Any
 
 # Attempt to import miniHDC Hypervector engine, fallback to lightweight inline vector math if unavailable
 try:
     from miniHDC.engine import Hypervector  # type: ignore
 except ImportError:
     class Hypervector:
-        def __init__(self, data: List[float]):
+        def __init__(self, data: list[float]):
             norm = math.sqrt(sum(x * x for x in data)) or 1.0
             self.data = [x / norm for x in data]
             self.dimension = len(data)
 
         @classmethod
-        def random(cls, dimension: int = 1024, seed: Optional[int] = None) -> Hypervector:
+        def random(cls, dimension: int = 1024, seed: int | None = None) -> Hypervector:
             import random
             rng = random.Random(seed)
             data = [rng.gauss(0, 1) for _ in range(dimension)]
@@ -40,7 +40,7 @@ except ImportError:
             return Hypervector(bound)
 
         @classmethod
-        def bundle(cls, vectors: List[Hypervector]) -> Hypervector:
+        def bundle(cls, vectors: list[Hypervector]) -> Hypervector:
             if not vectors:
                 return cls([0.0] * 1024)
             dim = max(v.dimension for v in vectors)
@@ -102,9 +102,9 @@ class ALPOmegaLexer:
         self.pos = 0
         self.line = 1
         self.col = 1
-        self.tokens: List[Token] = []
+        self.tokens: list[Token] = []
 
-    def tokenize(self) -> List[Token]:
+    def tokenize(self) -> list[Token]:
         while self.pos < len(self.code):
             ch = self.code[self.pos]
 
@@ -271,24 +271,24 @@ class ASTNode:
 
 
 class ProgramNode(ASTNode):
-    def __init__(self, statements: List[ASTNode]):
+    def __init__(self, statements: list[ASTNode]):
         self.statements = statements
 
 
 class PolicyStackNode(ASTNode):
-    def __init__(self, rules: List[ASTNode]):
+    def __init__(self, rules: list[ASTNode]):
         self.rules = rules
 
 
 class PolicyRuleNode(ASTNode):
-    def __init__(self, action: str, target: Optional[str] = None, params: Optional[Dict[str, Any]] = None):
+    def __init__(self, action: str, target: str | None = None, params: dict[str, Any] | None = None):
         self.action = action  # ALLOW, DENY, denybydefault, etc.
         self.target = target
         self.params = params or {}
 
 
 class IntentVerbNode(ASTNode):
-    def __init__(self, verb: str, args: List[Any], kwargs: Dict[str, Any]):
+    def __init__(self, verb: str, args: list[Any], kwargs: dict[str, Any]):
         self.verb = verb  # pack_publish, hvm_execute, etc.
         self.args = args
         self.kwargs = kwargs
@@ -302,7 +302,7 @@ class GradientMetricNode(ASTNode):
 
 
 class HDCOperationNode(ASTNode):
-    def __init__(self, op_type: str, operands: List[ASTNode]):
+    def __init__(self, op_type: str, operands: list[ASTNode]):
         self.op_type = op_type  # BIND, BUNDLE, SIMILARITY
         self.operands = operands
 
@@ -320,7 +320,7 @@ class DAGFlowNode(ASTNode):
 
 
 class ResourceDeclNode(ASTNode):
-    def __init__(self, resource_type: str, name: str, params: Dict[str, Any]):
+    def __init__(self, resource_type: str, name: str, params: dict[str, Any]):
         self.resource_type = resource_type
         self.name = name
         self.params = params
@@ -341,7 +341,7 @@ class VariableNode(ASTNode):
 # ---------------------------------------------------------------------------
 
 class ALPOmegaParser:
-    def __init__(self, tokens: List[Token]):
+    def __init__(self, tokens: list[Token]):
         self.tokens = tokens
         self.pos = 0
 
@@ -353,7 +353,7 @@ class ALPOmegaParser:
                 statements.append(stmt)
         return ProgramNode(statements)
 
-    def _parse_statement(self) -> Optional[ASTNode]:
+    def _parse_statement(self) -> ASTNode | None:
         token = self._peek()
 
         # Policy Stack Block: policy_stack { ... }
@@ -606,7 +606,7 @@ class IntentParser:
             r"(?i)(scrub|sanitize|clean)": {"action": "scrub_sensitive_keys", "deps": []}
         }
 
-    def parse_intent(self, text: str) -> List[Dict[str, Any]]:
+    def parse_intent(self, text: str) -> list[dict[str, Any]]:
         # 1. First try formal ALPOmega lexing & parsing
         try:
             lexer = ALPOmegaLexer(text)
@@ -684,7 +684,7 @@ class ALPOmegaInterpreter:
     gradient metric evaluation, policy checks, and DAG transformation.
     """
     def __init__(self):
-        self.env: Dict[str, Any] = {
+        self.env: dict[str, Any] = {
             "SEED": 42,
             "VEC_DIM": 1024,
             "∇ stability": 0.01,
@@ -694,10 +694,10 @@ class ALPOmegaInterpreter:
             "∇ entropy": 0.05,
             "∇ latency": 12.5
         }
-        self.executed_nodes: List[Dict[str, Any]] = []
-        self.policies: List[Dict[str, Any]] = []
+        self.executed_nodes: list[dict[str, Any]] = []
+        self.policies: list[dict[str, Any]] = []
 
-    def evaluate(self, code: str) -> Dict[str, Any]:
+    def evaluate(self, code: str) -> dict[str, Any]:
         lexer = ALPOmegaLexer(code)
         tokens = lexer.tokenize()
         parser = ALPOmegaParser(tokens)
@@ -806,7 +806,7 @@ class CheckpointGate:
     C4_SealApproval: Final seal verification.
     """
     @staticmethod
-    def run_gates(dag_nodes: List[Dict[str, Any]], policies: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    def run_gates(dag_nodes: list[dict[str, Any]], policies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         report = {
             "C0_Syntax": True,
             "C1_Permissions": True,
@@ -822,11 +822,11 @@ class CheckpointGate:
         }
 
         # Initialize Sentinel & SLM Translator
-        from mini_concierge.cli.core.sentinel_core import SentinelCore
         from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
-        
+        from mini_concierge.cli.core.sentinel_core import SentinelCore
+
         sentinel = SentinelCore()
-        
+
         # Check C0_Syntax
         if not dag_nodes:
             report["C0_Syntax"] = False
@@ -853,11 +853,11 @@ class CheckpointGate:
         # -------------------------------------------------------------------
         # ΩΣ-CIV Calculus: HDC Intent Vectors & Banach Contraction Fixed-Point Convergence
         # -------------------------------------------------------------------
-        import random
         import math
+        import random
 
         # 1. Initialize stable deterministic vectors from a hash of actions
-        def generate_stable_vector(seed_str: str, dim: int = 100) -> List[float]:
+        def generate_stable_vector(seed_str: str, dim: int = 100) -> list[float]:
             h = hashlib.sha256(seed_str.encode("utf-8")).digest()
             rng = random.Random(int.from_bytes(h, "big"))
             vec = [rng.gauss(0, 1) for _ in range(dim)]
@@ -877,19 +877,19 @@ class CheckpointGate:
         for vec in node_vectors:
             for idx in range(dim):
                 target_sum[idx] += vec[idx]
-        
+
         norm_t = math.sqrt(sum(x**2 for x in target_sum)) or 1.0
         target_vec = [x / norm_t for x in target_sum]
 
         # Initial state vector v_0 (genesis baseline)
         v_curr = generate_stable_vector("genesis_baseline", dim)
-        
+
         # Banach iteration parameters: alpha contraction weight
         alpha = 0.6
         convergence_history = []
         max_iters = 15
-        
-        for iteration in range(max_iters):
+
+        for _iteration in range(max_iters):
             # Compute convex bundling/sum: Sum w_i * v_i
             # Equal weights for nodes in our simple calculus model
             w = 1.0 / len(node_vectors) if node_vectors else 1.0
@@ -897,31 +897,31 @@ class CheckpointGate:
             for vec in node_vectors:
                 for idx in range(dim):
                     bundled[idx] += w * vec[idx]
-            
+
             # Normalize the aggregated bundled vector
             norm_b = math.sqrt(sum(x**2 for x in bundled)) or 1.0
             bundled_norm = [x / norm_b for x in bundled]
-            
+
             # Apply Banach contraction map: v_{t+1} = alpha * v_t + (1 - alpha) * bundled_norm
             v_next = []
             for idx in range(dim):
                 v_next.append(alpha * v_curr[idx] + (1.0 - alpha) * bundled_norm[idx])
-                
+
             # Normalize next state vector
             norm_n = math.sqrt(sum(x**2 for x in v_next)) or 1.0
             v_next = [x / norm_n for x in v_next]
-            
+
             # Compute Euclidean delta from previous iteration
             delta = math.sqrt(sum((v_next[idx] - v_curr[idx])**2 for idx in range(dim)))
             convergence_history.append(delta)
-            
+
             v_curr = v_next
             if delta < 1e-6:
                 break
 
         # Compute Coherence bound against target_vec: Cosine similarity
         coherence = sum(v_curr[idx] * target_vec[idx] for idx in range(dim))
-        
+
         report["convergence_history"] = convergence_history
         report["final_coherence"] = coherence
         report["fixed_point_vector"] = v_curr
@@ -937,16 +937,16 @@ class CheckpointGate:
         rng = random.Random(42)
         baseline_vector = list(v_curr)  # fixed-point state used as sentinel baseline
         prev_vector = list(v_curr)
-        for idx, node in enumerate(dag_nodes):
+        for _idx, node in enumerate(dag_nodes):
             action = node.get("action", "unknown")
-            
+
             # Generate a state-change potential using a mock next-state vector
             # Introduce transition spike if certain action names are encountered
             spike = 0.95 if "lock" in action or "hvm" in action else 0.1
             current_vector = [p + rng.gauss(spike, 0.05) for p in prev_vector]
             norm_c = math.sqrt(sum(x**2 for x in current_vector)) or 1.0
             current_vector = [x / norm_c for x in current_vector]
-            
+
             # Compute Kairos
             kairos_env = sentinel.compute_kairos("governance", f"gate_eval_{action}", current_vector, prev_vector)
             if kairos_env:
@@ -954,7 +954,7 @@ class CheckpointGate:
                 comment = MiniSLMTranslator.translate(kairos_env["payload"], "kairos")
                 kairos_env["payload"]["slm_comment"] = comment
                 report["telemetry"].append(kairos_env)
-                
+
             # Compute Inverse Artifact Check if baseline is configured
             # Assume expected lock release is required for any gate evaluation
             expected = f"{action}_release"
@@ -963,7 +963,7 @@ class CheckpointGate:
                 comment = MiniSLMTranslator.translate(artifact_env["payload"], "artifact")
                 artifact_env["payload"]["slm_comment"] = comment
                 report["telemetry"].append(artifact_env)
-                
+
             prev_vector = current_vector
 
         return report
@@ -979,7 +979,7 @@ class DigestCapsule:
     with E/I/H provenance tagging.
     """
     @staticmethod
-    def create(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
+    def create(intent_text: str, dag_nodes: list[dict[str, Any]], checkpoint_report: dict[str, Any]) -> dict[str, Any]:
         capsule = {
             "capsule_id": f"CAP-{uuid.uuid4().hex[:8].upper()}",
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -997,7 +997,7 @@ class DigestCapsule:
         return capsule
 
     @staticmethod
-    def create_short(intent_text: str, dag_nodes: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def create_short(intent_text: str, dag_nodes: list[dict[str, Any]]) -> dict[str, Any]:
         """
         Creates a compact, minimal version of DigestCapsule containing only the core identity,
         cryptographic hashes, and validation tokens.
@@ -1014,7 +1014,7 @@ class DigestCapsule:
         return capsule
 
     @staticmethod
-    def create_long(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
+    def create_long(intent_text: str, dag_nodes: list[dict[str, Any]], checkpoint_report: dict[str, Any]) -> dict[str, Any]:
         """
         Creates the full, detailed longer version of the DIGESTCAPSULE
         under the unique name DossierCapsule.

@@ -5,19 +5,17 @@ Covers: generate_geometry_hash, sign_payload, verify_signature, redact_config
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from mini_concierge.cli.core.crypto import (
     generate_geometry_hash,
+    redact_config,
     sign_payload,
     verify_signature,
-    redact_config,
 )
 from mini_concierge.cli.core.exceptions import IntegrityError
-
 
 # ---------------------------------------------------------------------------
 # generate_geometry_hash
@@ -68,12 +66,23 @@ def test_geometry_hash_not_a_dir(tmp_path: Path):
 
 
 def _write_temp_keypair(tmp_path: Path) -> tuple[Path, Path]:
-    from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key
+    from mini_concierge.cli.core.crypto import generate_keypair
+    from mini_concierge.cli.core.key_lifecycle import (
+        get_version_paths,
+        register_versioned_keypair,
+        set_active_key_version,
+    )
 
     private_pem, public_pem = generate_keypair()
-    key_dir = register_keypair("testkey1", private_pem, public_pem, base_dir=tmp_path)
-    set_current_key("testkey1")
-    return key_dir / "private.pem", key_dir / "public.pem"
+    # sign_payload/verify_signature resolve keys via the versioned
+    # key_lifecycle registry (not crypto's legacy register_keypair), so the
+    # test key must be registered through that API to be resolvable.
+    version_id = "testkey1-v1"
+    register_versioned_keypair("testkey1", version_id, private_pem, public_pem)
+    set_active_key_version(version_id)
+    priv_path, pub_path = get_version_paths(version_id)
+    assert priv_path is not None and pub_path is not None
+    return priv_path, pub_path
 
 
 def test_sign_payload_returns_hex_string(tmp_path: Path):
@@ -111,8 +120,7 @@ def test_verify_signature_invalid(tmp_path: Path):
 
 
 def test_sign_without_registered_key_raises(monkeypatch, tmp_path: Path):
-    from mini_concierge.cli.core.crypto import _ensure_keystore, KEYSTORE_FILE
-    from mini_concierge.cli.core.key_lifecycle import KEYSTORE_REGISTRY_FILE
+    from mini_concierge.cli.core.crypto import _ensure_keystore
 
     keystore = tmp_path / "keystore_empty.json"
     monkeypatch.setattr("mini_concierge.cli.core.crypto.KEYSTORE_FILE", keystore)

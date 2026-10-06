@@ -2,11 +2,12 @@
 CLI namespace commands for miniHDC (Hyperdimensional Core) operations.
 """
 
+
 import typer
-import json
 from rich.console import Console
 from rich.panel import Panel
-from miniHDC.engine import Hypervector, HDCMemory
+
+from miniHDC.engine import HDCMemory, Hypervector
 
 app = typer.Typer(
     rich_markup_mode="rich",

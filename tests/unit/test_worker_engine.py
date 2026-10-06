@@ -9,10 +9,8 @@ import json
 
 import pytest
 
-import mini_concierge.cli.core.worker_engine as worker_mod
 from mini_concierge.cli.core.ledger_integrity import seal_ledger_record
 from mini_concierge.cli.core.worker_engine import adjust_worker_pool, execute_spectral_introspection
-
 
 # ---------------------------------------------------------------------------
 # adjust_worker_pool

@@ -11,7 +11,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 DEFAULT_VERSION = "1.0.0"
 
@@ -27,10 +27,10 @@ class VocabularyFreeze:
     """
 
     vocab_bundle_version: str = DEFAULT_VERSION
-    entries: List[str] = ()
+    entries: list[str] = ()
     freeze_hash: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "vocab_bundle_version": self.vocab_bundle_version,
             "entries": list(self.entries),
@@ -38,7 +38,7 @@ class VocabularyFreeze:
         }
 
 
-def _manifest_hash(version: str, entries: List[str]) -> str:
+def _manifest_hash(version: str, entries: list[str]) -> str:
     raw = json.dumps(
         {"vocab_bundle_version": version, "entries": sorted(entries)},
         sort_keys=True,
@@ -47,7 +47,7 @@ def _manifest_hash(version: str, entries: List[str]) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
-def build_freeze(entries: List[str], version: str = DEFAULT_VERSION) -> VocabularyFreeze:
+def build_freeze(entries: list[str], version: str = DEFAULT_VERSION) -> VocabularyFreeze:
     """Build a frozen vocabulary manifest from a list of tokens/bundles."""
     return VocabularyFreeze(
         vocab_bundle_version=version,
@@ -56,7 +56,7 @@ def build_freeze(entries: List[str], version: str = DEFAULT_VERSION) -> Vocabula
     )
 
 
-def freeze_to_file(entries: List[str], path: str, version: str = DEFAULT_VERSION) -> str:
+def freeze_to_file(entries: list[str], path: str, version: str = DEFAULT_VERSION) -> str:
     """Write a frozen vocabulary manifest to a JSON file.
 
     Args:
@@ -88,7 +88,7 @@ def load_freeze(path: str) -> VocabularyFreeze:
     )
 
 
-def validate_freeze(path: str, expected_version: Optional[str] = None) -> None:
+def validate_freeze(path: str, expected_version: str | None = None) -> None:
     """Validate a freeze file.
 
     Raises:
@@ -110,7 +110,7 @@ def validate_freeze(path: str, expected_version: Optional[str] = None) -> None:
 
 
 def validate_token_change(
-    old_freeze: VocabularyFreeze, new_tokens: List[str]
+    old_freeze: VocabularyFreeze, new_tokens: list[str]
 ) -> None:
     """Enforce that a vocabulary change requires a version bump.
 

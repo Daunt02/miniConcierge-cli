@@ -14,30 +14,29 @@ from __future__ import annotations
 
 import pytest
 
-from mini_concierge.cli.core.tub_config import TubConfig, canonical_config_hash
-from mini_concierge.cli.core.evidence_index import EvidenceIndex, EvidenceEntry
+from mini_concierge.cli.core.citation import (
+    embed_fact,
+    extract_confidence_prefix,
+    extract_facts,
+    verify_confidence,
+)
+from mini_concierge.cli.core.event_log import EventLog, EventType
+from mini_concierge.cli.core.evidence_index import EvidenceEntry, EvidenceIndex
 from mini_concierge.cli.core.gemma3_profile import detect_gemma3_profile
-from mini_concierge.cli.core.prompt_template_registry import render_prompt, registry_hash
-from mini_concierge.cli.core.overflow_decay import decay_vector, decay_reproducible
+from mini_concierge.cli.core.l1_cache import compare_states, rebuild_state_from_eventlog
+from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
+from mini_concierge.cli.core.model_config_validator import (
+    DeterminismViolation,
+    validate_model_config,
+    validate_tub_config,
+)
+from mini_concierge.cli.core.overflow_decay import decay_reproducible, decay_vector
+from mini_concierge.cli.core.prompt_template_registry import registry_hash, render_prompt
+from mini_concierge.cli.core.tub_config import TubConfig, canonical_config_hash
 from mini_concierge.cli.core.vocabulary_freeze import (
     build_freeze,
     validate_token_change,
-    VocabularyFreeze,
 )
-from mini_concierge.cli.core.citation import (
-    embed_fact,
-    extract_facts,
-    verify_confidence,
-    extract_confidence_prefix,
-)
-from mini_concierge.cli.core.model_config_validator import (
-    validate_model_config,
-    validate_tub_config,
-    DeterminismViolation,
-)
-from mini_concierge.cli.core.l1_cache import L1Cache, compare_states, rebuild_state_from_eventlog
-from mini_concierge.cli.core.event_log import EventLog, EventType
-from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
 
 
 # ---------------------------------------------------------------------------

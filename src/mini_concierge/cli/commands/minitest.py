@@ -1,13 +1,13 @@
-import typer
 import json
 import zipfile
+
+import typer
 from rich.console import Console
 from rich.panel import Panel
-from rich.tree import Tree
-from pathlib import Path
+from rich.table import Table
 
-from mini_concierge.cli.core.minitest_engine import run_minitest_pipeline, compile_minitest_tub
 from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
+from mini_concierge.cli.core.minitest_engine import compile_minitest_tub, run_minitest_pipeline
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -15,7 +15,7 @@ app = typer.Typer(
 )
 console = Console()
 
-from rich.table import Table
+
 
 def print_results_table(results: dict, title: str, border_style: str) -> None:
     table = Table(show_header=True, header_style="bold magenta", box=None)
@@ -59,20 +59,20 @@ def run_pipeline(
     Runs the integration compliance tests and seals the report into a .tubz capsule.
     """
     console.print(f"[bold cyan]Starting miniTest Execution Pipeline (v{version}) for target '{dag_target}'...[/bold cyan]")
-    
+
     try:
         report = run_minitest_pipeline(version, target=dag_target, suite_path=suite)
-        
+
         # Output summary in Table
         print_results_table(report["results"], "miniTest Execution Summary", "green")
-        
+
         # Compile into TUBz
         output_path = compile_minitest_tub(report, version)
         console.print(f"[bold green]SUCCESS:[/bold green] Test run successfully sealed into [bold yellow]{output_path}[/bold yellow]")
-        
+
     except Exception as e:
         console.print(f"[bold red][ERROR] Pipeline execution failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("execute")
@@ -95,19 +95,19 @@ def verify_pipeline(
     Unpacks, inspects and verifies the integrity of a sealed miniTest TUBz artifact.
     """
     console.print(f"[bold cyan]Verifying miniTest TUBz Capsule:[/bold cyan] {tubz_path}")
-    
+
     try:
         # Inspect geometry
-        inspection = inspect_tubz_geometry(tubz_path)
+        _inspection = inspect_tubz_geometry(tubz_path)
         console.print("[bold green][OK] WORM capsule seal verified.[/bold green]")
-        
+
         # Load and display report
         with zipfile.ZipFile(tubz_path, 'r') as zipf:
             report_bytes = zipf.read("payload/minitest_report.json")
             report = json.loads(report_bytes.decode("utf-8"))
-            
+
         print_results_table(report["results"], f"Audited miniTest Report (v{report.get('version')})", "magenta")
-        
+
     except Exception as e:
         console.print(f"[bold red][ERROR] Verification failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e

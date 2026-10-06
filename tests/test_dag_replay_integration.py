@@ -1,18 +1,17 @@
 import json
-import os
 from pathlib import Path
+
 from typer.testing import CliRunner
 
+import mini_concierge.cli.core.key_lifecycle as key_lifecycle_module
+from mini_concierge.cli.commands.dag import app as dag_app
+from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.dag_compiler import compile_intent
 from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
-from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.key_lifecycle import (
     register_versioned_keypair,
     set_active_key_version,
-    KEYSTORE_REGISTRY_FILE,
 )
-from mini_concierge.cli.commands.dag import app as dag_app
-import mini_concierge.cli.core.key_lifecycle as key_lifecycle_module
 
 
 def test_dag_replay_executes_and_writes_ledger(tmp_ledger_dir, tmp_path: Path, monkeypatch):

@@ -6,12 +6,10 @@ classes. Currently registers the SQL adapter.
 
 from __future__ import annotations
 
-from typing import Dict, Type
-
 # Import the concrete adapter implementation.
 from .adapters.sql_adapter import SqlAdapter
 
-_registry: Dict[str, Type] = {
+_registry: dict[str, type] = {
     "sql_adapter": SqlAdapter,
 }
 
