@@ -23,6 +23,15 @@ app = typer.Typer(
 console = Console()
 
 
+def _safe_relpath(path: str) -> str:
+    """Return a relative path, falling back to absolute on cross-drive Windows paths."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        # Windows: path and cwd on different drives — relpath is undefined.
+        return os.path.abspath(path)
+
+
 def _format_error(stage: str, code: str, message: str, location: str) -> str:
     """Format structured JSON error object."""
     return json.dumps(
@@ -209,7 +218,10 @@ def seal_tubz(
 
         ref_entry = {
             "uuid": str(b_uuid),
-            "relative_path": os.path.relpath(written_path),
+            # relpath raises ValueError on Windows when the tubz file and the
+            # working directory are on different drives (e.g. tmp on C:, repo
+            # on D:); fall back to the absolute path in that case.
+            "relative_path": _safe_relpath(written_path),
             "payload_sha256": handle.header.payload_hash.hex(),
             "signature_fingerprint": handle.header.signature.hex() if handle.header.signature else None,
         }
