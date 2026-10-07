@@ -41,6 +41,7 @@ from mini_concierge.cli.commands import dossier
 from mini_concierge.cli.commands import cab
 from mini_concierge.cli.commands import tubz_cmd
 from mini_concierge.cli.commands import forge
+from mini_concierge.cli.commands import intake_v2
 from mini_concierge.cli.commands import mission as mission_cmd
 from mini_concierge.cli.commands import revenue as revenue_cmd
 from mini_concierge.cli.commands import tokens as tokens_cmd
@@ -90,7 +91,7 @@ class CategorizedGroup(TyperGroup):
         # Command Categories
         categories = {
             "⚡ Core Sandbox & Execution": ["run", "execution", "worker", "mission", "revenue"],
-            "🛡️ Audit & Verification": ["ledger", "audit", "civ", "dossier"],
+            "🛡️ Audit & Verification": ["ledger", "audit", "civ", "dossier", "intake-v2"],
             "🔍 Observability & Telemetry": ["sentinel", "tokens"],
             "🔒 Configuration & Security": ["vault", "keygen"],
             "📦 Build & Package": ["pack", "minibuild", "dag", "portal", "forge", "tubz"],
@@ -148,6 +149,7 @@ app.add_typer(dossier.app,    name="dossier",     help="Manage high-resolution D
 app.add_typer(cab.app,        name="cab",         help="CabDriver: routing, education, portal boundary and MiniSLM help")
 app.add_typer(tubz_cmd.app,   name="tubz",        help="CabDriver Binary TUBz Asset Management")
 app.add_typer(forge.app,      name="forge",       help="Forge — Artifact Builder + Deliverable Compiler (canonical ArtifactType→Adapter→Renderer→Verified Deliverable)")
+app.add_typer(intake_v2.app,  name="intake-v2",   help="IntakeV2 — canonical contract validation, hashing, inspection")
 app.add_typer(mission_cmd.app, name="mission",    help="Durable mission runs: create/inspect/run/replay/verify over the S1 governed lifecycle")
 app.add_typer(revenue_cmd.app, name="revenue",    help="Direct revenue acquisition corridor: opportunity→mission→receipt")
 app.add_typer(tokens_cmd.app,  name="tokens",     help="SENTINEL token metric machine: configured budget, usage ledger, governance, receipts, replay")

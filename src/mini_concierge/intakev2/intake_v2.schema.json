@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://miniConcierge.local/schemas/intake_v2.schema.json",
+  "title": "IntakeV2",
+  "version": "2.0.0",
+  "description": "Canonical IntakeV2 contract. Source: MiniConcierge_ IntakeV2.docx (Cab Driver Suite, OpenAPI 3.1 section).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_version",
+    "sigil",
+    "command",
+    "intake_type",
+    "constraints",
+    "environment",
+    "requested_deliverables",
+    "payload"
+  ],
+  "properties": {
+    "protocol_version": {
+      "type": "string",
+      "pattern": "^v2(\\.\\d+){0,2}$"
+    },
+    "sigil": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80,
+      "pattern": "^[A-Z0-9][A-Z0-9._-]*$"
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "intake_type": {
+      "enum": [
+        "mission",
+        "task",
+        "prompt_pack",
+        "analysis",
+        "spec",
+        "run_request"
+      ]
+    },
+    "interpreted_goal": {
+      "type": "string",
+      "maxLength": 1200
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allow_web",
+        "allow_tools",
+        "max_nodes",
+        "max_checkpoints",
+        "deterministic_policy"
+      ],
+      "properties": {
+        "allow_web": {
+          "type": "boolean"
+        },
+        "allow_tools": {
+          "type": "boolean"
+        },
+        "max_nodes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "max_checkpoints": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "deterministic_policy": {
+          "enum": [
+            "strict",
+            "best_effort",
+            "none"
+          ]
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "os",
+        "timezone"
+      ],
+      "properties": {
+        "runtime": {
+          "enum": [
+            "local",
+            "ci",
+            "cloud",
+            "browser",
+            "mobile"
+          ]
+        },
+        "os": {
+          "enum": [
+            "windows",
+            "linux",
+            "macos",
+            "ios",
+            "android",
+            "unknown"
+          ]
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 32
+            }
+          }
+        }
+      }
+    },
+    "requested_deliverables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "type": {
+            "enum": [
+              "json",
+              "yaml",
+              "md",
+              "pdf",
+              "zip",
+              "code",
+              "diagram",
+              "text"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "required": {
+            "type": "boolean"
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arena",
+        "data"
+      ],
+      "properties": {
+        "arena": {
+          "enum": [
+            "aistudio",
+            "github_copilot",
+            "chat_only",
+            "wearables",
+            "api_only",
+            "custom"
+          ]
+        },
+        "data": {
+          "type": "object"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref_type",
+              "ref"
+            ],
+            "properties": {
+              "ref_type": {
+                "enum": [
+                  "url",
+                  "file_id",
+                  "doc_id",
+                  "sha256"
+                ]
+              },
+              "ref": {
+                "type": "string",
+                "maxLength": 512
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 200
+              }
+            }
+          },
+          "maxItems": 16
+        }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "created_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source": {
+          "enum": [
+            "user",
+            "cabdriver",
+            "import",
+            "system"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        }
+      }
+    }
+  }
+}
