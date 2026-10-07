@@ -1,0 +1,54 @@
+{
+  "artifact_hashes": {
+    "tests/test_artifact_contract.py": "756318baf0e62fd99fb36f9c3d873283b8dffc3efabe3d1a14aa657b43238e53",
+    "tests/test_forge.py": "b86d113e4a70ca6b449250e009be55a286c36ad6c5485f5e14bb4b3c30d8eb4a"
+  },
+  "commit_after": "d8fd4c24211d253a631a08a99eae9a93e6434a42",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "kind": "test",
+  "manifestHash": "7bd5b57097a60880e1becad4c8378651310b8146f52c6aa0240e0d6f9bfcbd3b",
+  "migrated_tests": {
+    "count": 10,
+    "failed": 0,
+    "file": "tests/test_forge.py",
+    "passed": 10
+  },
+  "mission_id": "MC-GAME-PRODUCTION-001-P3-ARTIFACT-CONTRACT-001",
+  "neighbor_suites": {
+    "test_capability_freeze.py": "20/20",
+    "test_muse_adapter.py": "13/13"
+  },
+  "new_tests": {
+    "count": 13,
+    "failed": 0,
+    "file": "tests/test_artifact_contract.py",
+    "names": [
+      "test_envelope_complete_on_genuine_adapter",
+      "test_envelope_validator_rejects_incomplete",
+      "test_no_bypass_simulation_token_blocked_direct",
+      "test_simulation_context_permitted_and_marked",
+      "test_missing_mission_linkage_fails_closed",
+      "test_no_registry_fails_closed",
+      "test_no_state_record_fails_closed",
+      "test_linkage_validates_both_directions",
+      "test_mission_linkage_flows_through",
+      "test_envelope_identity_hash_deterministic",
+      "test_contract_conformance_all_adapters",
+      "test_describe_adapter",
+      "test_build_execution_context_shape"
+    ],
+    "passed": 13
+  },
+  "pre_existing_non_blocking": [
+    "test_end_to_end.py hangs on HDC ledger lock contention (recorded P0/P2, unrelated)",
+    "test_minitest_sentinel.py hangs identically on pristine dev@8d5bd68 (verified P3, unrelated)"
+  ],
+  "receipt_id": "MC-GAME-PRODUCTION-001-P3-TEST-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "bb5c9790893d5b4747b913313301370f34ee28cf55181df766e46a3f68c36f0568d937f7a03dedf1a854d3136b2e14bf91085be27b2fdddd84425d5d9f12c707",
+  "signed": true,
+  "signer": "miniConcierge-cli repo dev key (.miniconcierge/keys/testkey1; verify with public.pem)",
+  "timestamp": 1791359960,
+  "verification_note": "56/56 across contract+migrated+neighbor suites. Full tests/ run excludes the two known pre-existing hangs.",
+  "verification_result": "PASS"
+}
