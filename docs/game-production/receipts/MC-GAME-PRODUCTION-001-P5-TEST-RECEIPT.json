@@ -1,0 +1,36 @@
+{
+  "artifact_hashes": {
+    "docs/game-production/ART-PIPELINE.md": "0f84b302f6b7bce7e25c6e1be3936e48eece242369cdeff4743c79c4c70fc9bc",
+    "docs/game-production/assets/p5/asset-manifest.json": "ec41c4453d3fb92e5a69b0a2170465120beea43cb38e84bb25dea3c8a0bc9d20",
+    "docs/game-production/assets/p5/enemy-sprite.png": "cf827c9ade974d7698cf4c8c1066cec13e88033c5e40f0437f41918a66012452",
+    "docs/game-production/assets/p5/projectile-sprite.png": "923be1681035c3641fc0f8149347a8943a4521fde3ec93b04c713d25e8385957",
+    "docs/game-production/assets/p5/tile-sprite.png": "d4a30b19e81d9f9cd793f38821d496d758c36e65bb7dd6982f6163416fd56203",
+    "docs/game-production/assets/p5/tower-sprite.png": "b8b267b05b467fccd8460aa8d0587e2a1a7521c7eb238d0b556811bec4e8220d",
+    "src/mini_concierge/forge/materializers.py": "3eda6e4c3050c6f4cdb2f816a446bdfcf7b3bf032d2a07346af6296014ca5882",
+    "src/mini_concierge/forge/raster.py": "e0bd5b0dda256929fc5e24ad7c7015676b7451f789f917c1b82e1f7dfb0b1b40",
+    "tests/test_art_pipeline.py": "3c59d73e3c4e8d9de2f90b1fdc1912378f581d2e3ca867ec38c37ea486de8f8f",
+    "tests/test_artifact_contract.py": "7ce189793fdb68bfccdcd8448876c502e1fa1c2929b76795d764fac141758b69",
+    "tests/test_forge.py": "27485af1e42abcd99f20b4fb37b76f10d75dc7a4aaaf0a258f64153d89b20914"
+  },
+  "commit_after": "d4c4c322c04cb85ed76da760fe2f36f12a254549",
+  "commit_before": "a4961d72074fcebf45efa5bd47b4fcae818d78ea",
+  "determinism": "byte-identical across runs (4 sprites x 3 formats)",
+  "fail_closed": "FORGE_RASTERIZER_OFF=1 -> RASTERIZER_MISSING ForgeError",
+  "files_changed": 11,
+  "independent_parsers": "PNG/JPEG/WebP parsers written in the test file, not the adapters' checks",
+  "kind": "test",
+  "manifestHash": "e2e0e1d1310372b29a46e1e379c9322a36b32b93c39bb2ced54181f399f27344",
+  "mission_id": "MC-GAME-PRODUCTION-001-P5-ART-001",
+  "negative_matrix": "12 negative tests: truncated PNG, bad CRC, missing EOI, bad RIFF, wrong dims, missing alpha, alpha-on-JPEG, grayscale color space, oversize, out-of-bounds, bad naming x4, hash tamper",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P5-TEST-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "cdaf964f19c7364ff489a9e9e7c1702b608491698acae11eed179237b08f4ce634e158dc5b22fc7190096f99670e64f0e1dc6699b53f6e7b0d1cc7ea99c34f00",
+  "signed": true,
+  "signer": "miniConcierge-cli repo dev key (.miniconcierge/keys/testkey1; verify with public.pem)",
+  "suites": {
+    "tests/test_art_pipeline.py": "48 passed"
+  },
+  "timestamp": 1791368793,
+  "verification_note": "All validator classes proven to reject broken assets, not just accept good ones.",
+  "verification_result": "pending-independent-verification"
+}
