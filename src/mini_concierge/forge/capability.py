@@ -150,6 +150,26 @@ CAPABILITY_SEED: Dict[str, dict] = {
         artifact_types=["Scene", "Mesh", "Material", "Texture", "Animation"],
         evidence=f"{_M}:317-324 audit=NOT genuine: portable blend emits b'BLENDER-PORTABLE:<id>:blend' token; declares runtimeDependencies=['blender'] which is not present",
         reason="DEMOTED: token output, no Blender production toolchain. Must never satisfy a blend production requirement."),
+    # --- P4 code forge: genuine generation -> ARTIFACT_PRODUCING (mission
+    # MC-GAME-PRODUCTION-001-P4-CODE-FORGE-001). Seeded at ARTIFACT_PRODUCING
+    # on genuine-production evidence. P4 completion is not acceptance:
+    # advancement awaits the independent verification after handoff.
+    "forge.code.gamedomain": dict(state="ARTIFACT_PRODUCING", domain="code",
+        artifact_types=["GameSpec"],
+        evidence="src/mini_concierge/forge/codegen.py:200 (normalize_game_spec, pure/deterministic), :1447 (GameDomainAdapter) P4 audit=genuine: validates GameSpec JSON and emits canonical DomainModel JSON (sorted keys); mission tests execute the adapter and validate output structure",
+        reason="Produces genuine normalized DomainModel artifacts. Seeded at ARTIFACT_PRODUCING; advancement awaits independent verification."),
+    "forge.code.csharp": dict(state="ARTIFACT_PRODUCING", domain="code",
+        artifact_types=["DomainModel"],
+        evidence="src/mini_concierge/forge/codegen.py:751 (generate_component_source, pure/deterministic), :1490 (CSharpAdapter) P4 audit=genuine: generates complete C# source per component from the DomainModel (namespace, class/struct decl, balanced braces, no stub markers); 13/13 components generate",
+        reason="Produces genuine C# source artifacts. Seeded at ARTIFACT_PRODUCING; advancement awaits independent verification."),
+    "forge.code.tests": dict(state="ARTIFACT_PRODUCING", domain="code",
+        artifact_types=["DomainModel"],
+        evidence="src/mini_concierge/forge/codegen.py:1220 (generate_test_source, pure/deterministic), :1537 (TestsAdapter) P4 audit=genuine: generates xUnit test sources with [Fact] methods per component from the DomainModel; 13/13 components generate",
+        reason="Produces genuine xUnit test artifacts. Seeded at ARTIFACT_PRODUCING; advancement awaits independent verification."),
+    "forge.code.project": dict(state="ARTIFACT_PRODUCING", domain="code",
+        artifact_types=["DomainModel"],
+        evidence="src/mini_concierge/forge/codegen.py:1282 (assemble_project_files), :1334 (verify_dotnet_build), :1365 (verify_dotnet_test), :1571 (ProjectAdapter) P4 audit=genuine: assembles full project manifest (28 files); Verify runs a REAL dotnet build + dotnet test via subprocess and fails closed when the SDK is missing — no simulated compiles",
+        reason="Produces genuine project manifests; compile/test gates are real toolchain invocations. Seeded at ARTIFACT_PRODUCING; advancement awaits independent verification."),
 }
 
 _KNOWN_STATES = {s.value for s in CapabilityState}

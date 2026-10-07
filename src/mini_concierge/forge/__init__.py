@@ -17,6 +17,9 @@ from .materializers import (
     GltfAdapter, GlbAdapter, ObjAdapter, StlAdapter,
     StepAdapter, DxfAdapter, UnrealAdapter, UnityAdapter, BlenderAdapter,
 )
+from .codegen import (  # P4 — code forge
+    GameDomainAdapter, CSharpAdapter, TestsAdapter, ProjectAdapter,
+)
 from .hash_utils import canonical_hash as _ch
 
 def create_default_forge():
@@ -29,6 +32,7 @@ def create_default_forge():
         GltfAdapter(), GlbAdapter(), ObjAdapter(), StlAdapter(),
         StepAdapter(), DxfAdapter(),
         UnrealAdapter(), UnityAdapter(), BlenderAdapter(),
+        GameDomainAdapter(), CSharpAdapter(), TestsAdapter(), ProjectAdapter(),  # P4 — code forge
     ]
     for a in adapters:
         reg.register(a)

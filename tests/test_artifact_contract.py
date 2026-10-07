@@ -11,7 +11,7 @@ Proves the brief §7 acceptance criteria:
 - mission_id/node_id flow spec → manifest → receipt; verification ↔ receipt
   linkage validates in both directions.
 - Envelope identity hashing is deterministic (timestamps excluded).
-- Describe/Execute/Verify conformance is machine-checkable for all 29 adapters.
+- Describe/Execute/Verify conformance is machine-checkable for all 33 adapters.
 """
 from __future__ import annotations
 import asyncio
@@ -256,7 +256,7 @@ def test_contract_conformance_all_adapters():
         if not check["valid"]:
             failures.append((aid, check["errors"]))
     assert not failures, f"non-conformant adapters: {failures}"
-    assert len(f["adapters"].adapter_ids()) == 29
+    assert len(f["adapters"].adapter_ids()) == 33  # 29 (P3) + 4 (P4 code forge)
 
 
 # 12. describe_adapter returns the machine-readable contract description.
