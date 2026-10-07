@@ -222,13 +222,15 @@ EXPECTED_PRODUCING = {
     "forge.graphics.svg",
     "forge.scene.obj", "forge.scene.stl",
     "forge.cad.dxf",
+    # P4 code forge (MC-GAME-PRODUCTION-001-P4-CODE-FORGE-001)
+    "forge.code.gamedomain", "forge.code.csharp", "forge.code.tests", "forge.code.project",
 }
 
 
-def test_audit_classification_pins_all_29_adapters():
+def test_audit_classification_pins_all_33_adapters():
     f = _forge()
     states = f["capability_states"]
-    assert len(states.list()) == 29
+    assert len(states.list()) == 33  # 29 (P3) + 4 (P4 code forge)
     demoted = {r.capability_id for r in states.list() if r.state == "SIMULATION_TOKEN"}
     producing = {r.capability_id for r in states.list() if r.state == "ARTIFACT_PRODUCING"}
     assert demoted == EXPECTED_DEMOTED

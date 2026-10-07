@@ -1,0 +1,170 @@
+{
+  "artifact": "tower-defense-core source (13 components, deterministic)",
+  "branch": "mission/MC-GAME-PRODUCTION-001-P4-CODE-FORGE-001",
+  "commit_after": "af24ad00eb26a3b4a91e91876996941f86808d8f",
+  "commit_before": "a4961d72074fcebf45efa5bd47b4fcae818d78ea",
+  "determinism": "Regenerated from the same GameSpec: byte-identical output (tests/test_code_forge.py::test_generation_is_deterministic, test_generation_ignores_spec_key_order).",
+  "domain_model": "tower-defense-core/1.0.0",
+  "file_manifest": [
+    {
+      "bytes": 794,
+      "path": "TowerDefense.Core/Currency.cs",
+      "sha256": "e26bbb32b738e4c976bc399ef9089222d14be3ea6d228fddaf456225ad860e73"
+    },
+    {
+      "bytes": 490,
+      "path": "TowerDefense.Core/Damage.cs",
+      "sha256": "0ad97d7064a6a6220dddd1b90a19efba18933d02352e5418135f2b465d39ef83"
+    },
+    {
+      "bytes": 1106,
+      "path": "TowerDefense.Core/Enemy.cs",
+      "sha256": "5ee8def3d6536edc4b99040cf7cb7e08cd9a868bce53d0318c687f111880c1ba"
+    },
+    {
+      "bytes": 3333,
+      "path": "TowerDefense.Core/GameLoop.cs",
+      "sha256": "11d4160c7eaedf5824fb10ce99ddad266615744cc6e309c0dfa28338f64303c7"
+    },
+    {
+      "bytes": 821,
+      "path": "TowerDefense.Core/Health.cs",
+      "sha256": "bffcc16b0ec021a3dedd4930d576970fca54bbaaa8492360a1163c654eb19aeb"
+    },
+    {
+      "bytes": 401,
+      "path": "TowerDefense.Core/LoseCondition.cs",
+      "sha256": "624072dacbd540a3c45b58755f5e52c616e8a1f121f6ceaa585975dfadbf9f1e"
+    },
+    {
+      "bytes": 2525,
+      "path": "TowerDefense.Core/Path.cs",
+      "sha256": "4f756a01879dadbb2a678b5bc68b0f5ef56336d30887d0342c3c423852a2c882"
+    },
+    {
+      "bytes": 1436,
+      "path": "TowerDefense.Core/Projectile.cs",
+      "sha256": "0dd27f34ee1e3b52768847678dfbebb85ca1f4a3c9604e6dcfaf3e5dab04a9d2"
+    },
+    {
+      "bytes": 1387,
+      "path": "TowerDefense.Core/SpawnSystem.cs",
+      "sha256": "520d9eb75a84c5861050012226a3141241976bc4d5844c97d63e20e6df27e29c"
+    },
+    {
+      "bytes": 916,
+      "path": "TowerDefense.Core/Targeting.cs",
+      "sha256": "401a99941b50d9a3301f550eb5368f8ce616c21d4c706fe49c0caeac4c0a6abe"
+    },
+    {
+      "bytes": 1420,
+      "path": "TowerDefense.Core/Tower.cs",
+      "sha256": "1ee0b4b80324fc5857ec706a68ff91e38481dbddc603f5ac149f3eafd642ef4f"
+    },
+    {
+      "bytes": 407,
+      "path": "TowerDefense.Core/TowerDefense.Core.csproj",
+      "sha256": "79f6d948ab590fe30cd025f4427c125f01b64043420f4dd7e2b397a49d5d3a18"
+    },
+    {
+      "bytes": 989,
+      "path": "TowerDefense.Core/Wave.cs",
+      "sha256": "c710f710ca3163f15c6d04af0205a022e30e9ca1c88008ac4613aa4bba5f18eb"
+    },
+    {
+      "bytes": 690,
+      "path": "TowerDefense.Core/WinCondition.cs",
+      "sha256": "c3423d71c4cda0082f06215da8a7e665cc2ac2acfd59db2cf8713a4a4687d27c"
+    },
+    {
+      "bytes": 2125,
+      "path": "TowerDefense.TestRunner/Program.cs",
+      "sha256": "8a2a51a4008fe76e7e98ba560131bcb3989876b243414f94de7365cbdaef16f5"
+    },
+    {
+      "bytes": 449,
+      "path": "TowerDefense.TestRunner/TowerDefense.TestRunner.csproj",
+      "sha256": "dfae98d3af54a0294954890dcb9550327d9affc4a04f518e867395dc352ad0df"
+    },
+    {
+      "bytes": 806,
+      "path": "TowerDefense.Tests/CurrencyTests.cs",
+      "sha256": "c92f6fe7f0a1d3e1e4fd135b0d2b4072cc509229313de8bf008de4eef4d92bd8"
+    },
+    {
+      "bytes": 517,
+      "path": "TowerDefense.Tests/DamageTests.cs",
+      "sha256": "6117e64aafcbffdb98826527e9a8cd5fdffc06b0133932c7c8008d95b7f39b86"
+    },
+    {
+      "bytes": 1115,
+      "path": "TowerDefense.Tests/EnemyTests.cs",
+      "sha256": "aef48f08931b4b213177e0852a5cabb35ac67a24152e1163c59b6e9b3a87cd24"
+    },
+    {
+      "bytes": 1711,
+      "path": "TowerDefense.Tests/GameLoopTests.cs",
+      "sha256": "1723bec1ac53040b1ddd1b620685fcd31e14740b5ab14daeec51a97bf31e67da"
+    },
+    {
+      "bytes": 1115,
+      "path": "TowerDefense.Tests/HealthTests.cs",
+      "sha256": "a644bc667ffe9fd9efbc53851be9fbd2b61d51c41893277b560039fb689907a7"
+    },
+    {
+      "bytes": 526,
+      "path": "TowerDefense.Tests/LoseConditionTests.cs",
+      "sha256": "3bcf7aa4e280e71c1ff17d6bad9dfc6d0be26ecf52bde815dbfceaf1ac2c0feb"
+    },
+    {
+      "bytes": 1266,
+      "path": "TowerDefense.Tests/PathTests.cs",
+      "sha256": "cc7e40fcc95f022e9a3307de2b6f97e43799867499a0d5311dd3a1ebdc711b42"
+    },
+    {
+      "bytes": 1354,
+      "path": "TowerDefense.Tests/ProjectileTests.cs",
+      "sha256": "64e68d5f22e78714abc9755ece145fe5839e852324e065407a0fcf60e722b547"
+    },
+    {
+      "bytes": 905,
+      "path": "TowerDefense.Tests/SpawnSystemTests.cs",
+      "sha256": "472c37dcd37c01ca3cb0be4de95551bb7cca797d230a1e81e595c0742d1d9253"
+    },
+    {
+      "bytes": 1301,
+      "path": "TowerDefense.Tests/TargetingTests.cs",
+      "sha256": "08cdefecf107df8c7ebc19942df6997e8575a7483fe4d756f29a422c4e2cb810"
+    },
+    {
+      "bytes": 689,
+      "path": "TowerDefense.Tests/TowerDefense.Tests.csproj",
+      "sha256": "f6e2e272367b1c4cfd90f6c96720a779880bf7b32777c2cefd067e0916814523"
+    },
+    {
+      "bytes": 1868,
+      "path": "TowerDefense.Tests/TowerTests.cs",
+      "sha256": "4397a626707f29e82a731f10a778aaa43f2ff42bb2bd31ca06704c8d93141a25"
+    },
+    {
+      "bytes": 763,
+      "path": "TowerDefense.Tests/WaveTests.cs",
+      "sha256": "531641cf7560ed501277ae0cdf67649f8884e7660ba553e7ef4b29f36019bf29"
+    },
+    {
+      "bytes": 806,
+      "path": "TowerDefense.Tests/WinConditionTests.cs",
+      "sha256": "f38d84b274587a31f37e3b94840102ebbb71ab15246072fa4ff9e4e6afb2a395"
+    }
+  ],
+  "game_spec_hash": "ddf798e503a072cf7b7808ab9752e927eaec53f54f787244695ecacd5e8fa004",
+  "kind": "artifact",
+  "mission_id": "MC-GAME-PRODUCTION-001",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P4-ARTIFACT-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "c2fa96295ef323e29cfd3af7643115e898e25ae6f936522986fe8899d92c3ba31fc14f730ef1c60d47cc6ce965ced87f0c6320576f7df0846439a85977a1c801",
+  "signed": true,
+  "signer": "testkey1",
+  "timestamp": 1791367258,
+  "verification_result": "pending-independent-verification"
+}
