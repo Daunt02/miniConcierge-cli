@@ -1,0 +1,16 @@
+{
+  "branch": "mission/MC-GAME-PRODUCTION-001-P1-INTAKEV2-001",
+  "branch_tip": "71482cfc58a22f582e9371106f537da3be48d4fc",
+  "commit_after": "71482cfc58a22f582e9371106f537da3be48d4fc",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "integrated_suite": "37 files, 0 failures (fully green; 52 P3-branch failures absent on this line)",
+  "mission_id": "MC-GAME-PRODUCTION-001-P1-INTAKEV2-001",
+  "operation": "merge",
+  "phase": "P1",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "05ed8d9019f49e72ce8f2e17a21f707b26fbfc196b9b2fa3bf772fd80c6817e580162d910a4ee1a22cf0fefd6eef81bec0159e9ceb61ff9e4d1ad97e874c530f",
+  "strategy": "fast-forward",
+  "target": "dev",
+  "timestamp": 1791369523020,
+  "verification_result": "merge-verified"
+}
