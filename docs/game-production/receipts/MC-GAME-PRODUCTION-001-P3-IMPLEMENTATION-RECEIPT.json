@@ -1,0 +1,34 @@
+{
+  "artifact_hashes": {
+    "docs/FORGE.md": "ab10d3802e27bd22c8fb9205caf6b5645934c40dd4a87b134b7dc9f8fdc16489",
+    "docs/game-production/ADAPTER-CONTRACT.md": "e5db6e97b9aad66099199ac059cb63dc0428d5dfe2297a74b4b972a0c81b999d",
+    "docs/game-production/BREAKING-CHANGES-P3.md": "7b9df88d755015f04f1239cb8d55e1267bffc1afde9204bce7ff0735069b13cf",
+    "src/mini_concierge/cli/commands/forge.py": "6f5f1aba75e131ab85db074c93b3de6341befe074591edc83a58dd2cef4e2212",
+    "src/mini_concierge/forge/__init__.py": "070fe3171820033fcd1bd070caf331be42d0d7410e42ef3f5fae46bac6d20455",
+    "src/mini_concierge/forge/adapter_contract.py": "9936aae624ffc85afa7c8f9ff64781d04f82282f80c067e7c7f11ae024d36d76",
+    "src/mini_concierge/forge/deliverable.py": "7970516069e20c3d5a32ac93e52ad1727c8087c0590bd06fb9e6565339a9b53e",
+    "src/mini_concierge/forge/types.py": "0f7eee83ff14e5cd12b23edff452b74ba02f841d5140ec2b53e911c1de9a757c"
+  },
+  "breaking_change_record": "docs/game-production/BREAKING-CHANGES-P3.md",
+  "commit_after": "d8fd4c24211d253a631a08a99eae9a93e6434a42",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "files_changed": 12,
+  "kind": "implementation",
+  "manifestHash": "220a6fff51a91c75f4571fd764725ba5d0aad7f7b54ea1f6535b7b621ffae746",
+  "migrations": [
+    "forge build: --mission/--node required; SIMULATION_TOKEN gate relocated to contract",
+    "forge package: --mission/--node/--allow-simulation; registry threaded to compiler",
+    "DeliverableCompiler.compile/replay: capability_registry + simulation kwargs",
+    "tests/test_forge.py: _spec/_ctx helpers; SIMULATION_TOKEN sites use simulation=True",
+    "test_manifests_deterministic: wall-clock excluded from determinism assertion (test bug fix)"
+  ],
+  "mission_id": "MC-GAME-PRODUCTION-001-P3-ARTIFACT-CONTRACT-001",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P3-IMPLEMENTATION-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "1a500ab7f2c5525592a326a9854ddd11539403fafc356568b149e07d4888b38a93bc4cb35d4697c48a6feee24307bb851e0f827738a85a1afe6bb98765c8c600",
+  "signed": true,
+  "signer": "miniConcierge-cli repo dev key (.miniconcierge/keys/testkey1; verify with public.pem)",
+  "timestamp": 1791359960,
+  "verification_note": "All in-repo callers migrated explicitly; no silent repairs.",
+  "verification_result": "PASS"
+}

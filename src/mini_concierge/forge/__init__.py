@@ -3,6 +3,9 @@ from .hash_utils import stable_stringify, canonical_hash, content_hash
 from .types import *
 from .registry import artifact_registry, format_registry, ArtifactRegistry, FormatRegistry
 from .adapter_contract import ForgeAdapter, AdapterCapabilityRegistry, validate_adapter_capability
+from .adapter_contract import (  # P3 — artifact contract surface
+    build_execution_context, validate_envelope, validate_envelope_linkage,
+    envelope_identity_hash, describe_adapter, check_contract_conformance)
 from .capability import CapabilityRegistry, CapabilityResolver, apply_capability_freeze
 from .planner import ForgePlanner
 from .deliverable import DeliverableCompiler
@@ -55,4 +58,7 @@ def create_default_forge():
     }
 
 forge = create_default_forge()
-__all__ = ["forge","create_default_forge","artifact_registry","format_registry","ForgeAdapter","AdapterCapabilityRegistry","ForgePlanner","DeliverableCompiler","CapabilityRegistry","CapabilityResolver","apply_capability_freeze"]
+__all__ = ["forge","create_default_forge","artifact_registry","format_registry","ForgeAdapter","AdapterCapabilityRegistry","ForgePlanner","DeliverableCompiler","CapabilityRegistry","CapabilityResolver","apply_capability_freeze",
+           # P3 — artifact contract surface
+           "build_execution_context","validate_envelope","validate_envelope_linkage","envelope_identity_hash","describe_adapter","check_contract_conformance",
+           "ArtifactEnvelope","ARTIFACT_ENVELOPE_CONTRACT_VERSION","ENVELOPE_REQUIRED_FIELDS"]

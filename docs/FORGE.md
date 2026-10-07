@@ -87,17 +87,19 @@ miniConcierge forge adapters list
 miniConcierge forge hash
 
 # Build (prime artifact)
-miniConcierge forge build product_catalog --format csv --type Dataset
-miniConcierge forge build report --format pdf --type Report
-miniConcierge forge build logo --format svg --type VectorScene
-miniConcierge forge build image --format png --type RasterImage
-miniConcierge forge build movie --format mp4 --type Video
-miniConcierge forge build scene --format glb --type Scene
-miniConcierge forge build scene --target blender --format glb --type Scene
-miniConcierge forge build assembly --format step --type Assembly
+# P3: --mission/--node are required (artifact envelope linkage, fail-closed).
+# SIMULATION_TOKEN adapters (pdf/png/mp4/glb/step) need --allow-simulation.
+miniConcierge forge build product_catalog --format csv --type Dataset --mission demo --node build
+miniConcierge forge build report --format pdf --type Report --mission demo --node build --allow-simulation
+miniConcierge forge build logo --format svg --type VectorScene --mission demo --node build
+miniConcierge forge build image --format png --type RasterImage --mission demo --node build --allow-simulation
+miniConcierge forge build movie --format mp4 --type Video --mission demo --node build --allow-simulation
+miniConcierge forge build scene --format glb --type Scene --mission demo --node build --allow-simulation
+miniConcierge forge build scene --target blender --format glb --type Scene --mission demo --node build --allow-simulation
+miniConcierge forge build assembly --format step --type Assembly --mission demo --node build --allow-simulation
 
 # Package deliverable
-miniConcierge forge package demo-deliv --out demo.tubz
+miniConcierge forge package demo-deliv --out demo.tubz --mission demo --node package --allow-simulation
 ```
 
 ## Determinism Guarantees
