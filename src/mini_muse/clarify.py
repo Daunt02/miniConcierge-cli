@@ -1,4 +1,11 @@
-"""Deterministic, non-authorizing clarification kernel for miniMuse."""
+"""Deterministic, non-authorizing clarification kernel for miniMuse.
+
+Resolution rule: ``resolved`` means answered AND ambiguity cleared. An answer
+whose option value is ``DEFER`` is recorded -- the request_id/option_id binding
+is still enforced and the recorded answer is immutable -- but the returned
+Resolution has ``resolved=False``. Deferral never clears material ambiguity: a
+caller must not proceed on a deferred resolution.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -138,6 +145,15 @@ class MiniClarify:
         return Resolution(context, resolved=True)
 
     def answer(self, resolution: Resolution, answer: ClarificationAnswer) -> Resolution:
+        """Record a bounded answer to a clarification request.
+
+        Binding is enforced: the answer's request_id must match the request and
+        its option_id must be canonical for that request. A DEFER answer is
+        recorded but leaves ``resolved=False`` -- deferral never clears material
+        ambiguity. Authorization state passes through unchanged: answering can
+        never authorize, and a clarification response can never become an
+        authorization event.
+        """
         request = resolution.request
         if request is None:
             raise ValueError("resolution has no clarification request")
@@ -158,7 +174,10 @@ class MiniClarify:
             updated = replace(updated, scope=option.value)
 
         # Authorization state is deliberately preserved byte-for-byte.
-        return Resolution(updated, request, answer, changed_selector, True)
+        # resolved = answered AND ambiguity cleared: a DEFER answer is recorded
+        # but never resolves the request.
+        resolved = option.value != "DEFER"
+        return Resolution(updated, request, answer, changed_selector, resolved)
 
     def _request(
         self,
