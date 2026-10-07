@@ -2,9 +2,10 @@
 from __future__ import annotations
 import time
 import json
-from typing import Dict, List
+from typing import Dict, List, Optional
 from .types import ArtifactSpec, DeliverableSpec, DeliverableManifest
 from .registry import artifact_registry
+from .adapter_contract import build_execution_context
 from .hash_utils import canonical_hash, stable_stringify, content_hash
 
 class DeliverableCompiler:
@@ -12,8 +13,15 @@ class DeliverableCompiler:
         from .planner import ForgePlanner
         self._planner = ForgePlanner()
 
-    async def compile(self, deliverable: DeliverableSpec, resolve_adapter, options: dict | None = None):
+    async def compile(self, deliverable: DeliverableSpec, resolve_adapter, options: dict | None = None,
+                      capability_registry=None, simulation: bool = False):
+        """Compile a deliverable. P3: capability_registry is required — the
+        contract admission check inside adapter.execute() fails closed without
+        it. Pass simulation=True to explicitly accept SIMULATION_TOKEN output
+        (non-production); otherwise SIMULATION_TOKEN artifacts are refused."""
         options = options or {}
+        simulation = bool(simulation or options.get("simulation", False))
+        registry = capability_registry if capability_registry is not None else options.get("capabilityRegistry")
         ordered = self._planner.order(list(deliverable.artifacts))
         outputs = []
         input_hashes: Dict[str,str] = {}; output_hashes: Dict[str,str] = {}
@@ -26,7 +34,11 @@ class DeliverableCompiler:
             if adapter is None: raise KeyError(f"No adapter for {spec.type} -> {spec.format}")
             v = await adapter.validate(spec)
             if not v["valid"]: raise ValueError(f"Validation failed for {spec.id}: {v['errors']}")
-            ctx = {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode": options.get("executionMode","portable"), "dryRun": bool(options.get("dryRun", False)), "permissions": options.get("permissions", ["read","write"])}
+            ctx = build_execution_context(
+                adapter, registry, simulation=simulation,
+                execution_mode=options.get("executionMode", "portable"),
+                dry_run=bool(options.get("dryRun", False)),
+                permissions=options.get("permissions", ["read", "write"]))
             result = await adapter.execute(spec, ctx)
             outputs.append({"spec": spec, "bytes": result["bytes"], "manifest": result["manifest"], "verification": result["verification"], "receipt": result["receipt"]})
             input_hashes[spec.id]= result["manifest"].inputHash
@@ -50,8 +62,13 @@ class DeliverableCompiler:
         bundle = stable_stringify(bundle_payload).encode("utf-8")
         return {"manifest": manifest, "outputs": outputs, "bundle": bundle}
 
-    async def replay(self, deliverable: DeliverableSpec, resolve_adapter, expected_output_hashes: Dict[str,str]):
-        result = await self.compile(deliverable, resolve_adapter)
+    async def replay(self, deliverable: DeliverableSpec, resolve_adapter, expected_output_hashes: Dict[str,str],
+                     capability_registry=None, simulation: bool = False):
+        # P3: thread the registry/simulation context through (compile fails
+        # closed without the registry).
+        result = await self.compile(deliverable, resolve_adapter,
+                                    capability_registry=capability_registry,
+                                    simulation=simulation)
         mismatches=[]
         nondet=[]
         for o in result["outputs"]:

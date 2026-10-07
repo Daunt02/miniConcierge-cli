@@ -169,6 +169,11 @@ class ArtifactSpec:
     config: Dict[str, Any] = field(default_factory=dict)
     metadata: Dict[str, Any] = field(default_factory=dict)
     createdAt: int = 0
+    # P3 — mission linkage. Fail-closed defaults: None is never a valid
+    # mission/node; ForgeAdapter.execute() raises ENVELOPE_INCOMPLETE when
+    # either is missing rather than sealing an unlinked artifact.
+    mission_id: Optional[str] = None
+    node_id: Optional[str] = None
 
 @dataclass
 class ArtifactBuildPlan:
@@ -180,6 +185,12 @@ class ArtifactManifest:
     manifestId: str; artifactId: str; type: str; format: str; version: str
     inputHash: str; outputHash: str; configHash: str; adapterId: str; adapterVersion: str; schemaHash: str
     dependencies: List[ArtifactDependency]; provenance: Dict[str, Any]; createdAt: int
+    # P3 — envelope linkage. Required (no defaults): a manifest without
+    # mission/node linkage or without a verification-receipt reference
+    # cannot be constructed, let alone sealed.
+    mission_id: str; node_id: str
+    verification_receipt_id: str; verification_receipt_hash: str
+    capability_state: str; production_pathway: bool
 
 @dataclass
 class DeliverableSpec:
@@ -213,6 +224,10 @@ class ArtifactReceipt:
     receiptId: str; artifactId: str; adapterId: str; adapterVersion: str; schemaHash: str
     inputHash: str; outputHash: str; configHash: str; verificationStatus: str
     provenance: Dict[str, Any]; lineage: List[str]; timestamp: int; signature: str
+    # P3 — mission linkage + artifact back-link. Required (no defaults):
+    # a receipt that cannot say which mission/node it belongs to cannot
+    # participate in envelope linkage validation.
+    mission_id: str; node_id: str
     deliverableId: Optional[str] = None
 
 @dataclass
@@ -223,6 +238,64 @@ class AdapterCapability:
     determinism: str; permissions: List[str]; costClass: str; executionModes: List[str]
     capabilities: List[str] = field(default_factory=list)
     sandboxRequirements: Optional[str] = None
+
+# P3 — canonical artifact envelope contract version. The envelope schema is
+# versioned so future phases can evolve it without silent incompatibility.
+ARTIFACT_ENVELOPE_CONTRACT_VERSION = "3.0.0"
+
+# The 11 blueprint-required envelope fields, in canonical order.
+ENVELOPE_REQUIRED_FIELDS = (
+    "artifact_id", "mission_id", "node_id",
+    "adapter_id", "adapter_version",
+    "input_hashes", "output_hash",
+    "schema", "provenance", "timestamp",
+    "verification_receipt",
+)
+
+# P3 extensions required by the fail-closed production boundary. These are
+# part of the machine-validated envelope alongside the 11 canonical fields.
+ENVELOPE_EXTENSION_FIELDS = (
+    "capability_state",     # the adapter's P0/P2 CapabilityState at execution time
+    "production_pathway",   # True only when executed outside an explicit simulation context
+                            # AND verification passed. This is NOT P11 certification:
+                            # certification is read from capability_state == "PRODUCTION".
+)
+
+@dataclass(frozen=True)
+class ArtifactEnvelope:
+    """Canonical production artifact envelope (P3 — MC-GAME-PRODUCTION-001).
+
+    The single sealed unit every ForgeAdapter.execute() must produce. The
+    envelope validator (validate_envelope, in adapter_contract.py) is the
+    choke point: any execute() that cannot produce a complete envelope
+    raises instead of returning a partial artifact.
+
+    Field semantics:
+    - input_hashes: complete named set {"source", "config", "dependencies"}.
+    - schema: {"contract", "contract_version", "adapter_schema_hash"}.
+    - provenance: mandatory, complete (includes mission_id, node_id,
+      capability_state, build plan, parent artifacts, tool versions).
+    - timestamp: recorded wall-clock ms. Recorded but NEVER hashed into
+      artifact identity (see envelope_identity_hash).
+    - verification_receipt: {"receipt_id", "receipt_hash", "verification_status"}.
+    - capability_state: P0/P2 state string (e.g. "ARTIFACT_PRODUCING",
+      "SIMULATION_TOKEN"). Honest marking — never inferred.
+    - production_pathway: True only for non-simulation execution with
+      verification passed. Does NOT imply PRODUCTION certification.
+    """
+    artifact_id: str
+    mission_id: str
+    node_id: str
+    adapter_id: str
+    adapter_version: str
+    input_hashes: Dict[str, str]
+    output_hash: str
+    schema: Dict[str, str]
+    provenance: Dict[str, Any]
+    timestamp: int
+    verification_receipt: Dict[str, str]
+    capability_state: str
+    production_pathway: bool
 
 @dataclass
 class ArtifactTypeRegistration:
