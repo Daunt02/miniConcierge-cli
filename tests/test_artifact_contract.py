@@ -127,7 +127,11 @@ def test_simulation_context_permitted_and_marked():
     async def run():
         png = f["adapters"].resolve("RasterImage", "png")
         spec = _spec(id="sim-png", type="RasterImage", category="raster", format="png",
-                     version="1.0.0", source=ArtifactSource(kind="inline"),
+                     version="1.0.0",
+                     source=ArtifactSource(kind="inline", inlineData={
+                         "width": 8, "height": 8, "primitives": [
+                             {"type": "circle", "x": 4, "y": 4, "r": 3,
+                              "fill": "#123456"}]}),
                      target=ArtifactTarget(format="png"), config={"width": 8, "height": 8})
         ctx = build_execution_context(png, f["capability_states"], simulation=True)
         result = await png.execute(spec, ctx)
