@@ -93,7 +93,9 @@ def test_every_build_produces_receipt():
             if typ=="VectorScene":
                 spec=_spec(id=f"rcpt-{fmt}", type=typ, category="vector", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"width":100,"height":100,"primitives":[]}), target=ArtifactTarget(format=fmt), dependencies=[], config={}, metadata={}, createdAt=0)
             if typ=="RasterImage":
-                spec=_spec(id=f"rcpt-{fmt}", type=typ, category="raster", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={"width":64,"height":64}, metadata={}, createdAt=0)
+                # P5: the png adapter is genuine (SVG -> raster); it fails closed
+                # on missing input, so supply a minimal SVG scene.
+                spec=_spec(id=f"rcpt-{fmt}", type=typ, category="raster", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"width":64,"height":64,"primitives":[{"type":"circle","x":32,"y":32,"r":24,"fill":"#123456"}]}), target=ArtifactTarget(format=fmt), dependencies=[], config={"width":64,"height":64}, metadata={}, createdAt=0)
             if typ=="Report":
                 spec=_spec(id=f"rcpt-{fmt}", type=typ, category="document", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={"title":"R","body":"B"}, metadata={}, createdAt=0)
             if typ=="Video":
@@ -189,7 +191,7 @@ def test_graphics_media_3d_cad_game():
     async def run():
         cases=[
             _spec(id="vec", type="VectorScene", category="vector", format="svg", version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"width":200,"height":100,"primitives":[{"type":"rect","x":10,"y":10,"w":50,"h":50,"fill":"#f00"}]}), target=ArtifactTarget(format="svg"), dependencies=[], config={}, metadata={}, createdAt=0),
-            _spec(id="rast", type="RasterImage", category="raster", format="png", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="png"), dependencies=[], config={"width":32,"height":32}, metadata={}, createdAt=0),
+            _spec(id="rast", type="RasterImage", category="raster", format="png", version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"width":32,"height":32,"primitives":[{"type":"circle","x":16,"y":16,"r":12,"fill":"#123456"}]}), target=ArtifactTarget(format="png"), dependencies=[], config={"width":32,"height":32}, metadata={}, createdAt=0),
             _spec(id="aud", type="Audio", category="audio", format="wav", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="wav"), dependencies=[], config={"duration":2}, metadata={}, createdAt=0),
             _spec(id="vid", type="Video", category="video", format="mp4", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="mp4"), dependencies=[], config={"width":640,"height":480,"fps":24,"duration":3}, metadata={}, createdAt=0),
             _spec(id="mesh", type="Scene", category="three_d", format="glb", version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"name":"cube","objects":[{"name":"Cube","vertices":8,"faces":12}]}), target=ArtifactTarget(format="glb"), dependencies=[], config={}, metadata={}, createdAt=0),

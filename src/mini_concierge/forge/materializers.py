@@ -198,28 +198,75 @@ class SvgAdapter(ForgeAdapter):
         t = d.decode(errors="ignore"); return [VerificationCheck(name="svg-structure", status="passed" if "<svg" in t and "</svg>" in t else "failed")]
 
 class PngAdapter(ForgeAdapter):
-    capability = AdapterCapability(adapterId="forge.graphics.png", version="1.0.0", schemaHash=canonical_hash("forge.graphics.png-1.0.0"), inputArtifacts=["RasterImage","VectorScene","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["png"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["png-generation"])
+    """P5 (MC-GAME-PRODUCTION-001-P5-ART-001): genuine SVG -> raster -> PNG.
+
+    Replaces the 1.0.0 token emitter (PNG magic + b"PNG:<id>" text, magic-byte
+    check only). The fake implementation is fully replaced and not reachable.
+    """
+    capability = AdapterCapability(adapterId="forge.graphics.png", version="2.0.0", schemaHash=canonical_hash("forge.graphics.png-2.0.0"), inputArtifacts=["RasterImage","VectorScene","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["png"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["png-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        w = spec.config.get("width",256); h = spec.config.get("height",256)
-        header = bytes([137,80,78,71,13,10,26,10]); meta = _enc(f"PNG:{spec.id}:{w}x{h}")
-        return header + meta
-    async def run_verification_checks(self, s, d):
-        sig = [137,80,78,71,13,10,26,10]
-        ok = all(d[i]==sig[i] for i in range(8)) if len(d) >= 8 else False
-        return [VerificationCheck(name="png-signature", status="passed" if ok else "failed")]
+        from .raster import coerce_svg_bytes, rasterize_svg, encode_png
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        svg = coerce_svg_bytes(spec, w, h)
+        img = rasterize_svg(svg, w, h)  # ForgeError RASTERIZER_MISSING: fail closed
+        return encode_png(img)
+    async def run_verification_checks(self, spec, data):
+        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        name = str(spec.config.get("name") or f"{spec.id}.png")
+        return run_raster_checks("png", data, width=w, height=h,
+                                require_alpha=bool(spec.config.get("alpha", True)),
+                                max_bytes=int(spec.config.get("max_bytes", DEFAULT_MAX_BYTES)),
+                                bound_w=int(spec.config.get("bound_w", w)),
+                                bound_h=int(spec.config.get("bound_h", h)),
+                                name=name)
 
 class JpegAdapter(ForgeAdapter):
-    capability = AdapterCapability(adapterId="forge.graphics.jpeg", version="1.0.0", schemaHash=canonical_hash("forge.graphics.jpeg-1.0.0"), inputArtifacts=["RasterImage","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["jpeg","jpg"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["jpeg-generation"])
+    """P5 (MC-GAME-PRODUCTION-001-P5-ART-001): genuine SVG -> raster -> JPEG.
+
+    Replaces the 1.0.0 token emitter (SOI + text + EOI). JPEG carries no alpha
+    by format; the alpha validator asserts exactly that.
+    """
+    capability = AdapterCapability(adapterId="forge.graphics.jpeg", version="2.0.0", schemaHash=canonical_hash("forge.graphics.jpeg-2.0.0"), inputArtifacts=["RasterImage","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["jpeg","jpg"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["jpeg-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        return bytes([0xFF,0xD8,0xFF]) + _enc(f"JPEG:{spec.id}") + bytes([0xFF,0xD9])
-    async def run_verification_checks(self, s, d):
-        ok = len(d)>=2 and d[0]==0xFF and d[1]==0xD8
-        return [VerificationCheck(name="jpeg-soi", status="passed" if ok else "failed")]
+        from .raster import coerce_svg_bytes, rasterize_svg, encode_jpeg, JPEG_QUALITY
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        svg = coerce_svg_bytes(spec, w, h)
+        img = rasterize_svg(svg, w, h)
+        return encode_jpeg(img, quality=int(spec.config.get("jpeg_quality", JPEG_QUALITY)))
+    async def run_verification_checks(self, spec, data):
+        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        name = str(spec.config.get("name") or f"{spec.id}.jpg")
+        return run_raster_checks("jpeg", data, width=w, height=h, require_alpha=False,
+                                max_bytes=int(spec.config.get("max_bytes", DEFAULT_MAX_BYTES)),
+                                bound_w=int(spec.config.get("bound_w", w)),
+                                bound_h=int(spec.config.get("bound_h", h)),
+                                name=name)
 
 class WebpAdapter(ForgeAdapter):
-    capability = AdapterCapability(adapterId="forge.graphics.webp", version="1.0.0", schemaHash=canonical_hash("forge.graphics.webp-1.0.0"), inputArtifacts=["RasterImage"], outputArtifacts=["RasterImage"], supportedFormats=["webp"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["webp-generation"])
+    """P5 (MC-GAME-PRODUCTION-001-P5-ART-001): genuine SVG -> raster -> WebP.
+
+    Replaces the 1.0.0 token emitter (b"RIFF....WEBP:Forge:<id>" text, no
+    verification checks at all). Now parses the real RIFF container.
+    """
+    capability = AdapterCapability(adapterId="forge.graphics.webp", version="2.0.0", schemaHash=canonical_hash("forge.graphics.webp-2.0.0"), inputArtifacts=["RasterImage"], outputArtifacts=["RasterImage"], supportedFormats=["webp"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["webp-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        return _enc(f"RIFF....WEBP:Forge:{spec.id}")
+        from .raster import coerce_svg_bytes, rasterize_svg, encode_webp, WEBP_QUALITY
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        svg = coerce_svg_bytes(spec, w, h)
+        img = rasterize_svg(svg, w, h)
+        return encode_webp(img, quality=int(spec.config.get("webp_quality", WEBP_QUALITY)))
+    async def run_verification_checks(self, spec, data):
+        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        name = str(spec.config.get("name") or f"{spec.id}.webp")
+        return run_raster_checks("webp", data, width=w, height=h,
+                                require_alpha=bool(spec.config.get("alpha", True)),
+                                max_bytes=int(spec.config.get("max_bytes", DEFAULT_MAX_BYTES)),
+                                bound_w=int(spec.config.get("bound_w", w)),
+                                bound_h=int(spec.config.get("bound_h", h)),
+                                name=name)
 
 class WavAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.media.wav", version="1.0.0", schemaHash=canonical_hash("forge.media.wav-1.0.0"), inputArtifacts=["Audio"], outputArtifacts=["Audio"], supportedFormats=["wav"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["wav-generation"])
