@@ -1,0 +1,30 @@
+{
+  "receipt_id": "MC-GAME-PRODUCTION-001-P1-INTAKEV2-SCHEMA-RECEIPT",
+  "mission_id": "MC-GAME-PRODUCTION-001-P1-INTAKEV2-001",
+  "repository": "Daunt02/miniConcierge-cli",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "commit_after": "7a403a47f78fb949e136ecb4fcab5205240f554f",
+  "artifact_hashes": {
+    "src/mini_concierge/intakev2/intake_v2.schema.json": "3a28ff1b1a0d4bd25f1c35d237f86d55fe6f58534596da99dd336d08dce0e1b9"
+  },
+  "verification_result": "PASS",
+  "timestamp": "2026-10-07T07:28:21.313817+00:00",
+  "schema": {
+    "id": "intake_v2.schema.json",
+    "version": "2.0.0",
+    "hash": "3a28ff1b1a0d4bd25f1c35d237f86d55fe6f58534596da99dd336d08dce0e1b9",
+    "source": "MiniConcierge_ IntakeV2.docx (Cab Driver Suite, OpenAPI 3.1 section)"
+  },
+  "contract": "Ported from MiniConcierge_ IntakeV2.docx (OpenAPI 3.1 section) via the hand-rolled reference validator; rules ported, contract not redesigned.",
+  "deviations": [
+    "meta/app presence: the reference only validated these objects when they were dicts, silently ignoring wrong-typed values. The canonical contract requires object type when present (the docx declares them as objects).",
+    "root non-object: the reference assumed a JSON object at $. The canonical validator fails closed with 'Expected object' instead of raising.",
+    "deliverable id pattern normalized to ^[a-z0-9][a-z0-9._-]{2,63}$ (the reference built it via brace-unescaping indirection)."
+  ],
+  "golden_fixture_pin": "87ebf7745a6b62eda8a3c095894ffccbd9c4800fc487fc8bf5c565350535eedf",
+  "verification_note": "Shipped JSON Schema is byte-identical to the renderer output (drift test); jsonschema-lib verdict parity holds on the test corpus.",
+  "manifestHash": "197bab2a3342693737514bfc13e36588c997f83ccb3ddc41c142ba9c355c8a60",
+  "signed": "true",
+  "signer": "miniConcierge-cli repo dev key (private.pem; verify with public.pem)",
+  "signature": "7ceade9e1eb463b01ad2d55b449dfcd68c4efafc71433891718b3a036d02a75904718f52b5b7e888b211f8816805d3e91b27b721d72428c25a9c4825a84eb70a"
+}
