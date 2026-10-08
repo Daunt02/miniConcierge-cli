@@ -34,3 +34,15 @@ AUTHORITY_BOUNDARY -> MISSING_REQUIRED_CONTEXT -> CONFLICTING_CONSTRAINTS -> MUL
   resolution, F-B2 SpeedMode runtime, F-B3 miniQueue handoff, F-B4 verdict
   V-rule denials are governance decisions (never clarified), F-B5 replay
   seal/content mismatches are integrity failures (not ambiguity).
+
+## MC-B1 — SpeedMode escalation seam (S1 §4)
+
+`mini_muse.speedmode.escalate_clarification(decision, mission_id=..., session_mode=...)`
+is the §4 escalation path: entry-guard the declaration (S1 §1, fail closed),
+refuse `authorization_action: true` decisions as selectors (R3), then route the
+decision's declared admissible set through `MiniClarify.inspect()` with the
+caller's session mode. After resolution, SpeedMode resumes (§4.3).
+
+Finding (not built): S1 §4.2 step 2 — the free-form fallback when a distinction
+cannot be represented as a selector — is not implemented. The kernel is
+selector-only by design; inventing a free-form path would exceed the slice.
