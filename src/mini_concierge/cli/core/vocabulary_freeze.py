@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +27,7 @@ class VocabularyFreeze:
     """
 
     vocab_bundle_version: str = DEFAULT_VERSION
-    entries: list[str] = ()
+    entries: list[str] = field(default_factory=list)
     freeze_hash: str = ""
 
     def to_dict(self) -> dict[str, Any]:

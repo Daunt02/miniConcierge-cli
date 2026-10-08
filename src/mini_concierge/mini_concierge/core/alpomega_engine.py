@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any
+from typing import Any, Optional
 
 from mini_concierge.core.sandbox import check_ast_depth, lexical_scan
 from mini_concierge.core.state_guard import ExecutionStateGuard, State
@@ -14,7 +14,7 @@ class ValidationException(Exception):
     pass
 
 class Node:
-    def __init__(self, id: str, task: str, depends_on: list[str] = None, metadata: dict[str, Any] = None):
+    def __init__(self, id: str, task: str, depends_on: Optional[list[str]] = None, metadata: Optional[dict[str, Any]] = None) -> None:  # noqa: UP045 - repo convention is Optional[] (py3.9 runtime safety)
         self.id = id
         self.task = task
         self.depends_on = depends_on or []

@@ -2,7 +2,18 @@ import hashlib
 import json
 import sqlite3
 from pathlib import Path
+from types import TracebackType
 from typing import Any, Optional
+
+
+class _QdrantClientStub:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+
+class _PointStructStub:
+    pass
+
 
 try:
     from qdrant_client import QdrantClient
@@ -10,13 +21,11 @@ try:
     QDRANT_AVAILABLE = True
 except ImportError:
     QDRANT_AVAILABLE = False
-    class QdrantClient:
-        def __init__(self, *args, **kwargs):
-            pass
-    class PointStruct:
-        pass
+    QdrantClient = _QdrantClientStub
+    PointStruct = _PointStructStub
     Distance = None
     VectorParams = None
+
 
 class HdcVectorStore:
     """
@@ -33,7 +42,7 @@ class HdcVectorStore:
         self._init_sqlite()
 
         # Initialize Qdrant Client if available
-        self.qdrant_client = None
+        self.qdrant_client: Optional[Any] = None
         if QDRANT_AVAILABLE:
             try:
                 url = qdrant_url or "http://localhost:6333"
@@ -46,13 +55,18 @@ class HdcVectorStore:
                 traceback.print_exc()
                 self.qdrant_client = None
 
-    def __enter__(self):
+    def __enter__(self) -> "HdcVectorStore":
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
         self.close()
 
-    def _init_sqlite(self):
+    def _init_sqlite(self) -> None:
         cursor = self.conn.cursor()
         # Metadata table
         cursor.execute("""
@@ -97,7 +111,7 @@ class HdcVectorStore:
             """)
         self.conn.commit()
 
-    def _init_qdrant(self):
+    def _init_qdrant(self) -> None:
         if not self.qdrant_client:
             return
         try:
@@ -111,7 +125,7 @@ class HdcVectorStore:
     def _get_mock_embedding(self, text: str) -> list[float]:
         """Generates a deterministic pseudo-embedding vector of 384 dimensions."""
         h = hashlib.sha256(text.encode("utf-8")).digest()
-        vector = []
+        vector: list[float] = []
         for i in range(384):
             val = (h[i % 32] + i) % 256
             vector.append((val / 128.0) - 1.0)
@@ -121,7 +135,7 @@ class HdcVectorStore:
             vector = [x / magnitude for x in vector]
         return vector
 
-    def upsert_block(self, block: dict[str, Any], current_step: int = 1):
+    def upsert_block(self, block: dict[str, Any], current_step: int = 1) -> None:
         """Indexes an HDC ledger block in both SQLite (FTS5) and Qdrant if online."""
         idx = block.get("block_index")
         b_hash = block.get("block_hash")
@@ -203,7 +217,7 @@ class HdcVectorStore:
         Searches the indexed blocks.
         If Qdrant is connected, performs semantic search; otherwise falls back to SQLite FTS5.
         """
-        results = []
+        results: list[dict[str, Any]] = []
 
         # Try Qdrant first if available
         if self.qdrant_client:
@@ -263,5 +277,5 @@ class HdcVectorStore:
 
         return results
 
-    def close(self):
+    def close(self) -> None:
         self.conn.close()

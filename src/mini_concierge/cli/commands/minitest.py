@@ -1,5 +1,6 @@
 import json
 import zipfile
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -17,7 +18,7 @@ console = Console()
 
 
 
-def print_results_table(results: dict, title: str, border_style: str) -> None:
+def print_results_table(results: dict[str, dict[str, Any]], title: str, border_style: str) -> None:
     table = Table(show_header=True, header_style="bold magenta", box=None)
     table.add_column("Subsystem", style="cyan", width=25)
     table.add_column("Status", width=12)
@@ -54,7 +55,7 @@ def run_pipeline(
     version: str = typer.Argument("1.0.0", help="Semantic version tag for this test run"),
     dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for"),
     suite: str = typer.Option("tests/minitest_suite.json", "--suite", "-s", help="Path to custom test manifest json")
-):
+) -> None:
     """
     Runs the integration compliance tests and seals the report into a .tubz capsule.
     """
@@ -80,7 +81,7 @@ def execute_pipeline(
     version: str = typer.Option("1.0.0", "--version", help="Semantic version tag for this test run"),
     dag_target: str = typer.Option("all", "--dag-target", help="Specific DAG target module to execute tests for"),
     suite: str = typer.Option("tests/minitest_suite.json", "--suite", "-s", help="Path to custom test manifest json")
-):
+) -> None:
     """
     Executes a zero-friction test run against the specified DAG target.
     """
@@ -90,7 +91,7 @@ def execute_pipeline(
 @app.command("verify")
 def verify_pipeline(
     tubz_path: str = typer.Argument(..., help="Path to the sealed minitest .tubz artifact")
-):
+) -> None:
     """
     Unpacks, inspects and verifies the integrity of a sealed miniTest TUBz artifact.
     """

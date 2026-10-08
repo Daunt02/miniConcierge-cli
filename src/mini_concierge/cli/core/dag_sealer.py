@@ -17,7 +17,7 @@ def seal_dag_to_capsule(
     adapter_manifest: dict[str, Any] | None = None,
     environment_fingerprint: dict[str, Any] | None = None,
     event_log_hash: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """
     Signs and seals a DAG structure into a DIGESTCAPSULE JSON envelope.
 
@@ -28,7 +28,7 @@ def seal_dag_to_capsule(
         - ``event_log_hash``: authoritative run hash from the EventLog; RunReceipt
           references this field.
     """
-    payload = {
+    payload: dict[str, Any] = {
         "version": "1.0",
         "dagId": dag.dagId,
         "intentHash": dag.intentHash,
@@ -62,7 +62,7 @@ def seal_dag_to_capsule(
 
     return payload
 
-def verify_capsule_signature(capsule: dict, public_key_path: str | None = None) -> bool:
+def verify_capsule_signature(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
     """Verifies that the sealed capsule is untouched."""
     payload_to_verify = capsule.copy()
     sig = payload_to_verify.pop("signature", "")
@@ -72,7 +72,7 @@ def verify_capsule_signature(capsule: dict, public_key_path: str | None = None) 
     return verify_payload(serialized.encode('utf-8'), sig, public_key_path=public_key_path)
 
 
-def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
+def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict[str, Any]:
     """Resign a sealed capsule JSON file with the provided key (or keystore current).
 
     This will move the existing `signature` into `signature_history` and write a new
@@ -84,7 +84,7 @@ def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
         raise FileNotFoundError(capsule_path)
 
     with open(p, encoding='utf-8') as f:
-        capsule = json.load(f)
+        capsule: dict[str, Any] = json.load(f)
 
     # Verify existing signature if present
     try:
@@ -118,7 +118,7 @@ def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
     return capsule
 
 
-def verify_signature_history(capsule_path: str) -> list[dict]:
+def verify_signature_history(capsule_path: str) -> list[dict[str, Any]]:
     """Verify signature history entries against registered keystore public keys.
 
     Returns list of entries: {signature, matched_key_id, valid_for_current_payload}
@@ -130,7 +130,7 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
         raise FileNotFoundError(capsule_path)
 
     with open(p, encoding='utf-8') as f:
-        capsule = json.load(f)
+        capsule: dict[str, Any] = json.load(f)
 
     history = capsule.get('signature_history', [])
     results = []
@@ -173,7 +173,7 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
     return results
 
 
-def detect_determinism_level(capsule: dict) -> str:
+def detect_determinism_level(capsule: dict[str, Any]) -> str:
     """Determine the determinism level of a capsule.
 
     Returns "full" for v2.36 capsules carrying an EventLog run hash +
@@ -187,6 +187,6 @@ def detect_determinism_level(capsule: dict) -> str:
     return "legacy-v2.35"
 
 
-def effective_determinism_level(capsule: dict) -> dict[str, str]:
+def effective_determinism_level(capsule: dict[str, Any]) -> dict[str, str]:
     """Compatibility helper: expose determinism level annotation for a capsule."""
     return {"determinism_level": detect_determinism_level(capsule)}

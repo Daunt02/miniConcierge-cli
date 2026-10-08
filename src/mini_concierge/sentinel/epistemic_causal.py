@@ -144,10 +144,10 @@ class IdempotencyRollbackManager:
 class DualControlGate:
     """Halts execution for irreversible TRANSACT effects until explicit multi-party approval is recorded."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.approvals: dict[str, list[str]] = {}
 
-    def register_approval(self, transaction_id: str, approver_id: str):
+    def register_approval(self, transaction_id: str, approver_id: str) -> None:
         if transaction_id not in self.approvals:
             self.approvals[transaction_id] = []
         if approver_id not in self.approvals[transaction_id]:

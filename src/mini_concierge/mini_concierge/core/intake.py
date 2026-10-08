@@ -88,12 +88,12 @@ class IntakeV2:
         plan["dag_hash"] = dag_hash
         return plan
 
-    def _validate_dag_structure(self, nodes: list) -> None:
+    def _validate_dag_structure(self, nodes: list[dict[str, Any]]) -> None:
         """Validates acyclicity, max depth <= 3, and max fanout <= 3."""
         if not nodes:
             return
 
-        adj: dict[str, list] = {n["id"]: [] for n in nodes}
+        adj: dict[str, list[str]] = {n["id"]: [] for n in nodes}
         in_degree: dict[str, int] = {n["id"]: 0 for n in nodes}
         _node_lookup = {n["id"]: n for n in nodes}
 

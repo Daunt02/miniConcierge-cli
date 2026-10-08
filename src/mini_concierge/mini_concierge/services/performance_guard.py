@@ -8,7 +8,7 @@ import gc
 import sys
 from typing import Any
 
-from mini_concierge.utils import log_event
+from mini_concierge.mini_concierge.utils import log_event
 
 
 class PerformanceGuard:

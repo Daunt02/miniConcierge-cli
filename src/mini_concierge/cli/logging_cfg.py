@@ -29,7 +29,7 @@ def configure(level: str = "INFO", log_file: str | None = None) -> None:
     numeric_level = getattr(logging, level.upper(), logging.INFO)
 
     class _JsonFormatter(logging.Formatter):
-        def format(self, record: logging.LogRecord) -> str:  # type: ignore[override]
+        def format(self, record: logging.LogRecord) -> str:
             entry: dict[str, Any] = {
                 "timestamp": datetime.fromtimestamp(
                     record.created, tz=timezone.utc
@@ -41,7 +41,7 @@ def configure(level: str = "INFO", log_file: str | None = None) -> None:
             return json.dumps(sanitize_event(entry))
 
     try:
-        import structlog  # type: ignore[import]
+        import structlog
 
         structlog.configure(
             processors=[
@@ -82,7 +82,7 @@ def get_logger(name: str) -> Any:
     returns a standard :class:`logging.Logger`.
     """
     try:
-        import structlog  # type: ignore[import]
+        import structlog
 
         return structlog.get_logger(name)
     except ImportError:

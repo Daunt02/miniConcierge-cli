@@ -153,7 +153,8 @@ class ReplayReport(BaseModel):
         return self
 
     def to_dict(self) -> dict[str, Any]:
-        return json.loads(self.model_dump_json())
+        data: dict[str, Any] = json.loads(self.model_dump_json())
+        return data
 
 
 def empty_replay_report() -> ReplayReport:

@@ -1,6 +1,7 @@
 import json
 import shutil
 from pathlib import Path
+from typing import Any, Optional
 
 import typer
 from rich.console import Console
@@ -16,7 +17,7 @@ app = typer.Typer(help="Manage planning DAG graphs and compliance sealing")
 console = Console()
 
 
-def _load_and_verify_capsule(capsule_file: str, key: str | None) -> dict:
+def _load_and_verify_capsule(capsule_file: str, key: Optional[str]) -> dict[str, Any]:
     """Load a sealed capsule JSON and verify its Ed25519 signature.
 
     Raises:
@@ -27,7 +28,7 @@ def _load_and_verify_capsule(capsule_file: str, key: str | None) -> dict:
     if not path.exists():
         raise FileNotFoundError(capsule_file)
     with open(path, encoding="utf-8") as f:
-        capsule = json.load(f)
+        capsule: dict[str, Any] = json.load(f)
     if not verify_capsule_signature(capsule, public_key_path=key):
         raise IntegrityError(
             f"Capsule {path.name}: signature verification failed. Refusing to replay."
@@ -37,7 +38,7 @@ def _load_and_verify_capsule(capsule_file: str, key: str | None) -> dict:
 @app.command("lint")
 def lint(
     portal: str = typer.Argument(..., help="Portal config/name to validate")
-):
+) -> None:
     """
     Validates structural ceilings and portal configurations.
     """
@@ -65,7 +66,7 @@ def compile_cmd(
     portal: str = typer.Option(None, "--portal", help="Target portal destination context"),
     provider: str = typer.Option("node", "--provider", help="Orchestrator plan compiler LLM provider"),
     out_file: str = typer.Option("plan.json", "--out", "-o", help="File to save the compiled DAG JSON")
-):
+) -> None:
     """
     Plans task dependency paths and builds plan DAG graphs from objectives.
     """
@@ -97,7 +98,7 @@ def seal_cmd(
     key: str = typer.Option(None, "--key", help="Path to Ed25519 private key file"),
     signer: str = typer.Option("default_signer", "--signer", help="Signer identifier"),
     out_file: str = typer.Option("SealedCapsule.json", "--out", "-o", help="Sealed capsule output location")
-):
+) -> None:
     """
     Seals intent, plan, and trace logs into a cryptographically signed capsule.
     """
@@ -147,7 +148,7 @@ def seal_cmd(
 def replay_cmd(
     capsule_file: str = typer.Argument(..., help="Path to the sealed capsule JSON"),
     key: str = typer.Option(None, "--key", help="Path to Ed25519 public key file to verify signature")
-):
+) -> None:
     """
     Re-executes plan parameters to verify drift limits via Forensic Replay Engine.
     """
@@ -205,7 +206,7 @@ def auto_exec_cmd(
     output_tubz: str = typer.Option("auto_output.tubz", "--output", "-o", help="Output path for sealed TUBz"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Simulate execution without side effects"),
     force: bool = typer.Option(False, "--force", help="Allow real disk mutations (overrides default dry-run)")
-):
+) -> None:
     """
     Auto-executes a DIGESTCAPSULE DAG plan produced by ALPOmega.
     Verifies C0-C4 governance, dispatches nodes sequentially, and records

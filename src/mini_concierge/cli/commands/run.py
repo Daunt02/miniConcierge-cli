@@ -22,7 +22,7 @@ def hvm_execute(
     tubz_path: str = typer.Argument(..., help="Path to the TUBz WORM capsule"),
     entrypoint: str = typer.Option("plugin.py", "--entrypoint", "-e", help="The Python file inside the TUBz to execute"),
     assert_slm: bool = typer.Option(False, "--assert-slm", help="Verify state transitions via miniSLM assertions")
-):
+) -> None:
     """
     Executes a WORM-sealed TUBz capsule within the HVM Sandbox.
     Intercepts I/O to prevent host filesystem corruption.
@@ -85,7 +85,7 @@ def hvm_execute(
 def run_workflow_cmd(
     intent: str = typer.Argument(..., help="Natural language intent string"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Simulate execution without modifying state")
-):
+) -> None:
     """
     Executes a bounded 3-Agent workflow (Planner -> Executor -> Verifier).
     """
@@ -101,7 +101,7 @@ def run_workflow_cmd(
     node_status = {}
     current_potential = 0.05
 
-    def on_node_status_change(node_id: str, status: str, result_or_exc: Any):
+    def on_node_status_change(node_id: str, status: str, result_or_exc: Any) -> None:
         nonlocal current_potential
         node_status[node_id] = status
         if status == "RUNNING":

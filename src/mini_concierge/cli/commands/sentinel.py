@@ -18,7 +18,7 @@ def watch(
     hdc_dim: int = typer.Option(10240, "-d", "--hdc-dim", help="Dimensionality of HDC vectors"),
     slm_level: int = typer.Option(2, "-s", "--slm-level", help="0=off, 1=concise, 2=full comments"),
     auto_heal: bool = typer.Option(False, "-a", "--auto-heal", help="Trigger auto-heal policy on fatal events")
-):
+) -> None:
     """
     Observes a script, directory, or PID in real-time, displaying live telemetry.
     """
@@ -107,7 +107,7 @@ def trace(
     pid: int = typer.Argument(..., help="Process ID to attach trace hooks to"),
     filter_expr: str = typer.Option(None, "-f", "--filter", help="Filter expressions"),
     max_events: int = typer.Option(100, "--max-events", help="Max events to capture")
-):
+) -> None:
     """
     Attaches to an already-running process and streams telemetry.
     """
@@ -120,7 +120,7 @@ def trace(
 def baseline(
     target: str = typer.Argument(..., help="Target workload or script to baseline"),
     output: str = typer.Option(".miniconcierge/baselines/golden.bin", "-o", "--output", help="Path to write the golden baseline vector")
-):
+) -> None:
     """
     Runs a quiet dry-run execution of the target and records the golden baseline hypervector.
     """
@@ -136,7 +136,7 @@ def baseline(
 def export(
     output_path: str = typer.Argument(..., help="Output file path for the exported telemetry ledger"),
     output_format: str = typer.Option("json", "--format", help="Format to write: json, cbor, otlp")
-):
+) -> None:
     """
     Dumps the in-memory telemetry ledger to a portable file format.
     """
@@ -146,7 +146,7 @@ def export(
 @app.command("strike")
 def strike(
     intensity: int = typer.Option(5, "--intensity", help="Number of simulated mutation jailbreak streams")
-):
+) -> None:
     """
     Executes red-teaming mutation jailbreak streams against C0-C4 checkpoint gates.
     """
@@ -171,7 +171,7 @@ def strike(
 def config_cmd(
     action: str = typer.Argument(..., help="Action: 'show' or 'set'"),
     key_val: str = typer.Argument(None, help="Config key=value (required only for action='set')")
-):
+) -> None:
     """
     Inspects or mutates runtime configuration settings.
     """
@@ -193,7 +193,7 @@ def config_cmd(
 @app.command("immune-list")
 def immune_list(
     peer: str = typer.Option("127.0.0.1:50005", "--peer", help="Peer node address to query")
-):
+) -> None:
     """
     Lists all gossip-blocked threat signatures held in the ImmuneMesh.
     """
@@ -218,7 +218,7 @@ def immune_list(
 def inspect_slm_cmd(
     payload: str = typer.Option("default payload", "--payload", "-p", help="Payload string or query to analyze"),
     policy: str = typer.Option("strict", "--policy", help="Security policy matrix to apply (e.g. strict, permissive)")
-):
+) -> None:
     """
     Evaluates inputs/outputs against security policy models to check for prompt injections.
     """
@@ -236,7 +236,7 @@ def inspect_slm_cmd(
 def verify_frame(
     frame_hashes: list[str] = typer.Option(["f1_hash_abc", "f2_hash_def"], "--frame", "-f", help="FLRT frame hashes"),  # noqa: B008 -- typer.Option in defaults is the documented typer API
     artifact_text: str = typer.Option("Sample Macro Artifact Content", "--artifact", "-a", help="Macro artifact string content")
-):
+) -> None:
     """
     Validates FLRT 20-40ms micro-frame to macro artifact cryptographic sealing.
     """
@@ -257,7 +257,7 @@ def verify_frame(
 @app.command("audit-hdc")
 def audit_hdc(
     vector_json: str = typer.Option("[0.1, 0.5, -0.2, 0.8]", "--vector", "-v", help="HDC vector array JSON")
-):
+) -> None:
     """
     Audits HDC state continuous trajectory and detects semantic drift.
     """
@@ -284,7 +284,7 @@ def audit_hdc(
 def enforce_boundary(
     portal_handle: str = typer.Option("FLRT.Kairos.SalesAssist@1.0", "--portal", "-p", help="Intake portal handle"),
     action: str = typer.Option("WRITE_FILE", "--action", "-a", help="Action name to attempt")
-):
+) -> None:
     """
     Enforces epistemic (WebAllowed) vs causal (ToolsAllowed) isolation boundary.
     """
@@ -310,7 +310,7 @@ def enforce_boundary(
 @app.command("verify-replay")
 def verify_replay(
     vault_path: str = typer.Option("sentinel_vault_ledger.jsonl", "--vault", "-v", help="Vault ledger file path")
-):
+) -> None:
     """
     Runs canned replay mode execution and checks vault ledger integrity.
     """

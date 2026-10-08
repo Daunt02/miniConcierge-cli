@@ -176,12 +176,12 @@ def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
     return get_version_paths(versions[-1].version_id)
 
 
-def get_all_keys() -> dict:
+def get_all_keys() -> dict[str, dict[str, str]]:
     """Return the keystore keys mapping (key_id -> {private, public})."""
     from mini_concierge.cli.core.key_lifecycle import get_version_paths, load_registry
 
     registry = load_registry()
-    result = {}
+    result: dict[str, dict[str, str]] = {}
     for key_id, versions in registry.key_families.items():
         # Get the active version
         for v in reversed(versions):

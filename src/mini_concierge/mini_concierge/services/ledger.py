@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from mini_concierge.utils import console
+from mini_concierge.mini_concierge.utils import console
 
 
 class Ledger:

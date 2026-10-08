@@ -37,11 +37,11 @@ class SentinelC3:
         self.last_request_time = current_time
         return True
 
-    def report_success(self, step_id: str, action: str, url: str, status_code: int, bytes_received: int, checksum: str):
+    def report_success(self, step_id: str, action: str, url: str, status_code: int, bytes_received: int, checksum: str) -> None:
         """Records a PASS receipt in the ledger."""
         self._log_receipt(step_id, action, url, "PASS", status_code, bytes_received, checksum)
 
-    def _log_receipt(self, step_id: str, action: str, url: str, status: str, status_code: int, bytes_received: int, checksum: str, reason: str = ""):
+    def _log_receipt(self, step_id: str, action: str, url: str, status: str, status_code: int, bytes_received: int, checksum: str, reason: str = "") -> None:
         """Appends to the forensic receipt ledger."""
         receipt = {
             "step": step_id,

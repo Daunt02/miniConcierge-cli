@@ -80,7 +80,7 @@ class SecureSubprocess:
     UNSAFE_CHARS = re.compile(r"[;&\|`\$\(\)]")
 
     @classmethod
-    def run(cls, cmd: str | list[str], **kwargs: Any) -> subprocess.CompletedProcess:
+    def run(cls, cmd: str | list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
         """
         Run a subprocess command safely.
 

@@ -16,7 +16,7 @@ console = Console()
 def dossier_create(
     out_file: str = typer.Option("dossier.json", "--out", "-o", help="Output file path"),
     intelligence_id: str = typer.Option(None, "--intel-id", help="Custom URN/UUID for the intelligence object")
-):
+) -> None:
     """
     Initializes a new Dossier shell with standard structure.
     """
@@ -39,7 +39,7 @@ def dossier_create(
 @app.command("view")
 def dossier_view(
     file_path: str = typer.Argument(..., help="Path to the Dossier JSON file")
-):
+) -> None:
     """
     Renders a formatted, color-coded view of the Dossier layers.
     """
@@ -90,7 +90,7 @@ def dossier_update(
     file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
     field: str = typer.Option(..., "--field", "-f", help="Field path (dot notation, e.g. AnalysisEngineOutput.CurrentState)"),
     value: str = typer.Option(..., "--value", "-v", help="New value for the field (strings or JSON-parsed values)")
-):
+) -> None:
     """
     Updates a specific field in the Dossier non-interactively.
     """
@@ -126,7 +126,7 @@ def dossier_update(
 @app.command("edit")
 def dossier_edit(
     file_path: str = typer.Argument(..., help="Path to the Dossier JSON file")
-):
+) -> None:
     """
     Starts an interactive menu to edit Dossier sections in the terminal.
     """
@@ -257,7 +257,7 @@ def dossier_add_node(
     node_id: str = typer.Option(..., "--id", "-i", help="ID of the context node"),
     entity_type: str = typer.Option(..., "--type", "-t", help="Entity type of the context node"),
     label: str = typer.Option(..., "--label", "-l", help="Label description of the context node")
-):
+) -> None:
     """
     Appends a new Context Node to the Context Graph.
     """
@@ -280,7 +280,7 @@ def dossier_add_edge(
     source: str = typer.Option(..., "--source", "-s", help="Source node ID"),
     target: str = typer.Option(..., "--target", "-t", help="Target node ID"),
     relation: str = typer.Option("CAUSES", "--relation", "-r", help="Relation type description")
-):
+) -> None:
     """
     Appends a new Causal Relationship Edge to the Context Graph.
     """
@@ -303,7 +303,7 @@ def dossier_add_claim(
     claim_id: str = typer.Option(..., "--id", "-i", help="ID of the claim"),
     text: str = typer.Option(..., "--text", "-t", help="Text/Description of the claim"),
     confidence: float = typer.Option(1.0, "--confidence", "-c", help="Confidence score of the claim (0.0 to 1.0)")
-):
+) -> None:
     """
     Appends a new evidence claim to the Evidence Matrix.
     """
@@ -324,7 +324,7 @@ def dossier_add_claim(
 def dossier_sign(
     file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
     key: str = typer.Option(None, "--key", "-k", help="Path to Ed25519 private key. Defaults to repository private key.")
-):
+) -> None:
     """
     Computes hashes and signs the Dossier with an Ed25519 private key.
     """
@@ -354,7 +354,7 @@ def dossier_sign(
 def dossier_verify(
     file_path: str = typer.Argument(..., help="Path to the Dossier JSON file"),
     key: str = typer.Option(None, "--key", "-k", help="Path to Ed25519 public key. Defaults to repository public key.")
-):
+) -> None:
     """
     Validates C0-C4 gate compliance for the Dossier.
     """

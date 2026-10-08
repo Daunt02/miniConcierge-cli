@@ -64,7 +64,7 @@ class L1Cache:
     """
 
     def __init__(self) -> None:
-        self._records: dict[str, TubRecord] = {}
+        self._records: dict[tuple[str, str], TubRecord] = {}
         self._index = EvidenceIndex()
         self._event_log: EventLog | None = None
 

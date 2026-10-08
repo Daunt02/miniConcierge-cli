@@ -52,7 +52,7 @@ class ImmuneMesh:
     """
     Simulated peer-to-peer gossip network distributing threat indicators cluster-wide.
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.blocked_hashes: set[str] = set()
 
     def broadcast_threat(self, threat_hash: str) -> list[str]:

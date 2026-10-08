@@ -145,6 +145,7 @@ def get_daemon_status() -> dict[str, Any]:
 
     try:
         with open(state_path, encoding="utf-8") as f:
-            return json.load(f)
+            status: dict[str, Any] = json.load(f)
+            return status
     except Exception:
         return {"status": "ERROR", "pid": pid_path.read_text().strip()}

@@ -25,7 +25,7 @@ def run(
     source_dir: str = typer.Argument(..., help="Path to the directory to compile"),
     version: str = typer.Argument(..., help="Semantic version tag (e.g. 1.0.0)"),
     audit_latency: bool = typer.Option(False, "--audit-latency", help="Audit miniSLM latency during build process")
-):
+) -> None:
     """
     Initiates the continuous build compiler, wrapping intent logic into a sealed WORM TUBz.
     """
@@ -53,7 +53,7 @@ def run(
 @app.command("view-tubz")
 def view_tubz(
     tubz_path: str = typer.Argument(..., help="Path to the compiled .tubz artifact")
-):
+) -> None:
     """
     Introspects the geometric poetry of a TUBz artifact natively.
     """
@@ -101,7 +101,7 @@ def view_tubz(
 def daemon_start_cmd(
     source_dir: str = typer.Option("./", "--source", "-s", help="Source directory to monitor"),
     interval: int = typer.Option(30, "--interval", "-i", help="Poll interval in seconds")
-):
+) -> None:
     """
     Starts background continuous build monitoring daemon.
     """
@@ -109,7 +109,7 @@ def daemon_start_cmd(
     console.print(f"[bold green]miniBuild Daemon Started:[/bold green] PID {state['pid']} monitoring '{source_dir}'")
 
 @app.command("daemon-stop")
-def daemon_stop_cmd():
+def daemon_stop_cmd() -> None:
     """
     Stops background continuous build monitoring daemon.
     """
@@ -117,7 +117,7 @@ def daemon_stop_cmd():
     console.print(f"[bold yellow]miniBuild Daemon Stopped:[/bold yellow] PID {state.get('pid')}")
 
 @app.command("daemon-status")
-def daemon_status_cmd():
+def daemon_status_cmd() -> None:
     """
     Displays current miniBuild background daemon status.
     """

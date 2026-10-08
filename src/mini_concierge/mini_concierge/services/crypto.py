@@ -30,7 +30,7 @@ def compute_blake3(file_path: pathlib.Path) -> str:
     If not installed it falls back to SHA‑256 with a warning.
     """
     try:
-        import blake3  # type: ignore
+        import blake3
     except ImportError:  # pragma: no cover
         # Fallback – not ideal but functional
         return compute_sha256(file_path)
@@ -39,7 +39,9 @@ def compute_blake3(file_path: pathlib.Path) -> str:
     with file_path.open("rb") as f:
         for chunk in iter(lambda: f.read(8192), b""):
             h.update(chunk)
-    return h.hexdigest()
+    # blake3 ships no type stubs, so h is Any; hexdigest() genuinely returns str.
+    digest: str = h.hexdigest()
+    return digest
 
 
 # ----------------------------------------------------------------------

@@ -20,7 +20,7 @@ console = Console()
 def encode_cmd(
     prompt: str = typer.Argument(..., help="Prompt string to encode"),
     seed: int = typer.Option(42, "--seed", "-s", help="Deterministic seed")
-):
+) -> None:
     """
     Encodes text into a normalized hypervector via miniSLM adapter.
     """
@@ -41,7 +41,7 @@ def insert_cmd(
     record_id: str = typer.Argument(..., help="Unique record identifier"),
     prompt: str = typer.Argument(..., help="Prompt content to encode and store"),
     category: str = typer.Option("general", "--category", "-c", help="Category metadata tag")
-):
+) -> None:
     """
     Encodes prompt and inserts record into miniSLM associative memory.
     """
@@ -54,7 +54,7 @@ def query_cmd(
     prompt: str = typer.Argument(..., help="Search query string"),
     k: int = typer.Option(5, "--k", "-k", help="Top-K results limit"),
     threshold: float = typer.Option(0.1, "--threshold", "-t", help="Cosine similarity threshold")
-):
+) -> None:
     """
     Queries miniSLM associative memory for semantically matching records.
     """
@@ -68,7 +68,7 @@ def query_cmd(
 @app.command("health")
 def health_cmd(
     model_id: str = typer.Option("gemma3-1b", "--model", "-m", help="Model id for Gemma3 profile detection")
-):
+) -> None:
     """
     Inspects miniSLM adapter system health and corpus statistics.
 
@@ -83,7 +83,7 @@ def calibrate_cmd(
     target_drift: float = typer.Option(0.01, "--target-drift", help="Target similarity drift threshold"),
     quantization: str = typer.Option("INT4", "--quantization", help="Quantization strategy for SLM weights"),
     vocab_version: str = typer.Option("1.0.0", "--vocab-version", "-v", help="Frozen vocabulary bundle version (A4)")
-):
+) -> None:
     """
     Calibrates temperature, cosine thresholds, and activation parameters of the local miniSLM.
 

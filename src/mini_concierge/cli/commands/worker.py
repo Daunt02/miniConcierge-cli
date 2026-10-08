@@ -14,7 +14,7 @@ console = Console()
 def pool_scale(
     direction: str = typer.Argument(..., help="Direction to scale: 'up' or 'down'"),
     count: int = typer.Argument(..., help="Number of workers to scale by")
-):
+) -> None:
     """
     Dynamically scale the autonomous background worker pool.
     """
@@ -30,7 +30,7 @@ def pool_scale(
         raise typer.Exit(code=1) from e
 
 @app.command("introspect")
-def introspect():
+def introspect() -> None:
     """
     Trigger distributed introspection across the ledger.
     Detects Spectral Gaps (desynchronized or corrupted states).
@@ -58,7 +58,7 @@ def introspect():
         raise typer.Exit(code=1) from e
 
 @app.command("self-heal")
-def self_heal_cmd():
+def self_heal_cmd() -> None:
     """
     Triggers automated self-healing across the ledger.
     Issues cryptographic tombstones for any detected Spectral Gaps.

@@ -22,7 +22,7 @@ def generate(
     key_id: str = typer.Option(..., '--key-id', help='Logical identifier for the key family (e.g., "production")'),
     force: bool = typer.Option(False, '--force', help='Allow overwriting the current key (use with caution)'),
     set_current: bool = typer.Option(True, '--set-current/--no-set-current', help='Set this key as current'),
-):
+) -> None:
     """
     Generates a secure Ed25519 private/public keypair and registers it in the
     immutable versioned keystore.
@@ -85,7 +85,7 @@ def generate(
 def show(
     key_path: str = typer.Argument('public.pem', help='Path to the PUBLIC key file only'),
     show_private: bool = typer.Option(False, '--show-private', help='⚠️  Show private key (requires explicit flag)'),
-):
+) -> None:
     """
     Displays contents of a PUBLIC key file.
 
@@ -126,7 +126,7 @@ def rotate(
     key_id: str = typer.Option(..., '--key-id', help='Logical key family to rotate'),
     reason: str = typer.Option('', '--reason', help='Reason for rotation (e.g., "scheduled-maintenance")'),
     set_current: bool = typer.Option(True, '--set-current/--no-set-current', help='Set this key as current'),
-):
+) -> None:
     """
     Performs non-destructive key rotation.
 
@@ -183,7 +183,7 @@ def rotate(
 
 
 @app.command('current')
-def current():
+def current() -> None:
     """Show the current active key version and paths."""
     try:
         from mini_concierge.cli.core.key_lifecycle import load_registry
@@ -213,7 +213,7 @@ def current():
 @app.command('list-versions')
 def list_versions(
     key_id: str = typer.Option(None, '--key-id', help='Filter by key family'),
-):
+) -> None:
     """List all key versions and their states.
 
     P0-5: Shows the complete immutable history of all key versions,
@@ -264,7 +264,7 @@ def list_versions(
 @app.command('retire')
 def retire(
     version_id: str = typer.Option(..., '--version-id', help='Version to retire (e.g., "production-v1")'),
-):
+) -> None:
     """Retire a key version (marks as RETIRED but does not delete).
 
     RETIRED keys cannot sign new content but remain usable for
@@ -285,7 +285,7 @@ def retire(
 def revoke(
     version_id: str = typer.Option(..., '--version-id', help='Version to revoke'),
     reason: str = typer.Option('', '--reason', help='Reason for revocation'),
-):
+) -> None:
     """Revoke a key version (terminal state, marks as compromised).
 
     REVOKED keys cannot sign new content. Historical signature verification
@@ -307,7 +307,7 @@ def revoke(
 @app.command('verify-integrity')
 def verify_integrity(
     version_id: str = typer.Option(None, '--version-id', help='Version to verify (default: current)'),
-):
+) -> None:
     """Verify that key material has not been tampered with.
 
     Compares current file hashes against registry hashes to detect

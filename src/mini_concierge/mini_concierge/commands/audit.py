@@ -17,6 +17,7 @@ def run_audit() -> None:
     import os
 
     from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed448, ed25519
 
     if not os.path.exists("miniHDC_vault"):
         console.print("[yellow]No miniHDC_vault folder found. Nothing to audit.[/yellow]")
@@ -42,6 +43,10 @@ def run_audit() -> None:
                 raise typer.Exit(code=1)
             priv = serialization.load_pem_private_key(private_pem, password=None)
             pub = priv.public_key()
+            # Only Ed25519/Ed448 support verify(signature, data); other key
+            # types raise TypeError here, which the handler below counts as FAIL.
+            if not isinstance(pub, (ed25519.Ed25519PublicKey, ed448.Ed448PublicKey)):
+                raise ValueError(f"Unsupported public key type for audit verification: {type(pub).__name__}")
             serialized = json.dumps(payload, sort_keys=True).encode('utf-8')
             pub.verify(bytes.fromhex(sig), serialized)
             console.print(f"  [green]PASS[/green]: {c} verified successfully.")

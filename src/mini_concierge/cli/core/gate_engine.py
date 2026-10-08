@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Any
 
 from mini_concierge.cli.core.dag_ir import DagValidator, ExecutionDag
 from mini_concierge.cli.core.error import generate_signed_error_receipt
@@ -11,14 +12,14 @@ from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 # instead of hard rejections. Pass via run_gate_sequence(dag, partial_ok=True).
 
 class GateResult:
-    def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict | None = None):
+    def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict[str, Any] | None = None) -> None:
         self.stage = stage
         self.allowed = allowed
         self.reason = reason
         self.error_receipt = error_receipt
 
-    def to_dict(self) -> dict:
-        d = {"stage": self.stage, "allowed": self.allowed, "reason": self.reason}
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"stage": self.stage, "allowed": self.allowed, "reason": self.reason}
         if self.error_receipt:
             d["error_receipt"] = self.error_receipt
         return d
@@ -71,7 +72,7 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
 
         # Max fan-out <= 3
         # Group edges by source
-        out_counts = {}
+        out_counts: dict[str, int] = {}
         for edge in dag.edges:
             out_counts[edge.sourceNodeId] = out_counts.get(edge.sourceNodeId, 0) + 1
             if out_counts[edge.sourceNodeId] > 3:
@@ -83,7 +84,7 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
         # Max depth <= 3
         # Compute longest path (depth) in DAG
         node_ids = [n.nodeId for n in dag.nodes]
-        adj = {nid: [] for nid in node_ids}
+        adj: dict[str, list[str]] = {nid: [] for nid in node_ids}
         in_degree = {nid: 0 for nid in node_ids}
         for edge in dag.edges:
             if edge.sourceNodeId in adj and edge.targetNodeId in adj:
@@ -172,7 +173,7 @@ def C3_execute(dag: ExecutionDag) -> GateResult:
     return GateResult("C3", True, "Sandbox execution ready.")
 
 
-def C4_finalize(capsule: dict) -> GateResult:
+def C4_finalize(capsule: dict[str, Any]) -> GateResult:
     """Verifies final compliance logs and approves digital signatures."""
     if not capsule.get("manifestHash"):
         reason = "Missing manifest geometry hash."
@@ -186,7 +187,7 @@ def run_gate_sequence(
     key_path: str | None = None,
     partial_ok: bool = False,
     effective_policy: EffectivePolicy | None = None,
-) -> tuple[dict | None, list[dict]]:
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """
     Sequentially processes the C0 through C4 deontic compliance pipeline.
 

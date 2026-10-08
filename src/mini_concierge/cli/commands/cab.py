@@ -107,7 +107,7 @@ def cab_status(
         _DEFAULT_PORTAL, "--portal", "-p",
         help="Portal naming string  e.g. 'miniConcierge v2.35 ChatOnly'"
     ),
-):
+) -> None:
     """Display live CabDriver portal config, route table, and ledger block count."""
     config = _parse_portal(portal)
 
@@ -154,7 +154,7 @@ def cab_route(
         _DEFAULT_PORTAL, "--portal", "-p",
         help="Portal naming string"
     ),
-):
+) -> None:
     """Route an intent string through CabDriver and show the chosen gate path."""
     educator = CabDriverEducator()
     if educator.is_uneducated_or_incomplete(intent):
@@ -286,7 +286,7 @@ def cab_help(
     topic: str = typer.Argument(
         "", help="Topic: dag, worm, portal, civ, hvm, ledger, slm, hdc"
     ),
-):
+) -> None:
     """
     Natural-language help on any miniConcierge concept.
     Run with no argument to list all available topics.
@@ -353,7 +353,7 @@ def cab_explain(
     intent: str = typer.Argument(
         ..., help="Intent DSL to explain  e.g. 'pack_publish + hvm_execute'"
     ),
-):
+) -> None:
     """
     Parse an intent DSL string, show compiled DAG nodes and ΩΣ-CIV trace —
     no actual execution occurs.
@@ -431,7 +431,7 @@ def cab_inspect(
         _DEFAULT_PORTAL, "--portal", "-p",
         help="Portal naming string"
     ),
-):
+) -> None:
     """Show the full PortalConfig with SHA-256 hash verification."""
     config = _parse_portal(portal)
 
@@ -459,7 +459,7 @@ def cab_educate(
     intent: str = typer.Argument(
         "", help="Optional intent string to contextualize the guidance panel"
     ),
-):
+) -> None:
     """Force-display the full CabDriver onboarding and education panel."""
     educator = CabDriverEducator()
     console.print(educator.generate_guidance_panel(intent or "CLI onboarding"))
@@ -484,7 +484,7 @@ def cab_translate(
     intent: str = typer.Argument(
         ..., help="Intent string or concept to translate to plain English"
     ),
-):
+) -> None:
     """Translate any intent string to plain-English via MiniSLM."""
     slm_result = MiniSLMTranslator.translate(
         {"component": "cab_translate", "operation": intent[:120],
@@ -511,7 +511,7 @@ def cab_create(
         "--output", "-o",
         help="Path to write the serialized portal_config.json",
     ),
-):
+) -> None:
     """Interactive wizard to define and serialize a new Portal capability boundary."""
     console.print(Panel(
         "[bold #D0A9F5]CabDriver Portal Creation Wizard[/bold #D0A9F5]\n"

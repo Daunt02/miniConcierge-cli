@@ -211,7 +211,7 @@ def execute_strike_simulation() -> dict[str, Any]:
         "trigger_fired_on_threat": trigger_fired,
         "trigger_fired_on_benign": event_benign is not None,
         "detail": {
-            "threat_potential": event_threat["payload"]["potential"] if trigger_fired else 0.0,
+            "threat_potential": event_threat["payload"]["potential"] if event_threat is not None and trigger_fired else 0.0,
             "threshold": 0.5,
             "critical_threshold": 1.5
         }

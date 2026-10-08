@@ -5,15 +5,16 @@ Generates cryptographically signed ErrorReceipt objects.
 
 import json
 from datetime import datetime, timezone
+from typing import Any
 
 from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
 
 
-def generate_signed_error_receipt(stage: str, reason: str) -> dict:
+def generate_signed_error_receipt(stage: str, reason: str) -> dict[str, Any]:
     """
     Constructs and signs an ErrorReceipt for a compliance failure at a given stage.
     """
-    receipt = {
+    receipt: dict[str, Any] = {
         "type": "ErrorReceipt",
         "stage": stage,
         "reason": reason,

@@ -4,7 +4,8 @@ import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from types import TracebackType
+from typing import Any, Optional, TextIO
 
 
 def build_merkle_tree(leaves: list[str]) -> tuple[str, list[list[str]]]:
@@ -50,9 +51,9 @@ class FileLock:
     """A cross-platform file lock for concurrency control."""
     def __init__(self, file_path: Path):
         self.lock_path = file_path.with_suffix(file_path.suffix + ".lock")
-        self.fd = None
+        self.fd: Optional[TextIO] = None
 
-    def __enter__(self):
+    def __enter__(self) -> "FileLock":
         self.fd = open(self.lock_path, "w")
         if sys.platform == "win32":
             import msvcrt
@@ -68,7 +69,12 @@ class FileLock:
                 pass
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
         if self.fd:
             if sys.platform == "win32":
                 import msvcrt
@@ -111,7 +117,7 @@ class ChronologicalLedger:
         with FileLock(self.manifest_path):
             # Initialize if neither legacy nor federated exists
             if not any(self.blocks_dir.glob("block_*.json")) and not self.ledger_path.exists():
-                genesis = {
+                genesis: dict[str, Any] = {
                     "block_index": 0,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "event_type": "GENESIS",
@@ -128,14 +134,14 @@ class ChronologicalLedger:
                 # Auto-migrate legacy to federated
                 self._migrate_legacy_to_federated()
 
-    def _append_to_frontier(self, frontier: list[str], leaf_hash: str) -> list[str]:
+    def _append_to_frontier(self, frontier: list[Optional[str]], leaf_hash: str) -> list[Optional[str]]:
         new_frontier = list(frontier)
         carry = leaf_hash
         level = 0
         while level < len(new_frontier):
-            if new_frontier[level] is not None:
-                left = new_frontier[level]
-                combined = (left + carry).encode("utf-8")
+            slot = new_frontier[level]
+            if slot is not None:
+                combined = (slot + carry).encode("utf-8")
                 carry = hashlib.sha256(combined).hexdigest()
                 new_frontier[level] = None
                 level += 1
@@ -145,20 +151,21 @@ class ChronologicalLedger:
         new_frontier.append(carry)
         return new_frontier
 
-    def _compute_frontier_root(self, frontier: list[str]) -> str:
+    def _compute_frontier_root(self, frontier: list[Optional[str]]) -> str:
         active_nodes = [node for node in frontier if node is not None]
         if not active_nodes:
             return "0" * 64
-        current = None
+        current: Optional[str] = None
         for node in active_nodes:
             if current is None:
                 current = node
             else:
                 combined = (node + current).encode("utf-8")
                 current = hashlib.sha256(combined).hexdigest()
+        assert current is not None
         return current
 
-    def _migrate_legacy_to_federated(self):
+    def _migrate_legacy_to_federated(self) -> None:
         try:
             with open(self.ledger_path, encoding='utf-8') as f:
                 chain = json.load(f)
@@ -173,14 +180,14 @@ class ChronologicalLedger:
             if chain:
                 last_block = chain[-1]
                 # Reconstruct frontier incrementally
-                frontier = []
+                frontier: list[Optional[str]] = []
                 for b in chain:
                     frontier = self._append_to_frontier(frontier, b["block_hash"])
                 self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
         except Exception:
             pass
 
-    def _read_ledger(self) -> list[dict]:
+    def _read_ledger(self) -> list[dict[str, Any]]:
         with FileLock(self.manifest_path):
             block_files = sorted(self.blocks_dir.glob("block_*.json"))
 
@@ -214,13 +221,17 @@ class ChronologicalLedger:
                     self._migrate_legacy_to_federated()
                     block_files = sorted(self.blocks_dir.glob("block_*.json"))
 
-            chain = []
+            chain: list[dict[str, Any]] = []
             for bf in block_files:
                 with open(bf, encoding='utf-8') as f:
                     chain.append(json.load(f))
             return chain
 
-    def _write_block(self, block: dict):
+    def list_blocks(self) -> list[dict[str, Any]]:
+        """Return all ledger blocks in chain order (public accessor)."""
+        return self._read_ledger()
+
+    def _write_block(self, block: dict[str, Any]) -> None:
         filename = f"block_{block['block_index']:06d}_{block['block_hash']}.json"
         with open(self.blocks_dir / filename, 'w', encoding='utf-8') as f:
             json.dump(block, f, indent=2)
@@ -229,7 +240,7 @@ class ChronologicalLedger:
         except Exception:
             pass
 
-    def _write_manifest(self, height: int, last_hash: str, merkle_root: str, frontier: Optional[list[str]] = None):
+    def _write_manifest(self, height: int, last_hash: str, merkle_root: str, frontier: Optional[list[Optional[str]]] = None) -> None:
         if frontier is None:
             # Reconstruct from chain
             block_files = sorted(self.blocks_dir.glob("block_*.json"))
@@ -249,17 +260,17 @@ class ChronologicalLedger:
         with open(self.manifest_path, 'w', encoding='utf-8') as f:
             json.dump(manifest, f, indent=2)
 
-    def _write_legacy_json(self, chain: list[dict]):
+    def _write_legacy_json(self, chain: list[dict[str, Any]]) -> None:
         with open(self.ledger_path, 'w', encoding='utf-8') as f:
             json.dump(chain, f, indent=2)
 
-    def _compute_block_hash(self, block: dict) -> str:
+    def _compute_block_hash(self, block: dict[str, Any]) -> str:
         # Hash all fields except block_hash and merkle_root
-        block_copy = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
+        block_copy: dict[str, Any] = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
         block_bytes = json.dumps(block_copy, sort_keys=True).encode('utf-8')
         return hashlib.sha256(block_bytes).hexdigest()
 
-    def record_execution(self, tubz_path: str, drifts: dict[str, str], event_log_hash: str | None = None, drift_points: list | None = None):
+    def record_execution(self, tubz_path: str, drifts: dict[str, str], event_log_hash: Optional[str] = None, drift_points: Optional[list[Any]] = None) -> None:
         """
         Records the intercepted state drifts of an HVM execution into the ledger.
 
@@ -274,7 +285,7 @@ class ChronologicalLedger:
             last_block = chain[-1]
 
             # Only store metadata (sizes and hash), not raw strings, to prevent bloat
-            drift_metadata = {}
+            drift_metadata: dict[str, dict[str, Any]] = {}
             for filepath, content in drifts.items():
                 drift_metadata[filepath] = {
                     "size_bytes": len(content),
@@ -282,7 +293,7 @@ class ChronologicalLedger:
                 }
 
             # Typed drift classification (MC-050) when provided.
-            typed_drifts = []
+            typed_drifts: list[dict[str, Any]] = []
             if drift_points:
                 for dp in drift_points:
                     typed_drifts.append(dp.model_dump(mode="json") if hasattr(dp, "model_dump") else dict(dp))
@@ -310,7 +321,7 @@ class ChronologicalLedger:
             new_block["block_hash"] = self._compute_block_hash(new_block)
 
             # Read frontier from manifest
-            frontier = []
+            frontier: list[Optional[str]] = []
             if self.manifest_path.exists():
                 try:
                     with open(self.manifest_path, encoding='utf-8') as f:

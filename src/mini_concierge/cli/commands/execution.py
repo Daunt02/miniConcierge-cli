@@ -15,7 +15,7 @@ console = Console()
 def sandbox(
     target: str = typer.Argument(..., help="Path to the ALPOmega script to execute"),
     timeout: int = typer.Option(10, "--timeout", "-t", help="Timeout in seconds")
-):
+) -> None:
     """
     Execute a target script securely within the HVM Sandbox.
     """
@@ -30,7 +30,7 @@ def sandbox(
 @app.command("audit-trail")
 def audit_trail(
     run_id: str = typer.Argument(..., help="The Run ID to inspect")
-):
+) -> None:
     """
     Retrieve and format the forensic trace from the system ledger.
     """

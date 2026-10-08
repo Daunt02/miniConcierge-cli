@@ -150,7 +150,8 @@ def load_vault(vault_path: Path = DEFAULT_VAULT_PATH, key: bytes | None = None) 
     try:
         encrypted_bytes = vault_path.read_bytes()
         decrypted_bytes = decrypt_data(encrypted_bytes, decryption_key)
-        return json.loads(decrypted_bytes.decode('utf-8'))
+        data: dict[str, str] = json.loads(decrypted_bytes.decode('utf-8'))
+        return data
     except Exception as e:
         raise ValueError(f"Vault decryption failed: {e}") from e
 

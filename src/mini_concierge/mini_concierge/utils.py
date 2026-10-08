@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import pathlib
-import sys
 from collections.abc import Mapping
 from typing import Any
 
@@ -15,6 +14,7 @@ from rich.table import Table
 # Global Rich console – configured in the entry point
 # ----------------------------------------------------------------------
 console: Console = Console(highlighter=None, markup=True)
+err_console: Console = Console(highlighter=None, markup=True, stderr=True)
 
 
 # ----------------------------------------------------------------------
@@ -54,14 +54,14 @@ def log_event(event_type: str, payload: Mapping[str, Any] | None = None) -> None
         "payload": payload_dict
     }
 
-    # Retrieve the ledger path from the current Typer context, if available.
-    # ``typer.get_app_context()`` returns the latest Context object.
+    # Retrieve the ledger path from the current CLI context, if available.
+    # ``click.get_current_context(silent=True)`` returns the active Context or None.
     # If the context is missing (e.g., during unit tests), we fall back to stdout.
     try:
-        from typer import get_app_context
+        from click import get_current_context
 
-        ctx = get_app_context()
-        cfg = ctx.obj.get("config") if ctx else None
+        ctx = get_current_context(silent=True)
+        cfg = ctx.obj.get("config") if ctx and ctx.obj else None
         ledger_path: pathlib.Path = cfg.ledger_path if cfg else pathlib.Path("ledger.json")
     except Exception:  # pragma: no cover
         ledger_path = pathlib.Path("ledger.json")
@@ -70,7 +70,7 @@ def log_event(event_type: str, payload: Mapping[str, Any] | None = None) -> None
         with ledger_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
     except OSError as exc:
-        console.print(f"[red]Failed to write ledger entry:[/red] {exc}", file=sys.stderr)
+        err_console.print(f"[red]Failed to write ledger entry:[/red] {exc}")
 
 
 # ----------------------------------------------------------------------

@@ -20,7 +20,7 @@ class AppendOnlyVaultLedger:
         self.ledger_file_path = ledger_file_path
         self._ensure_file()
 
-    def _ensure_file(self):
+    def _ensure_file(self) -> None:
         if not os.path.exists(self.ledger_file_path):
             with open(self.ledger_file_path, "w", encoding="utf-8") :
                 pass
@@ -40,7 +40,7 @@ class AppendOnlyVaultLedger:
 
         try:
             data = json.loads(last_line)
-            return data.get("record_hash", "")
+            return str(data.get("record_hash", ""))
         except Exception:
             return hashlib.sha256(last_line.encode('utf-8')).hexdigest()
 

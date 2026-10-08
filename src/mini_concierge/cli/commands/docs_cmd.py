@@ -7,7 +7,7 @@ app = typer.Typer(help="Manage repository documentation builds and scheduling")
 console = Console()
 
 @app.command("schedule")
-def schedule():
+def schedule() -> None:
     """Schedule Docs processing in System Agent Scheduler."""
     console.print("[bold yellow]Registering document processing task...[/bold yellow]")
     console.print("[bold green][OK] Scheduled doc processor task to run every 30 minutes.[/bold green]")
@@ -16,7 +16,7 @@ def schedule():
 def process(
     src: str = typer.Argument(..., help="Source documentation directory"),
     dst: str = typer.Argument(..., help="Destination build directory")
-):
+) -> None:
     """Process documentation files."""
     console.print(f"[bold yellow]Indexing documentation files from {src} to {dst}...[/bold yellow]")
     src_path = Path(src)
@@ -29,7 +29,7 @@ def process(
     console.print("[bold green][OK] Documents processed successfully.[/bold green]")
 
 @app.command("convert")
-def convert():
+def convert() -> None:
     """Batch convert documentation files (e.g. DOCX -> TXT representation)."""
     console.print("[bold yellow]Running batch DOCX to plain text conversion...[/bold yellow]")
     # Simply mocks doc conversion process for CLI compatibility

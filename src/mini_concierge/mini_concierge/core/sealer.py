@@ -19,7 +19,7 @@ LEDGER_PATH = "miniHDC_vault/ledger.json"
 class VaultSealer:
     """C4 Check: Seals content-addressed evidence (Items 9 & 11)."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         os.makedirs(VAULT_DIR, exist_ok=True)
         self._ensure_keys()
 
@@ -39,7 +39,13 @@ class VaultSealer:
         private_pem = load_private_key()
         if private_pem is None:
             raise FileNotFoundError("Private key not found")
-        return serialization.load_pem_private_key(private_pem, password=None)
+        key = serialization.load_pem_private_key(private_pem, password=None)
+        # The sealer contract requires an Ed25519 key; a key file of any other
+        # type previously fell through the declared return type and failed later
+        # at sign() time. Fail here with a precise error instead.
+        if not isinstance(key, ed25519.Ed25519PrivateKey):
+            raise ValueError(f"Expected Ed25519 private key, got {type(key).__name__}")
+        return key
 
     def seal_evidence(self, artifact_id: str, title: str, content: bytes, origin_adapter: str = "SCRAPE_ALLOWED_V1.1", current_state: Any = None) -> dict[str, Any]:
         """Calculates checksum and writes to the Vault. Enforces Invariant I4 (Item 8)."""

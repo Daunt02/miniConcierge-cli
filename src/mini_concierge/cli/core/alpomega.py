@@ -13,47 +13,58 @@ import re
 import uuid
 from datetime import datetime, timezone
 from enum import Enum, auto
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-# Attempt to import miniHDC Hypervector engine, fallback to lightweight inline vector math if unavailable
-try:
-    from miniHDC.engine import Hypervector  # type: ignore
-except ImportError:
-    class Hypervector:
-        def __init__(self, data: list[float]):
-            norm = math.sqrt(sum(x * x for x in data)) or 1.0
-            self.data = [x / norm for x in data]
-            self.dimension = len(data)
 
-        @classmethod
-        def random(cls, dimension: int = 1024, seed: int | None = None) -> Hypervector:
-            import random
-            rng = random.Random(seed)
-            data = [rng.gauss(0, 1) for _ in range(dimension)]
-            return cls(data)
+# Lightweight inline vector math used when the miniHDC engine is unavailable.
+class _HypervectorFallback:
+    def __init__(self, data: list[float]) -> None:
+        norm = math.sqrt(sum(x * x for x in data)) or 1.0
+        self.data = [x / norm for x in data]
+        self.dimension = len(data)
 
-        def bind(self, other: Hypervector) -> Hypervector:
-            dim = max(self.dimension, other.dimension)
-            d1 = self.data + [0.0] * (dim - len(self.data))
-            d2 = other.data + [0.0] * (dim - len(other.data))
-            bound = [a * b for a, b in zip(d1, d2)]
-            return Hypervector(bound)
+    @classmethod
+    def random(cls, dimension: int = 1024, seed: int | None = None) -> _HypervectorFallback:
+        import random
+        rng = random.Random(seed)
+        data = [rng.gauss(0, 1) for _ in range(dimension)]
+        return cls(data)
 
-        @classmethod
-        def bundle(cls, vectors: list[Hypervector]) -> Hypervector:
-            if not vectors:
-                return cls([0.0] * 1024)
-            dim = max(v.dimension for v in vectors)
-            summed = [0.0] * dim
-            for v in vectors:
-                for i, val in enumerate(v.data):
-                    summed[i] += val
-            return cls(summed)
+    def bind(self, other: _HypervectorFallback) -> _HypervectorFallback:
+        dim = max(self.dimension, other.dimension)
+        d1 = self.data + [0.0] * (dim - len(self.data))
+        d2 = other.data + [0.0] * (dim - len(other.data))
+        bound = [a * b for a, b in zip(d1, d2)]
+        return _HypervectorFallback(bound)
 
-        def similarity(self, other: Hypervector) -> float:
-            dim = min(self.dimension, other.dimension)
-            dot = sum(self.data[i] * other.data[i] for i in range(dim))
-            return float(dot)
+    @classmethod
+    def bundle(cls, vectors: list[_HypervectorFallback]) -> _HypervectorFallback:
+        if not vectors:
+            return cls([0.0] * 1024)
+        dim = max(v.dimension for v in vectors)
+        summed = [0.0] * dim
+        for v in vectors:
+            for i, val in enumerate(v.data):
+                summed[i] += val
+        return cls(summed)
+
+    def similarity(self, other: _HypervectorFallback) -> float:
+        dim = min(self.dimension, other.dimension)
+        dot = sum(self.data[i] * other.data[i] for i in range(dim))
+        return float(dot)
+
+
+# Attempt to import miniHDC Hypervector engine, fallback to lightweight inline vector math if unavailable.
+# The TYPE_CHECKING import gives type checkers the real (or synthetic, when the
+# optional dependency is absent) Hypervector type; at runtime the try/except
+# below selects the real engine or the local fallback with the same interface.
+if TYPE_CHECKING:
+    from miniHDC.engine import Hypervector
+else:
+    try:
+        from miniHDC.engine import Hypervector
+    except ImportError:  # pragma: no cover
+        Hypervector = _HypervectorFallback
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +266,7 @@ class ALPOmegaLexer:
         self.tokens.append(Token(LexicalFamily.EOF, "EOF", None, self.line, self.col))
         return self.tokens
 
-    def _advance(self, count: int = 1):
+    def _advance(self, count: int = 1) -> None:
         for _ in range(count):
             if self.pos < len(self.code):
                 self.pos += 1
@@ -276,7 +287,7 @@ class ProgramNode(ASTNode):
 
 
 class PolicyStackNode(ASTNode):
-    def __init__(self, rules: list[ASTNode]):
+    def __init__(self, rules: list[PolicyRuleNode]) -> None:
         self.rules = rules
 
 
@@ -418,7 +429,7 @@ class ALPOmegaParser:
         action = token.value
         self._advance()
         target = None
-        params = {}
+        params: dict[str, Any] = {}
         if not self._is_at_end() and self._peek().family in (LexicalFamily.IDENTIFIER, LexicalFamily.F_FLOW, LexicalFamily.P_POLICY):
             target = self._peek().value
             self._advance()
@@ -575,13 +586,13 @@ class ALPOmegaParser:
     def _peek_next(self) -> Token:
         return self.tokens[self.pos + 1] if self.pos + 1 < len(self.tokens) else Token(LexicalFamily.EOF, "EOF", None)
 
-    def _advance(self, count: int = 1):
+    def _advance(self, count: int = 1) -> None:
         self.pos += count
 
     def _is_at_end(self) -> bool:
         return self.pos >= len(self.tokens) or self.tokens[self.pos].family == LexicalFamily.EOF
 
-    def _expect(self, type_name: str):
+    def _expect(self, type_name: str) -> None:
         if not self._is_at_end() and self._peek().type_name == type_name:
             self._advance()
 
@@ -595,7 +606,7 @@ class IntentParser:
     Translates fuzzy natural language or formal ALPOmega DSL text into deterministic DAG execution nodes.
     Supports tokenization, AST parsing, and heuristic vocabulary mapping.
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.vocabulary_map = {
             r"(?i)(seal|pack|publish|capsule)": {"action": "pack_publish", "deps": []},
             r"(?i)(hash|geometry poetry)": {"action": "pack_hash", "deps": []},
@@ -683,7 +694,7 @@ class ALPOmegaInterpreter:
     Evaluates ALPOmega ASTs against runtime environment state (σ), executing HDC vector binding/bundling,
     gradient metric evaluation, policy checks, and DAG transformation.
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.env: dict[str, Any] = {
             "SEED": 42,
             "VEC_DIM": 1024,
@@ -807,7 +818,7 @@ class CheckpointGate:
     """
     @staticmethod
     def run_gates(dag_nodes: list[dict[str, Any]], policies: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-        report = {
+        report: dict[str, Any] = {
             "C0_Syntax": True,
             "C1_Permissions": True,
             "C2_StateSafety": True,

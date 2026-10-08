@@ -1,4 +1,5 @@
 import json
+from typing import cast
 
 import typer
 from rich.console import Console
@@ -12,7 +13,7 @@ app = typer.Typer(help="miniHDC (Hyper-Dimensional Chronology) Ledger")
 console = Console()
 
 @app.command("log")
-def ledger_log():
+def ledger_log() -> None:
     """
     Displays the chronological history of HVM execution states and intercepted drifts.
     """
@@ -30,7 +31,9 @@ def ledger_log():
             index = block.get("block_index")
             event = block.get("event_type")
             timestamp = block.get("timestamp")
-            b_hash = block.get("block_hash")[:16] + "..."
+            # ChronologicalLedger always persists block_hash as a hex str
+            # (see _write_block / _compute_block_hash); cast makes the contract explicit.
+            b_hash = cast(str, block.get("block_hash"))[:16] + "..."
 
             if event == "GENESIS":
                 # Genesis is the root node
@@ -63,7 +66,7 @@ def ledger_log():
         raise typer.Exit(code=1) from e
 
 @app.command("verify")
-def ledger_verify():
+def ledger_verify() -> None:
     """
     Cryptographically verifies the entire HDC ledger chain to ensure immutability.
     """
@@ -83,7 +86,7 @@ def ledger_verify():
 @app.command("rewind")
 def ledger_rewind(
     run_id: str = typer.Argument(..., help="Run ID to revert temporally")
-):
+) -> None:
     """
     Create a temporal rewind tombstone for a given forensic run_id.
     """
@@ -97,7 +100,7 @@ def ledger_rewind(
 
 
 @app.command("status")
-def ledger_status():
+def ledger_status() -> None:
     """Show summary status of runs and temporal tombstones in the forensic ledger."""
     try:
         rows = get_ledger_status()
@@ -117,7 +120,7 @@ def ledger_status():
 @app.command("proof")
 def ledger_proof(
     target_id: str = typer.Argument(..., help="Block Index, Hash, or Capsule ID/Name to verify")
-):
+) -> None:
     """
     Generate and print a Merkle inclusion proof for the specified block.
     """
@@ -144,7 +147,7 @@ def ledger_proof(
 def ledger_search(
     query: str = typer.Argument(..., help="Query to search execution traces semantically"),
     limit: int = typer.Option(5, "--limit", "-l", help="Maximum search results to return")
-):
+) -> None:
     """
     Search the HDC ledger execution traces semantically using vector/keyword search.
     """
@@ -179,7 +182,7 @@ def ledger_search(
 def append_trace_cmd(
     trace_id: str = typer.Option("run-default", "--trace-id", help="Trace identification string"),
     verify_chain: bool = typer.Option(True, "--verify-chain/--no-verify-chain", help="Automatically verify hash integrity chain")
-):
+) -> None:
     """
     Commits the miniSLM execution state and outputs to the Chronological Ledger.
     """

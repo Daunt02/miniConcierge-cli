@@ -18,7 +18,7 @@ _registry: dict[str, type] = {
 }
 
 
-def get_adapter(name: str):
+def get_adapter(name: str) -> type:
     """Return the adapter class for *name*.
 
     Args:

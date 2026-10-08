@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -107,11 +108,12 @@ def diff(id1: str = typer.Argument(...), id2: str = typer.Argument(...)) -> None
     """Computes Blake3 hash difference and semantic state divergence between two capsule executions."""
     console.print(f"[blue]Computing diff between {id1} and {id2}...[/blue]")
 
-    def load_capsule(c_id: str) -> dict:
+    def load_capsule(c_id: str) -> dict[str, Any]:
         for p in [pathlib.Path("miniHDC_vault") / f"{c_id}_capsule.json", pathlib.Path(c_id)]:
             if p.exists():
                 with open(p, encoding="utf-8") as f:
-                    return json.load(f)
+                    capsule: dict[str, Any] = json.load(f)
+                    return capsule
         console.print(f"[red]Error: Capsule {c_id} not found[/red]")
         raise typer.Exit(code=1)
 

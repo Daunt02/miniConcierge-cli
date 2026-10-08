@@ -205,7 +205,7 @@ def blake3_hash(data: bytes) -> str:
     """Deterministic hash fallback wrapper."""
     try:
         from blake3 import blake3
-        return blake3(data).hexdigest()
+        return str(blake3(data).hexdigest())
     except ImportError:
         return hashlib.sha256(data).hexdigest()
 
@@ -217,60 +217,60 @@ class Exp:
 
 
 class EVar(Exp):
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         self.name = name
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Var({self.name})"
 
 
 class EVal(Exp):
-    def __init__(self, value: Any):
+    def __init__(self, value: Any) -> None:
         self.value = value
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Val({self.value})"
 
 
 class ELet(Exp):
-    def __init__(self, name: str, val: Exp, body: Exp):
+    def __init__(self, name: str, val: Exp, body: Exp) -> None:
         self.name = name
         self.val = val
         self.body = body
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Let({self.name}, {self.val}, {self.body})"
 
 
 class EApp(Exp):
-    def __init__(self, func: Exp, arg: Exp):
+    def __init__(self, func: Exp, arg: Exp) -> None:
         self.func = func
         self.arg = arg
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"App({self.func}, {self.arg})"
 
 
 class EIntr(Exp):
-    def __init__(self, op: str, args: list[Exp]):
+    def __init__(self, op: str, args: list[Exp]) -> None:
         self.op = op
         self.args = args
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Intr({self.op}, {self.args})"
 
 
 class EMeas(Exp):
-    def __init__(self, expr: Exp):
+    def __init__(self, expr: Exp) -> None:
         self.expr = expr
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Meas({self.expr})"
 
 
 class EPar(Exp):
-    def __init__(self, exprs: list[Exp]):
+    def __init__(self, exprs: list[Exp]) -> None:
         self.exprs = exprs
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Par({self.exprs})"
 
 
 class EHalt(Exp):
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "Halt"
 
 
@@ -283,13 +283,13 @@ class AbstractExecutionMachine:
       H: history list of state hashes
     """
 
-    def __init__(self, expr: Exp, env: dict[str, Any] | None = None):
+    def __init__(self, expr: Exp, env: dict[str, Any] | None = None) -> None:
         self.expr = expr
         self.env = env or {}
         self.history: list[str] = []
         self._record_history()
 
-    def _record_history(self):
+    def _record_history(self) -> None:
         # Serialize current ⟨E, σ⟩ state to bytes and record hash
         state_str = f"expr:{self.expr}|env:{sorted(self.env.items())}"
         h = blake3_hash(state_str.encode("utf-8"))

@@ -19,11 +19,11 @@ class DigestCapsule:
         signer_id: str = "default_signer",
         adapter_manifest: dict[str, Any] | None = None,
         environment_fingerprint: dict[str, Any] | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         """
         Formats the terminal immutable DIGESTCAPSULE following system constraints.
         """
-        payload = {
+        payload: dict[str, Any] = {
             "version": "1.0",
             "protocol": "ALPOmega",
             "provenance": ["E", "I", "H"],
@@ -54,7 +54,7 @@ class DigestCapsule:
         return payload
 
     @staticmethod
-    def verify_digest_capsule(capsule: dict, public_key_path: str | None = None) -> bool:
+    def verify_digest_capsule(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
         """Verifies the integrity of a sealed Digest Capsule."""
         payload_to_verify = capsule.copy()
         sig = payload_to_verify.pop("signature", "")
@@ -76,7 +76,7 @@ class ShortDigestCapsule:
         c4_approval_token: str | None = None,
         timestamp: str | None = None,
         signature: str | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         return {
             "capsule_id": f"CAP-SHORT-{hashlib.sha256((dag_id + intent_hash).encode('utf-8')).hexdigest()[:8].upper()}",
             "dagId": dag_id,
@@ -101,10 +101,10 @@ class DossierCapsule:
         c4_approval_token: str | None = None,
         key_path: str | None = None,
         signer_id: str = "default_signer",
-        governance_report: dict | None = None,
+        governance_report: dict[str, Any] | None = None,
         adapter_manifest: dict[str, Any] | None = None,
         environment_fingerprint: dict[str, Any] | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         # Standard capsule payload
         payload = DigestCapsule.produce_digest_capsule(
             dag=dag,
@@ -142,7 +142,7 @@ class DossierCapsule:
         return payload
 
     @staticmethod
-    def verify(capsule: dict, public_key_path: str | None = None) -> bool:
+    def verify(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
         """Verifies the integrity of a sealed DossierCapsule."""
         return DigestCapsule.verify_digest_capsule(capsule, public_key_path=public_key_path)
 

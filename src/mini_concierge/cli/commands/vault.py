@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -17,7 +18,7 @@ VAULT_DIR = Path("prompt_vault")
 _VERSION_RE = re.compile(r'^[\w.\-]{1,64}$')
 
 @app.command("list")
-def vault_list():
+def vault_list() -> None:
     """List prompt packs inside the secure vault."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
@@ -31,7 +32,7 @@ def vault_list():
 def vault_export(
     version: str = typer.Argument(..., help="Pack version label to search"),
     destination: str = typer.Argument(..., help="Directory path to extract contents to")
-):
+) -> None:
     """Export a specific vault pack version to a folder destination."""
     # Guard: version must only contain safe characters
     if not _VERSION_RE.match(version):
@@ -59,7 +60,7 @@ def vault_export(
         raise typer.Exit(code=1) from e
 
 @app.command("build")
-def vault_build():
+def vault_build() -> None:
     """Trigger the miniHDC vault build index sequence by compiling prompt packs."""
     console.print("[bold yellow]Running miniHDC compilation pipeline...[/bold yellow]")
 
@@ -108,7 +109,7 @@ def vault_build():
         console.print("[yellow]No prompt packs found to compile.[/yellow]")
 
 @app.command("view")
-def vault_view():
+def vault_view() -> None:
     """Open and display contents of vault capsules."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
@@ -126,7 +127,7 @@ def vault_view():
     console.print(table)
 
 @app.command("validate")
-def vault_validate():
+def vault_validate() -> None:
     """Validate all vault capsules against manifest signatures."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
@@ -150,7 +151,7 @@ def vault_validate():
 def vault_sync(
     src: str = typer.Argument(..., help="Source index location"),
     dst: str = typer.Argument(..., help="Destination sync index path")
-):
+) -> None:
     """Build the ChromaDB vector vault from ingestion matrices."""
     console.print(f"[bold yellow]Syncing ChromaDB vector registry from {src} to {dst}...[/bold yellow]")
     console.print("[bold green][OK] Vector vault synchronization complete (Offline ChromaDB mock).[/bold green]")
@@ -160,7 +161,7 @@ def vault_query(
     vault_name: str = typer.Argument(..., help="Target vault catalog to search"),
     query_str: str = typer.Argument(..., help="Semantic query string"),
     k: int = typer.Option(5, "--k", help="Retrieve top K vectors")
-):
+) -> None:
     """Query the vector vault index for matches."""
     console.print(f"[bold cyan]Querying {vault_name} for matches to '{query_str}' (k={k})...[/bold cyan]")
     # Simulated sqlite / local vector keyword matching
@@ -171,7 +172,7 @@ def vault_query(
 def sign_capsule(
     capsule_id: str = typer.Argument(..., help="Target capsule file to re-sign"),
     key_path: str = typer.Option(None, "--key", help="Private key for rotation signing")
-):
+) -> None:
     """Re-signs a C4 capsule to support key rotations."""
     path = Path(capsule_id).resolve()
     # Guard: capsule path must stay within the current working directory
@@ -209,7 +210,7 @@ def hamming_distance(b1: bytes, b2: bytes) -> int:
 def vault_diff(
     id1: str = typer.Argument(..., help="First capsule path"),
     id2: str = typer.Argument(..., help="Second capsule path")
-):
+) -> None:
     """Computes semantic, hash, and binary Hamming distance diffs between two capsules."""
     path1 = Path(id1)
     path2 = Path(id2)
@@ -231,7 +232,7 @@ def vault_diff(
 def vault_put(
     name: str = typer.Argument(..., help="Setting key name"),
     value: str = typer.Argument(..., help="Setting secret value")
-):
+) -> None:
     """Store setting using TPM-wrapped DEK."""
     from mini_concierge.cli.core.vault_encryption import get_vault_key, set_credential
     try:
@@ -246,7 +247,7 @@ def vault_put(
 @app.command("get")
 def vault_get(
     name: str = typer.Argument(..., help="Setting key name")
-):
+) -> None:
     """Retrieve setting secret value using TPM-wrapped DEK."""
     from mini_concierge.cli.core.vault_encryption import get_credential, get_vault_key
     try:
@@ -263,7 +264,7 @@ def vault_get(
 
 
 @app.command("rotate")
-def vault_rotate():
+def vault_rotate() -> None:
     """Rotate the TPM-wrapped DEK and log rotation receipt to the ledger."""
     import base64
     import os
@@ -314,7 +315,7 @@ def vault_rotate():
 @app.command("verify-history")
 def vault_verify_history(
     capsule_id: str = typer.Argument(..., help="Path to the sealed capsule JSON")
-):
+) -> None:
     """Verify the historical signatures recorded in a capsule's `signature_history`."""
     path = Path(capsule_id)
     if not path.exists():
@@ -341,7 +342,7 @@ def set_credential_cmd(
     name: str = typer.Argument(..., help="Credential key name"),
     value: str = typer.Argument(..., help="Credential secret value"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Encrypt and store a local credential in the vault."""
     from mini_concierge.cli.core.vault_encryption import derive_key, set_credential
     key = derive_key(password) if password else None
@@ -357,7 +358,7 @@ def set_credential_cmd(
 def get_credential_cmd(
     name: str = typer.Argument(..., help="Credential key name"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Decrypt and retrieve a local credential from the vault."""
     from mini_concierge.cli.core.vault_encryption import derive_key, get_credential
     key = derive_key(password) if password else None
@@ -378,7 +379,7 @@ def encrypt_config_cmd(
     input_toml_path: str = typer.Argument(..., help="Path to input TOML file"),
     output_vault_path: str = typer.Option("miniconcierge.vault", "--out", "-o", help="Path to output encrypted vault file"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Encrypt a full TOML config file into an encrypted vault file."""
     import sys
 
@@ -418,7 +419,7 @@ def decrypt_config_cmd(
     encrypted_vault_path: str = typer.Argument(..., help="Path to encrypted vault file"),
     output_toml_path: str = typer.Argument(..., help="Path to output TOML file"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Decrypt an encrypted vault file back to TOML format."""
     from mini_concierge.cli.core.vault_encryption import derive_key, get_vault_key, load_vault
 
@@ -431,7 +432,7 @@ def decrypt_config_cmd(
         key = derive_key(password) if password else get_vault_key()
         vault_data = load_vault(in_path, key=key)
 
-        def format_toml(data: dict, indent: int = 0) -> str:
+        def format_toml(data: dict[str, Any], indent: int = 0) -> str:
             lines = []
             for k, v in sorted(data.items()):
                 if not isinstance(v, dict):

@@ -1,7 +1,8 @@
 import builtins
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, Union
 
 # Optional subprocess sandbox runner
 from mini_concierge.cli.core import hvm_engine
@@ -17,13 +18,13 @@ class HolographicVirtualMachine:
     DriftPoint categories (DOM/CONTENT/ORDER/TOOL/MEMORY) rather than an opaque
     integer counter.
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.virtual_fs: dict[str, str] = {}
         self._original_open = builtins.open
         self.state_drifts = 0
         self.drift_points: list[DriftPoint] = []
 
-    def _hvm_open(self, file, mode='r', *args, **kwargs):
+    def _hvm_open(self, file: Any, mode: str = 'r', *args: Any, **kwargs: Any) -> Any:
         """
         Intercepts file open calls.
         If mode is 'w' or 'a', redirects to holographic virtual filesystem.
@@ -34,12 +35,12 @@ class HolographicVirtualMachine:
             # Return a string IO like object mapped to our virtual_fs
             import io
             class HolographicFile(io.StringIO):
-                def __init__(self, hvm_ref, path):
+                def __init__(self, hvm_ref: "HolographicVirtualMachine", path: str) -> None:
                     super().__init__()
                     self.hvm_ref = hvm_ref
                     self.path = path
 
-                def close(self):
+                def close(self) -> None:
                     self.hvm_ref._record_drift(self.path, self.getvalue())
                     self.hvm_ref.virtual_fs[self.path] = self.getvalue()
                     super().close()
@@ -74,7 +75,7 @@ class HolographicVirtualMachine:
         self.drift_points.append(dp)
 
     @contextmanager
-    def execution_context(self):
+    def execution_context(self) -> Iterator["HolographicVirtualMachine"]:
         """
         Context manager that binds the HVM interception hooks.
         """
@@ -84,7 +85,7 @@ class HolographicVirtualMachine:
         finally:
             builtins.open = self._original_open
 
-    def execute_plugin(self, entrypoint_code: str, context_globals: dict[str, Any] = None):
+    def execute_plugin(self, entrypoint_code: str, context_globals: Optional[dict[str, Any]] = None) -> Union[str, dict[str, Any]]:
         """
         Executes raw Python code within the HVM context.
         """

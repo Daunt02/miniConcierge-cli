@@ -3,27 +3,36 @@ CLI Core Bridge for miniSLM Adapter
 Exposes instance singleton and convenient CLI helpers for miniSLM operations.
 """
 
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from mini_concierge.cli.core.gemma3_profile import Gemma3Profile, detect_gemma3_profile
 from mini_concierge.cli.core.l1_cache import L1Cache
 
-try:
+
+class _FallbackAdapter:
+    def __init__(self) -> None:
+        pass
+    def generate_core(self, prompt: Optional[str] = None) -> dict[str, Any]:
+        return {"fallback": f"core for {prompt}"}
+    def generate_dossier(self, prompt: Optional[str] = None) -> dict[str, Any]:
+        return {"fallback": f"dossier for {prompt}"}
+    def run(self, prompt: str) -> str:
+        return f"[fallback] response for {prompt}"
+    def get_health(self) -> dict[str, Any]:
+        return {"status": "healthy", "stats": {"corpusSize": 0}}
+
+
+# The TYPE_CHECKING import gives type checkers the real SLMAdapter interface;
+# at runtime the try/except below selects the real adapter or the local
+# fallback, which exposes the same generate_core/generate_dossier/run/get_health
+# surface used by this module.
+if TYPE_CHECKING:
     from miniSLM.adapter import SLMAdapter
-except ImportError:  # pragma: no cover
-    SLMAdapter = None  # type: ignore[assignment]
-    class _FallbackAdapter:
-        def __init__(self):
-            pass
-        def generate_core(self, prompt: str | None = None):
-            return {"fallback": f"core for {prompt}"}
-        def generate_dossier(self, prompt: str | None = None):
-            return {"fallback": f"dossier for {prompt}"}
-        def run(self, prompt: str) -> str:
-            return f"[fallback] response for {prompt}"
-        def get_health(self) -> dict[str, Any]:
-            return {"status": "healthy", "stats": {"corpusSize": 0}}
-    SLMAdapter = _FallbackAdapter
+else:
+    try:
+        from miniSLM.adapter import SLMAdapter
+    except ImportError:  # pragma: no cover
+        SLMAdapter = _FallbackAdapter
 
 _GLOBAL_ADAPTER: Optional[SLMAdapter] = None
 _GLOBAL_PROFILE: Optional[Gemma3Profile] = None
@@ -43,7 +52,7 @@ def get_gemma3_profile(model_id: str = "gemma3-1b") -> Gemma3Profile:
     global _GLOBAL_PROFILE
     if _GLOBAL_PROFILE is None:
         get_slm_adapter(model_id=model_id)
-    return _GLOBAL_PROFILE  # type: ignore[return-value]
+    return _GLOBAL_PROFILE  # type: ignore[return-value]  # justified: get_slm_adapter() sets _GLOBAL_PROFILE via global side effect when None; mypy cannot see cross-function global mutation, but the post-condition holds at runtime
 
 
 def get_l1_cache() -> L1Cache:

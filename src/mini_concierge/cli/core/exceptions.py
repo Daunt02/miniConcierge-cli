@@ -3,13 +3,14 @@ exceptions.py — Custom exception hierarchy for miniConcierge CLI.
 
 All exceptions carry an exit_code attribute for consistent CLI error handling.
 """
+from typing import Optional
 
 
 class MiniConciergeError(Exception):
     """Base exception for all miniConcierge errors."""
     exit_code: int = 1
 
-    def __init__(self, message: str = "", exit_code: int = None):
+    def __init__(self, message: str = "", exit_code: Optional[int] = None):
         super().__init__(message)
         if exit_code is not None:
             self.exit_code = exit_code

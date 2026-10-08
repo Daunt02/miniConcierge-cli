@@ -1,7 +1,9 @@
 """Artifact & Format registries."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from .hash_utils import canonical_hash
 from .types import ArtifactTypeRegistration, UnsupportedCombinationError
@@ -73,9 +75,9 @@ ARTIFACT_REGISTRATIONS: list[ArtifactTypeRegistration] = [
 ]
 
 class ArtifactRegistry:
-    def __init__(self):
+    def __init__(self) -> None:
         self._map: dict[str, ArtifactTypeRegistration] = {r.type: r for r in ARTIFACT_REGISTRATIONS}
-    def list(self):
+    def list(self) -> Sequence[ArtifactTypeRegistration]:
         return list(self._map.values())
     def get(self, t: str) -> ArtifactTypeRegistration | None:
         return self._map.get(t)
@@ -87,12 +89,13 @@ class ArtifactRegistry:
     def is_supported(self, t: str, fmt: str) -> bool:
         r = self._map.get(t)
         return bool(r and fmt in r.supportedFormats)
-    def assert_supported(self, t: str, fmt: str):
+    def assert_supported(self, t: str, fmt: str) -> None:
         if not self.is_supported(t, fmt):
             raise UnsupportedCombinationError(t, fmt)
-    def supported_formats_for(self, t: str):
-        return list(self._map.get(t).supportedFormats) if self._map.get(t) else []
-    def hash(self):
+    def supported_formats_for(self, t: str) -> Sequence[str]:
+        reg = self._map.get(t)
+        return list(reg.supportedFormats) if reg else []
+    def hash(self) -> str:
         return canonical_hash([{"t": r.type, "f": sorted(r.supportedFormats)} for r in ARTIFACT_REGISTRATIONS])
 
 def _mime(fmt: str) -> str:
@@ -160,24 +163,24 @@ FORMAT_ENTRIES: list[FormatRegistryEntry] = [
 ]
 
 class FormatRegistry:
-    def __init__(self):
-        self._map={e.format:e for e in FORMAT_ENTRIES}
-    def list(self):
+    def __init__(self) -> None:
+        self._map: dict[str, FormatRegistryEntry] = {e.format:e for e in FORMAT_ENTRIES}
+    def list(self) -> Sequence[FormatRegistryEntry]:
         return list(self._map.values())
-    def get(self, fmt: str):
+    def get(self, fmt: str) -> FormatRegistryEntry | None:
         return self._map.get(fmt)
-    def get_or_throw(self, fmt: str):
+    def get_or_throw(self, fmt: str) -> FormatRegistryEntry:
         e=self._map.get(fmt)
         if not e:
             raise KeyError(f"Unknown format: {fmt}")
         return e
-    def matrix(self):
+    def matrix(self) -> Sequence[dict[str, Any]]:
         out=[]
         for e in FORMAT_ENTRIES:
             for t in e.inputTypes:
                 out.append({"artifactType": t, "format": e.format, "adapterId": e.adapterId, "status": e.status})
         return sorted(out, key=lambda x: (x["artifactType"], x["format"]))
-    def hash(self):
+    def hash(self) -> str:
         return canonical_hash(sorted([{"f": e.format, "s": e.status, "a": e.adapterId} for e in self._map.values()], key=lambda x: x["f"]))
 
 artifact_registry = ArtifactRegistry()

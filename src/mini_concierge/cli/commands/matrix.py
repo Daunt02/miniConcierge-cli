@@ -32,7 +32,7 @@ STATUS_ICONS = {
 }
 
 @app.command("diagnostics")
-def diagnostics():
+def diagnostics() -> None:
     """
     Execute a global Omni-Dimensional health sweep across all miniConcierge subsystems.
     """
@@ -92,7 +92,7 @@ def dashboard(
     refresh: float = typer.Option(
         2.0, "--refresh", "-r", help="Refresh interval in seconds"
     )
-):
+) -> None:
     """
     Launch a real-time, interactive terminal dashboard monitoring matrix health.
     """

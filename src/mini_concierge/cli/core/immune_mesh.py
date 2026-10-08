@@ -10,7 +10,7 @@ import threading
 
 
 class ImmuneMesh:
-    def __init__(self, host: str = "127.0.0.1", port: int = 50005, peers: list[str] = None):
+    def __init__(self, host: str = "127.0.0.1", port: int = 50005, peers: list[str] | None = None) -> None:
         self.host = host
         self.port = port
         self.peers = peers or ["127.0.0.1:50005"]
@@ -47,7 +47,10 @@ class ImmuneMesh:
     def _listen_loop(self) -> None:
         while self.running:
             try:
-                data, addr = self._socket.recvfrom(2048)
+                sock = self._socket
+                if sock is None:
+                    break
+                data, addr = sock.recvfrom(2048)
                 payload = json.loads(data.decode("utf-8"))
                 threat_hash = payload.get("threat_hash")
                 if threat_hash:

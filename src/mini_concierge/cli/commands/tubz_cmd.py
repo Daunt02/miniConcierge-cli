@@ -9,6 +9,7 @@ import base64
 import json
 import os
 import uuid
+from typing import Any
 
 import typer
 from rich.console import Console
@@ -216,7 +217,7 @@ def seal_tubz(
         store = MiniHDCStore.get_instance()
         store.add_bundle(str(b_uuid), handle)
 
-        ref_entry = {
+        ref_entry: dict[str, Any] = {
             "uuid": str(b_uuid),
             # relpath raises ValueError on Windows when the tubz file and the
             # working directory are on different drives (e.g. tmp on C:, repo

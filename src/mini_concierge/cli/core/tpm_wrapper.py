@@ -90,7 +90,7 @@ class TPMWrapper:
         Encrypts/seals a Data Encryption Key (DEK).
         """
         _salt = b"miniConcierge-tpm-salt"
-        master_key = AESGCM.generate_key(bit_length=256)
+        master_key = AESGCM.generate_key(256)
         aesgcm = AESGCM(master_key)
         nonce = os.urandom(12)
         encrypted = aesgcm.encrypt(nonce, dek, None)

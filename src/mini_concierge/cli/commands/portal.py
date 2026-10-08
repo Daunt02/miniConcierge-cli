@@ -11,7 +11,7 @@ app = typer.Typer(help="Interactive Portal builder and Naming configuration wiza
 console = Console()
 
 @app.command("create")
-def create_portal():
+def create_portal() -> None:
     """
     Guides you through creating a canonical Portal configuration interactively.
     """
@@ -68,7 +68,7 @@ def create_portal():
 @app.command("trace-reflex")
 def trace_reflex_cmd(
     duration: str = typer.Option("60s", "--duration", help="Logging duration (e.g. 60s)")
-):
+) -> None:
     """
     Monitors the BusDriver/EDFT loop, outputting real-time activation, latency, and backchannel decisions.
     """
@@ -84,7 +84,7 @@ def trace_reflex_cmd(
 
 
 @app.command("guide")
-def guide_portal():
+def guide_portal() -> None:
     """
     Step-by-step interactive walk-through of the entire miniConcierge workflow for beginners.
     """

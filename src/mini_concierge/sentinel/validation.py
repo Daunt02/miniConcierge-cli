@@ -103,7 +103,7 @@ class SnapshotCitationAnchor:
 class ArtifactLineageGraph:
     """Maintains a continuous, unbreakable graph from seed URL -> snapshot -> extracted table -> final macro claim."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.nodes: dict[str, dict[str, Any]] = {}
         self.edges: list[dict[str, str]] = []
 
@@ -123,7 +123,7 @@ class ArtifactLineageGraph:
 
     def trace_lineage(self, target_artifact_id: str) -> list[dict[str, Any]]:
         path = []
-        curr_id = target_artifact_id
+        curr_id: Optional[str] = target_artifact_id
         visited = set()
 
         while curr_id and curr_id in self.nodes and curr_id not in visited:

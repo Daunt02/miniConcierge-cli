@@ -65,4 +65,5 @@ class Orchestrator:
         from mini_concierge.core.intake import IntakeV2
         intake = IntakeV2(portal_name, description)
         plan = intake.build_plan_graph()
-        return plan.get("nodes", [])
+        nodes: list[dict[str, Any]] = plan.get("nodes", [])
+        return nodes
