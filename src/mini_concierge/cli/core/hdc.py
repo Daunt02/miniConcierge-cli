@@ -187,46 +187,56 @@ class ChronologicalLedger:
         except Exception:
             pass
 
-    def _read_ledger(self) -> list[dict[str, Any]]:
-        with FileLock(self.manifest_path):
-            block_files = sorted(self.blocks_dir.glob("block_*.json"))
+    def _read_ledger_unlocked(self) -> list[dict[str, Any]]:
+        """Read the ledger chain. Caller MUST hold FileLock(self.manifest_path).
 
-            # If legacy ledger exists, verify if it differs from the federated blocks
-            if self.ledger_path.exists():
-                try:
-                    with open(self.ledger_path, encoding='utf-8') as f:
-                        legacy_chain = json.load(f)
+        Split out by DEADLOCK-FIX-001: record_execution() already holds the
+        manifest lock; re-acquiring it here self-deadlocks (fcntl.flock locks
+        are per open-file-description, so the same process blocks on itself).
+        """
+        block_files = sorted(self.blocks_dir.glob("block_*.json"))
 
-                    mismatch = False
-                    if len(legacy_chain) != len(block_files):
-                        mismatch = True
-                    else:
-                        for i, block in enumerate(legacy_chain):
-                            # Load federated block for exact dictionary comparison
-                            with open(block_files[i], encoding='utf-8') as f_fb:
-                                fb_block = json.load(f_fb)
-                            if block != fb_block:
-                                mismatch = True
-                                break
+        # If legacy ledger exists, verify if it differs from the federated blocks
+        if self.ledger_path.exists():
+            try:
+                with open(self.ledger_path, encoding='utf-8') as f:
+                    legacy_chain = json.load(f)
 
-                    if mismatch:
-                        self._migrate_legacy_to_federated()
-                        block_files = sorted(self.blocks_dir.glob("block_*.json"))
-                except Exception:
-                    pass
+                mismatch = False
+                if len(legacy_chain) != len(block_files):
+                    mismatch = True
+                else:
+                    for i, block in enumerate(legacy_chain):
+                        # Load federated block for exact dictionary comparison
+                        with open(block_files[i], encoding='utf-8') as f_fb:
+                            fb_block = json.load(f_fb)
+                        if block != fb_block:
+                            mismatch = True
+                            break
 
-            if not block_files:
-                # Fallback to legacy if present
-                if self.ledger_path.exists():
+                if mismatch:
                     self._migrate_legacy_to_federated()
                     block_files = sorted(self.blocks_dir.glob("block_*.json"))
+            except Exception:
+                pass
 
-            chain: list[dict[str, Any]] = []
-            for bf in block_files:
-                with open(bf, encoding='utf-8') as f:
-                    chain.append(json.load(f))
-            return chain
+        if not block_files:
+            # Fallback to legacy if present
+            if self.ledger_path.exists():
+                self._migrate_legacy_to_federated()
+                block_files = sorted(self.blocks_dir.glob("block_*.json"))
 
+        chain: list[dict[str, Any]] = []
+        for bf in block_files:
+            with open(bf, encoding='utf-8') as f:
+                chain.append(json.load(f))
+        return chain
+
+
+    def _read_ledger(self) -> list[dict[str, Any]]:
+        """Locked variant for callers that do not hold the manifest lock."""
+        with FileLock(self.manifest_path):
+            return self._read_ledger_unlocked()
     def list_blocks(self) -> list[dict[str, Any]]:
         """Return all ledger blocks in chain order (public accessor)."""
         return self._read_ledger()
@@ -281,7 +291,7 @@ class ChronologicalLedger:
               classification instead of opaque drift records.
         """
         with FileLock(self.manifest_path):
-            chain = self._read_ledger()
+            chain = self._read_ledger_unlocked()
             last_block = chain[-1]
 
             # Only store metadata (sizes and hash), not raw strings, to prevent bloat
