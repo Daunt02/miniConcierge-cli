@@ -33,6 +33,7 @@ from .clarify import (
     MuseMode,
     Resolution,
 )
+from . import telemetry as _telemetry
 
 _KERNEL = MiniClarify()
 
@@ -108,10 +109,10 @@ def escalate_clarification(
     never authorize, and nothing returned here is an authorization event.
     """
     if _declaration_error(decision) is not None:
-        return _fail_closed(mission_id, stage, session_mode)
+        return _telemetry.emit_for_resolution(_fail_closed(mission_id, stage, session_mode))
     if decision["authorization_action"] is True:
         # R3: authorization_action decisions are never routed as selectors.
-        return _fail_closed(mission_id, stage, session_mode)
+        return _telemetry.emit_for_resolution(_fail_closed(mission_id, stage, session_mode))
 
     decision_id = decision["decision_id"]
     option_ids = tuple(opt["option_id"] for opt in decision["options"])
@@ -124,4 +125,4 @@ def escalate_clarification(
         else {},
         known_selector_values={decision_id: option_ids},
     )
-    return _KERNEL.inspect(ctx)
+    return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))

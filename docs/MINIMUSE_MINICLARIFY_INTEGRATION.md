@@ -46,3 +46,28 @@ caller's session mode. After resolution, SpeedMode resumes (§4.3).
 Finding (not built): S1 §4.2 step 2 — the free-form fallback when a distinction
 cannot be represented as a selector — is not implemented. The kernel is
 selector-only by design; inventing a free-form path would exceed the slice.
+
+## MC-B2 — Selectable + SENTINEL telemetry (all seams)
+
+- `src/mini_muse/selectors.py`: `render_selector(request)` turns any
+  ClarificationRequest into a JSON-serializable tappable selector payload
+  (`request_id`, `question`, `options[{option_id, label}]`, `explanation`,
+  `reason`) carrying exactly the request's declared options -- never invented.
+  `answer_from_tap(request, option_id)` binds a tap to a ClarificationAnswer
+  (non-canonical taps rejected); `resolve_tap(resolution, option_id)` answers
+  through the kernel and returns the Resolution. Selector-only is canonical;
+  the §4.2 free-form fallback stays unbuilt by decision.
+- `src/mini_muse/telemetry.py`: thin SENTINEL emitter following the
+  `chat_stream` pattern -- observe-only, non-blocking, never raises, strings
+  truncated to 240 chars. Sink: `telemetry.log_event` (lazy import);
+  `set_sink(fn)` injects an alternate sink for tests.
+- Events (miniClarify namespace): `miniclarify.request_issued`,
+  `miniclarify.answer_recorded`, `miniclarify.answer_rejected`,
+  `miniclarify.fail_closed`, `miniclarify.deferred`. Emitted at every seam:
+  the 4 boundary adapters + the MC-B1 escalation (via
+  `telemetry.emit_for_resolution`), and tap answers (via `resolve_tap`).
+  The sealed kernel emits nothing.
+- Payload bounds (hard): `mission_id`, `stage`, `request_id`, `reason`,
+  `option_count`, `mode`, `resolved`, `deferred` ONLY. Never option values,
+  labels, questions, or full contexts. Anything else is dropped by the
+  sanitizer; unserializable payloads never reach the sink.

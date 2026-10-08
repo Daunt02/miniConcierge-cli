@@ -19,6 +19,9 @@ Integration model (deliberate, contract-preserving):
 
 Nothing here authorizes, executes, or mutates. Clarification answers can never
 become authorization (kernel invariant; Slice 1 verification receipt).
+Every return path emits SENTINEL telemetry (``miniclarify.request_issued`` /
+``miniclarify.fail_closed``) via ``mini_muse.telemetry`` -- observe-only,
+never raises, never blocks the seam.
 Options are never invented: every option offered comes from an admissible set
 already declared by the boundary's own contract (bridge contract, operation
 manifest, canonical selector sets).
@@ -42,6 +45,7 @@ from .clarify import (
     MuseMode,
     Resolution,
 )
+from . import telemetry as _telemetry
 
 _KERNEL = MiniClarify()
 
@@ -85,11 +89,11 @@ def clarify_intake(raw: Any, *,
         ctx = ClarificationContext(
             mission_id=mission_id, stage=stage, mode=mode,
             required_fields=("request",), present_fields={})
-        return _KERNEL.inspect(ctx)
+        return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
     state = raw.get("authorization_state")
     if state in _FORGED_STATES:
         ctx = ClarificationContext(mission_id=mission_id, stage=stage, mode=mode)
-        return Resolution(ctx, resolved=False)
+        return _telemetry.emit_for_resolution(Resolution(ctx, resolved=False))
     ctx = ClarificationContext(
         mission_id=mission_id, stage=stage, mode=mode,
         required_fields=_INTAKE_REQUIRED,
@@ -105,7 +109,7 @@ def clarify_intake(raw: Any, *,
             "submitter": ("miniMuse",),
         },
     )
-    return _KERNEL.inspect(ctx)
+    return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
 
 
 def clarify_classification(raw: Mapping[str, Any], *,
@@ -133,7 +137,7 @@ def clarify_classification(raw: Mapping[str, Any], *,
     ctx = ClarificationContext(
         mission_id=mission_id, stage=stage, mode=mode,
         required_fields=required, present_fields=present)
-    return _KERNEL.inspect(ctx)
+    return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
 
 
 def clarify_pre_execution(*, mission_id: str, operation: str,
@@ -160,7 +164,7 @@ def clarify_pre_execution(*, mission_id: str, operation: str,
         selected_values={"operation": operation} if operation else {},
         known_selector_values={"operation": known_operations} if known_operations else {},
     )
-    return _KERNEL.inspect(ctx)
+    return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
 
 
 def clarify_replay(receipt: Any, request_bytes: Any, *,
@@ -179,7 +183,7 @@ def clarify_replay(receipt: Any, request_bytes: Any, *,
         ctx = ClarificationContext(
             mission_id=mission_id, stage=stage, mode=mode,
             required_fields=("receipt",), present_fields={})
-        return _KERNEL.inspect(ctx)
+        return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
     required = ("seal", "input_hash", "bridge_binding")
     present = _present(receipt, required)
     try:
@@ -192,4 +196,4 @@ def clarify_replay(receipt: Any, request_bytes: Any, *,
     ctx = ClarificationContext(
         mission_id=mission_id, stage=stage, mode=mode,
         required_fields=required, present_fields=present)
-    return _KERNEL.inspect(ctx)
+    return _telemetry.emit_for_resolution(_KERNEL.inspect(ctx))
