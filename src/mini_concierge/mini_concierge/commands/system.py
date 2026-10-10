@@ -20,7 +20,7 @@ def _safe_extract_tar(tar: tarfile.TarFile, destination: pathlib.Path) -> None:
         target = (destination / member.name).resolve()
         if destination != target and destination not in target.parents:
             raise ValueError(f"Unsafe archive member path: {member.name}")
-    tar.extractall(destination)
+    tar.extractall(destination)  # nosec B202 -- members validated above in _safe_extract_tar
 
 @system_app.command("health-alert")
 def health_alert() -> None:
