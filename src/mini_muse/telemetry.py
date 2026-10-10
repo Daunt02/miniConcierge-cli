@@ -20,6 +20,7 @@ ANSWER_RECORDED = "miniclarify.answer_recorded"
 ANSWER_REJECTED = "miniclarify.answer_rejected"
 FAIL_CLOSED = "miniclarify.fail_closed"
 DEFERRED = "miniclarify.deferred"
+HANDOFF_ENQUEUED = "miniclarify.handoff_enqueued"
 
 # The only payload keys that may ever be emitted.
 _ALLOWED_KEYS = frozenset({

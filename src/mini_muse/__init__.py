@@ -14,6 +14,7 @@ from .selectors import (
     answer_from_tap,
     resolve_tap,
 )
+from .queue_handoff import handoff_to_queue
 from . import telemetry
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "clarify_replay",
     "escalate_clarification",
     "render_selector", "answer_from_tap", "resolve_tap",
+    "handoff_to_queue",
     "telemetry",
 ]

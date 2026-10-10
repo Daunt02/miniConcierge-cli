@@ -71,3 +71,22 @@ selector-only by design; inventing a free-form path would exceed the slice.
   `option_count`, `mode`, `resolved`, `deferred` ONLY. Never option values,
   labels, questions, or full contexts. Anything else is dropped by the
   sanitizer; unserializable payloads never reach the sink.
+
+## MC-B3 — miniClarify → miniQueue handoff (all seams)
+- `src/mini_muse/queue_handoff.py`: pure adapter `handoff_to_queue(resolution)`.
+  Eligible ⟺ request present AND not resolved (deferred answers, unanswered
+  requests). Fail-closed-no-request resolutions (malformed, forged,
+  authorization_action) are not eligible → None.
+- Mapping: mission_id; title `"Clarification needed: <question ≤240 chars>"`;
+  slice_id None; state DISCOVERED only (never propose(), never beyond);
+  authorization_ref explicitly None — no code path sets it; scope_bounded and
+  verification_named per the miniQueue v0.1 §3 model; history[0] carries
+  intake_source, request_id, reason, stage, and the embedded
+  `render_selector(request)` payload so the entry stays answerable.
+- No miniQueue imports, no I/O, no queue writes — the caller owns the queue.
+  Output proven JSON-serializable in code; validated against
+  `QueueEntry.from_dict` in tests (spec-shaped, not code-coupled).
+- Telemetry: `miniclarify.handoff_enqueued` per produced dict; payload bounds
+  unchanged (ids/reasons/counts only — selector labels/questions never enter).
+- Honesty limit: visibility, not resolution — nothing answers, assigns, or
+  notifies. Staleness belongs to miniQueueWatch, out of scope.
