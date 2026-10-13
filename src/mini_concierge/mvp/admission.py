@@ -4,10 +4,11 @@ Additive MVP slice implementing the §6 "Admit" step: the backend
 independently validates the grant and policy immediately before protected
 work. MVP admission boundary = miniGovern backend (ruled Q2).
 
-SCOPE NOTE (Q3): this module provides the `admit()` validation function and
-its signed allow/deny records. Wiring `admit()` into the gate sequence
-(where the check slots in, numbering) is BLOCKED on the open Q3 ruling
-(canonical gate sequence) and is NOT done here — see implementation-notes.md.
+Q3 WIRED (ruled 2026-10-13): `admit()` is the ADMISSION stage of the
+SENTINEL-canonical gate sequence, slotted after C1 and before execution
+(see `sentinel_gates.py`). The DAG-node pre-execution hook
+(`pre_execution_hook`) calls `admit()` fresh at execution time; the signed
+ALLOW/DENY records are the gate's pass/fail receipts.
 """
 
 from __future__ import annotations

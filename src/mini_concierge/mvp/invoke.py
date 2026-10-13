@@ -4,34 +4,25 @@ Additive seam: protected capability invocations must carry a valid
 AdmissionRecord. Unadmitted invocations are denied with a signed record —
 never executed. `AdapterBase` is NOT modified; this wrapper is the seam.
 
-NOTE (Q3): placement of the mandatory pre-execution hook in the gate
-sequence / DAG-node execution path is BLOCKED on the open Q3 ruling. This
-seam provides the adapter-level enforcement point the wiring will call.
+Q3 WIRED (ruled 2026-10-13): the mandatory DAG-node pre-execution hook is
+`sentinel_gates.pre_execution_hook`, called below before `adapter.execute`.
+In the MVP backend slice the "node" is the scheduled work item at this
+seam — the single `adapter.execute()` call site in this package. The hook
+runs the SENTINEL-canonical pre-execution gates C0 (Schema) → C1
+(Capability) → ADMISSION; any gate failure denies and the adapter never
+executes.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, NoReturn, Optional
+from datetime import datetime
+from typing import Any, Optional
 
 from mini_concierge.adapter_base import AdapterBase
 
-from .admission import (
-    AdmissionDecision,
-    AdmissionRecord,
-    admit,
-    verify_admission_signature,
-)
+from .admission import AdmissionRecord
 from .grants import GrantLedger
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-def _parse_ts(ts: str) -> datetime:
-    dt = datetime.fromisoformat(ts)
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+from .sentinel_gates import GateDenied, pre_execution_hook
 
 
 class UnadmittedInvocation(Exception):
@@ -57,38 +48,29 @@ def invoke_admitted(
 ) -> dict[str, Any]:
     """Invoke `adapter.execute` only with valid admission.
 
-    Checks (in order): admission record is ALLOW; capability matches;
-    admission signature valid; grant not expired since admission. Any failure
-    re-runs `admit()` for the authoritative signed DENY verdict and raises
-    UnadmittedInvocation carrying it.
+    SENTINEL-canonical pre-execution gates (Q3-ruled) run first via
+    `pre_execution_hook`: C0 (Schema) → C1 (Capability) → ADMISSION. The
+    ADMISSION stage re-validates the grant fresh at execution time
+    (lookup, signature, time window, revocation, capability/scope match);
+    a presented DENY record never proceeds. Any gate failure denies and the
+    adapter never executes. ADMISSION failures raise UnadmittedInvocation
+    carrying the signed DENY record; C0/C1 failures raise GateDenied.
     """
-    now = now or _utcnow()
-
-    def _deny() -> NoReturn:
-        rec = admit(
-            admission.grant_id,
+    try:
+        _fresh_admission, _trace = pre_execution_hook(
+            adapter,
             capability_id,
-            admission.scope,
+            payload,
+            admission,
             grant_ledger,
             now=now,
             grant_public_key_pem=grant_public_key_pem,
+            admission_public_key_pem=admission_public_key_pem,
             signer_key_pem=signer_key_pem,
         )
-        raise UnadmittedInvocation(
-            f"unadmitted invocation of {capability_id!r}: {rec.reason}", rec
-        )
-
-    if admission.decision != AdmissionDecision.ALLOW:
-        _deny()
-    if admission.capability != capability_id:
-        _deny()
-    if not verify_admission_signature(admission, admission_public_key_pem):
-        _deny()
-    if admission.grant_not_after and _parse_ts(admission.grant_not_after) <= now:
-        _deny()
-    # Revocation is re-checked against the ledger at invoke time: a grant
-    # revoked between admission and invocation must not execute.
-    if grant_ledger.is_revoked(admission.grant_id):
-        _deny()
+    except GateDenied as exc:
+        if exc.deny_record is not None:
+            raise UnadmittedInvocation(str(exc), exc.deny_record) from exc
+        raise
 
     return adapter.execute(capability_id, payload)
