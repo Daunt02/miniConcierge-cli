@@ -41,6 +41,7 @@ from mini_concierge.cli.commands import dossier
 from mini_concierge.cli.commands import cab
 from mini_concierge.cli.commands import tubz_cmd
 from mini_concierge.cli.commands import forge
+from mini_concierge.cli.commands import mvp
 
 
 
@@ -145,6 +146,7 @@ app.add_typer(dossier.app,    name="dossier",     help="Manage high-resolution D
 app.add_typer(cab.app,        name="cab",         help="CabDriver: routing, education, portal boundary and MiniSLM help")
 app.add_typer(tubz_cmd.app,   name="tubz",        help="CabDriver Binary TUBz Asset Management")
 app.add_typer(forge.app,      name="forge",       help="Forge — Artifact Builder + Deliverable Compiler (canonical ArtifactType→Adapter→Renderer→Verified Deliverable)")
+app.add_typer(mvp.app,        name="mvp",         help="MVP reference-mission operator path (Mission 02 UI/CLI slice)")
 
 
 # Global states
