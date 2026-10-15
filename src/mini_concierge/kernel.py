@@ -153,6 +153,25 @@ from mini_concierge.mvp.minidata import (
     verify_data_receipt_signature,
 )
 
+# --- X06: governed build operations (miniBuild) ---
+from mini_concierge.adapters.build_adapter import BuildAdapter
+from mini_concierge.mvp.minibuild import (
+    BUILD_SCOPE_PREFIX,
+    BuildAccessDenied,
+    BuildCapabilityMismatch,
+    BuildReceipt,
+    BuildScopeMismatch,
+    bind_build_operation,
+    build_scope,
+    build_receipts_from_log,
+    content_hash as build_content_hash,
+    derive_idempotency_key as build_derive_idempotency_key,
+    execute_build_operation,
+    record_build_effect,
+    verify_build_integrity,
+    verify_build_receipt_signature,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -221,6 +240,14 @@ __all__ = [
     "DataReceipt", "verify_data_receipt_signature", "verify_data_integrity",
     "content_hash", "derive_idempotency_key", "record_data_effect",
     "data_receipts_from_log",
+    # X06: governed build operations (miniBuild) — proven this slice only
+    "BuildAdapter",
+    "BUILD_SCOPE_PREFIX", "build_scope",
+    "BuildAccessDenied", "BuildScopeMismatch", "BuildCapabilityMismatch",
+    "bind_build_operation", "execute_build_operation",
+    "BuildReceipt", "verify_build_receipt_signature", "verify_build_integrity",
+    "build_content_hash", "build_derive_idempotency_key",
+    "record_build_effect", "build_receipts_from_log",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7
