@@ -12,10 +12,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from mini_concierge import kernel
-from mini_concierge.adapter_base import AdapterBase
 from mini_concierge.adapter_registry import get_adapter
 from mini_concierge.adapters.data_adapter import DataAdapter
-from mini_concierge.adapters.sql_adapter import SqlAdapter
 from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.event_log import EventLog
 from mini_concierge.mvp.admission import AdmissionDecision, admit
@@ -354,13 +352,16 @@ def test_verify_evidence_without_data_kwargs_unchanged(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# HONEST GAP RECORD: sql_adapter is not a governed data adapter
+# RETIREMENT RECORD: sql_adapter retired in favor of DataAdapter (ruled Q-X05-1)
 # ---------------------------------------------------------------------------
 
-def test_sql_adapter_not_behind_the_seam():
-    """Executable record of Q-X05-1's premise: SqlAdapter is a non-AdapterBase
-    print stub (no _metadata, no execute()) and cannot be routed through
-    invoke_admitted. Bringing it behind admission needs a real persistence
-    backend — his ruling, not a silent fixture."""
-    assert not issubclass(SqlAdapter, AdapterBase)
-    assert not hasattr(SqlAdapter(), "execute")
+def test_sql_adapter_retired():
+    """Executable record of ruled Q-X05-1 (2026-10-15): the non-AdapterBase
+    print stub `sql_adapter` is retired — no longer registered, module gone.
+    `DataAdapter` is the governed data vehicle."""
+    import importlib.util
+    from pathlib import Path
+    with pytest.raises(KeyError):
+        get_adapter("sql_adapter")
+    assert importlib.util.find_spec("mini_concierge.adapters.sql_adapter") is None
+    assert not Path("src/mini_concierge/adapters/sql_adapter.py").exists()

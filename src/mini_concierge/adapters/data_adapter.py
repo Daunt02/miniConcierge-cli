@@ -11,10 +11,10 @@ governed data-access contracts (admission-bound invocation, scope-bound
 operations, ledgered effects, content-hashed receipts) with minimum payload
 noise.
 
-Contrast with `sql_adapter.py`: that module is a non-AdapterBase print
-stub (no `_metadata`, no `execute()`); it cannot be routed through
-`invoke_admitted` and its "persistence" is a log line. It is left untouched;
-its backend is an open question (Q-X05-1), not a silent fixture.
+Contrast with `sql_adapter.py` (RETIRED, ruled Q-X05-1 2026-10-15): that
+module was a non-AdapterBase print stub (no `_metadata`, no `execute()`);
+it could not be routed through `invoke_admitted` and its "persistence" was
+a log line. It has been retired in favor of this adapter.
 """
 
 from __future__ import annotations

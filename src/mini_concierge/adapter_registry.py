@@ -9,18 +9,18 @@ from __future__ import annotations
 
 from typing import Dict, Type
 
-# Import the concrete adapters. Currently only the SQL adapter is required.
+# Import the concrete adapters.
 # The package ``mini_concierge.adapters`` is created under ``src``.
-from .adapters.sql_adapter import SqlAdapter
 from .adapters.test_adapter import TestAdapter
 from .adapters.data_adapter import DataAdapter
 
 # Registry mapping a short identifier to the adapter class.
 _registry: Dict[str, Type] = {
-    "sql_adapter": SqlAdapter,
     "test_adapter": TestAdapter,  # MVP-M02 (C5c, ruled Q5): deterministic no-side-effect probe
     "data_adapter": DataAdapter,  # MVP-X05 (miniData): deterministic governed data operations
     # Future adapters can be added here, e.g., "mqtt_adapter": MqttAdapter,
+    # NOTE (ruled Q-X05-1, 2026-10-15): sql_adapter retired — non-AdapterBase
+    # print stub; DataAdapter is the governed data vehicle.
 }
 
 
@@ -28,7 +28,7 @@ def get_adapter(name: str):
     """Return the adapter class for *name*.
 
     Args:
-        name: The identifier used in the registry (e.g. ``"sql_adapter"``).
+        name: The identifier used in the registry (e.g. ``"data_adapter"``).
 
     Raises:
         KeyError: If the name is not registered.

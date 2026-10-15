@@ -19,10 +19,10 @@ Contracts:
 - `verify_data_integrity()`: recompute the content hash from the live
   adapter store; tombstone (delete) receipts verify by absence.
 
-`sql_adapter` is deliberately NOT conformed here: it is a non-AdapterBase
-print stub with no persistence semantics. Conforming it would manufacture a
-receipt for a write that never happened (verification theater). Its backend
-is open question Q-X05-1.
+`sql_adapter` was deliberately NOT conformed here: it was a non-AdapterBase
+print stub with no persistence semantics (conforming it would have
+manufactured a receipt for a write that never happened — verification
+theater). Ruled Q-X05-1 (2026-10-15): RETIRED in favor of `DataAdapter`.
 """
 
 from __future__ import annotations
