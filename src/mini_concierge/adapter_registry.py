@@ -13,11 +13,13 @@ from typing import Dict, Type
 # The package ``mini_concierge.adapters`` is created under ``src``.
 from .adapters.sql_adapter import SqlAdapter
 from .adapters.test_adapter import TestAdapter
+from .adapters.data_adapter import DataAdapter
 
 # Registry mapping a short identifier to the adapter class.
 _registry: Dict[str, Type] = {
     "sql_adapter": SqlAdapter,
     "test_adapter": TestAdapter,  # MVP-M02 (C5c, ruled Q5): deterministic no-side-effect probe
+    "data_adapter": DataAdapter,  # MVP-X05 (miniData): deterministic governed data operations
     # Future adapters can be added here, e.g., "mqtt_adapter": MqttAdapter,
 }
 
