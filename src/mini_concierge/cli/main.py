@@ -45,6 +45,7 @@ from mini_concierge.cli.commands import intake_v2
 from mini_concierge.cli.commands import mission as mission_cmd
 from mini_concierge.cli.commands import revenue as revenue_cmd
 from mini_concierge.cli.commands import tokens as tokens_cmd
+from mini_concierge.cli.commands import mvp  # noqa: E402 — follows this file's intentional import-after-sys-setup pattern
 
 
 
@@ -153,6 +154,7 @@ app.add_typer(intake_v2.app,  name="intake-v2",   help="IntakeV2 — canonical c
 app.add_typer(mission_cmd.app, name="mission",    help="Durable mission runs: create/inspect/run/replay/verify over the S1 governed lifecycle")
 app.add_typer(revenue_cmd.app, name="revenue",    help="Direct revenue acquisition corridor: opportunity→mission→receipt")
 app.add_typer(tokens_cmd.app,  name="tokens",     help="SENTINEL token metric machine: configured budget, usage ledger, governance, receipts, replay")
+app.add_typer(mvp.app,        name="mvp",         help="MVP reference-mission operator path (Mission 02 UI/CLI slice)")
 
 
 # Global states
