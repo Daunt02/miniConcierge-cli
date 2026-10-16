@@ -31,18 +31,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
-ORGANIZE_CAPABILITIES: List[str] = ["organize.classify", "organize.apply"]
+ORGANIZE_CAPABILITIES: list[str] = ["organize.classify", "organize.apply"]
 
 
 def _canonical(obj: Any) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def policy_hash(policy: Dict[str, Any]) -> str:
+def policy_hash(policy: dict[str, Any]) -> str:
     """Version identifier for a policy: sha256 of its canonical JSON.
 
     A changed policy is a changed hash — reclassification under a new
@@ -51,7 +51,7 @@ def policy_hash(policy: Dict[str, Any]) -> str:
     return hashlib.sha256(_canonical(policy)).hexdigest()
 
 
-def _rule_matches(rule_match: Dict[str, Any], artifact: Dict[str, Any]) -> bool:
+def _rule_matches(rule_match: dict[str, Any], artifact: dict[str, Any]) -> bool:
     name = str(artifact.get("name", ""))
     kind = str(artifact.get("kind", ""))
     suffixes = rule_match.get("suffixes") or []
@@ -67,8 +67,8 @@ def _rule_matches(rule_match: Dict[str, Any], artifact: Dict[str, Any]) -> bool:
 
 
 def classify_artifacts(
-    policy: Dict[str, Any], artifacts: List[Dict[str, Any]]
-) -> Dict[str, str]:
+    policy: dict[str, Any], artifacts: list[dict[str, Any]]
+) -> dict[str, str]:
     """Deterministic placement: artifact_id -> collection.
 
     First matching rule wins; artifacts matching nothing land in the
@@ -77,7 +77,7 @@ def classify_artifacts(
     """
     rules = policy.get("rules") or []
     default = str(policy.get("default_collection", "unsorted"))
-    placement: Dict[str, str] = {}
+    placement: dict[str, str] = {}
     for art in artifacts:
         aid = str(art.get("artifact_id", ""))
         if not aid:
@@ -91,7 +91,7 @@ def classify_artifacts(
     return placement
 
 
-def _classify_input_schemas() -> Dict[str, Any]:
+def _classify_input_schemas() -> dict[str, Any]:
     return {
         "organize.classify": {
             "type": "object",
@@ -135,17 +135,17 @@ class OrganizeAdapter(AdapterBase):
     def __init__(self) -> None:
         # In-memory collection registry: namespace -> {artifact_id: collection}.
         # The organization state that organize.apply REALLY changes.
-        self._registry: Dict[str, Dict[str, str]] = {}
+        self._registry: dict[str, dict[str, str]] = {}
 
     # -- state observation (for integrity verification) -----------------
 
-    def registry_snapshot(self, namespace: str) -> Dict[str, str]:
+    def registry_snapshot(self, namespace: str) -> dict[str, str]:
         """Current placement state for a namespace (live state)."""
         return dict(self._registry.get(namespace, {}))
 
     # -- AdapterBase ----------------------------------------------------
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id not in ORGANIZE_CAPABILITIES:
             return {
                 "ok": False,
@@ -195,14 +195,14 @@ class OrganizeAdapter(AdapterBase):
             # organize.apply: REAL state change — placement is written into
             # the registry. The observation is of the registry AFTER the
             # write, not of the intent.
-            placement = payload.get("placement")
-            if not isinstance(placement, dict):
+            raw_placement = payload.get("placement")
+            if not isinstance(raw_placement, dict):
                 return {
                     "ok": False,
                     "error": "organize.apply: payload needs a 'placement' dict",
                     "organize_observation": {"namespace": namespace, "policy_hash": phash},
                 }
-            for aid, coll in placement.items():
+            for aid, coll in raw_placement.items():
                 if not isinstance(aid, str) or not isinstance(coll, str):
                     return {
                         "ok": False,
@@ -210,7 +210,7 @@ class OrganizeAdapter(AdapterBase):
                         "organize_observation": {"namespace": namespace, "policy_hash": phash},
                     }
             reg = self._registry.setdefault(namespace, {})
-            reg.update(placement)
+            reg.update(raw_placement)
             applied = self.registry_snapshot(namespace)
             return {
                 "ok": True,
@@ -218,14 +218,14 @@ class OrganizeAdapter(AdapterBase):
                     "namespace": namespace,
                     "policy_id": str(policy.get("policy_id", "")),
                     "policy_hash": phash,
-                    "placement": dict(placement),
-                    "artifacts_applied": len(placement),
+                    "placement": dict(raw_placement),
+                    "artifacts_applied": len(raw_placement),
                     "registry_state": applied,
                 },
                 "organize_observation": {
                     "namespace": namespace,
                     "policy_hash": phash,
-                    "placement": dict(placement),
+                    "placement": dict(raw_placement),
                     "registry_state": applied,
                 },
             }

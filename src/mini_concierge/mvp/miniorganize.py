@@ -43,7 +43,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.adapters.organize_adapter import (
@@ -189,14 +189,14 @@ class OrganizeReceipt:
             d["signature"] = self.signature
         return d
 
-    def sign(self, signer_key_pem: Optional[str] = None) -> "OrganizeReceipt":
+    def sign(self, signer_key_pem: str | None = None) -> OrganizeReceipt:
         with _env_keys(signer_key_pem, None):
             self.signature = _crypto.sign_payload(_canonical(self.to_dict(include_signature=False)))
         return self
 
 
 def verify_organize_receipt_signature(
-    receipt: dict[str, Any], public_key_pem: Optional[str] = None
+    receipt: dict[str, Any], public_key_pem: str | None = None
 ) -> bool:
     """Verify an organize receipt's Ed25519 signature."""
     sig = receipt.get("signature")
@@ -210,7 +210,7 @@ def verify_organize_receipt_signature(
 
 def verify_organize_integrity(
     receipt: dict[str, Any],
-    public_key_pem: Optional[str] = None,
+    public_key_pem: str | None = None,
     adapter: Any = None,
 ) -> dict[str, Any]:
     """Recompute organize integrity from the receipt and live state.
@@ -307,10 +307,10 @@ def execute_organize_operation(
     idempotency_store: IdempotencyStore,
     event_log: EventLog,
     now: Any = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed organize path.
 
     bind (access control) → idempotency → `invoke_admitted` (admission

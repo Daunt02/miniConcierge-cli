@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from mini_concierge.mvp import mission as M
 from mini_concierge.mvp.mission import (
+    TRANSITIONS,
     MissionState,
     MissionStore,
-    TRANSITIONS,
     create_mission,
     mission_provenance,
 )

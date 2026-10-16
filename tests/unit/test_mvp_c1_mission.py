@@ -1,16 +1,16 @@
 """Mission 02 / C1 tests: mission record schema, lifecycle, durable store."""
 
-import json
 
 import pytest
+from pydantic import ValidationError
 
 from mini_concierge.mvp.mission import (
+    TERMINAL_STATES,
+    TRANSITIONS,
     InvalidMissionTransition,
     MissionRecord,
     MissionState,
     MissionStore,
-    TERMINAL_STATES,
-    TRANSITIONS,
     create_mission,
     mission_json_schema,
     new_mission_id,
@@ -33,7 +33,7 @@ def _create(store, **kw):
 
 
 def test_schema_requires_explicit_success_criteria():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         MissionRecord(
             mission_id="M-1", title="t", scope="s",
             success_criteria=[], operator="op",
@@ -41,7 +41,7 @@ def test_schema_requires_explicit_success_criteria():
 
 
 def test_mission_id_must_be_safe():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         MissionRecord(
             mission_id="bad id with spaces!", title="t", scope="s",
             success_criteria=["c"], operator="op",

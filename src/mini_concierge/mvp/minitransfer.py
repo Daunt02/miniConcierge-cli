@@ -39,7 +39,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
@@ -179,14 +179,14 @@ class TransferReceipt:
             d["signature"] = self.signature
         return d
 
-    def sign(self, signer_key_pem: Optional[str] = None) -> "TransferReceipt":
+    def sign(self, signer_key_pem: str | None = None) -> TransferReceipt:
         with _env_keys(signer_key_pem, None):
             self.signature = _crypto.sign_payload(_canonical(self.to_dict(include_signature=False)))
         return self
 
 
 def verify_transfer_receipt_signature(
-    receipt: dict[str, Any], public_key_pem: Optional[str] = None
+    receipt: dict[str, Any], public_key_pem: str | None = None
 ) -> bool:
     """Verify a transfer receipt's Ed25519 signature."""
     sig = receipt.get("signature")
@@ -200,7 +200,7 @@ def verify_transfer_receipt_signature(
 
 def verify_transfer_integrity(
     receipt: dict[str, Any],
-    public_key_pem: Optional[str] = None,
+    public_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """Recompute transfer integrity from the live destination file.
 
@@ -268,11 +268,11 @@ def execute_transfer_operation(
     grant_ledger: GrantLedger,
     idempotency_store: IdempotencyStore,
     event_log: EventLog,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed transfer path.
 
     bind (access control, both ends) → idempotency → `invoke_admitted`

@@ -37,7 +37,7 @@ SCOPE NOTES (read before modifying):
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 import jsonschema
 
@@ -48,7 +48,6 @@ from .admission import (
     verify_admission_signature,
 )
 from .grants import GrantLedger
-
 
 # Canonical SENTINEL C0–C5 order with the ruled ADMISSION slot.
 # ADMISSION is deliberately not a C-number: the deferred miniCube C0–C7
@@ -91,7 +90,7 @@ class GateDenied(Exception):
         self,
         message: str,
         trace: list[dict[str, Any]],
-        deny_record: Optional[AdmissionRecord] = None,
+        deny_record: AdmissionRecord | None = None,
     ):
         super().__init__(message)
         self.trace = trace
@@ -189,10 +188,10 @@ def pre_execution_hook(
     admission: AdmissionRecord,
     grant_ledger: GrantLedger,
     *,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
 ) -> tuple[AdmissionRecord, list[dict[str, Any]]]:
     """DAG-node pre-execution hook (SENTINEL-canonical, Q3-ruled).
 
@@ -222,7 +221,7 @@ def pre_execution_hook(
 
     # ADMISSION — ruled Q3 slot: after C1, before execution.
     def _deny_with(
-        record: AdmissionRecord, reason_override: Optional[str] = None
+        record: AdmissionRecord, reason_override: str | None = None
     ) -> GateDenied:
         reason = reason_override or record.reason or "admission denied"
         entry = _trace_entry("ADMISSION", "Admission", False, "FAIL", reason)

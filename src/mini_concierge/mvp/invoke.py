@@ -16,8 +16,7 @@ executes.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from mini_concierge.adapter_base import AdapterBase
 
@@ -47,7 +46,7 @@ class DualControlHalt(Exception):
     DualControlGate mechanism unchanged. The adapter never executes.
     """
 
-    def __init__(self, message: str, gate_result: dict):
+    def __init__(self, message: str, gate_result: dict[str, Any]):
         super().__init__(message)
         self.gate_result = gate_result
 
@@ -59,12 +58,12 @@ def invoke_admitted(
     admission: AdmissionRecord,
     grant_ledger: GrantLedger,
     *,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-    dual_control_gate: Optional["DualControlGate"] = None,
-    dual_control_tx: Optional[str] = None,
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+    dual_control_gate: DualControlGate | None = None,
+    dual_control_tx: str | None = None,
 ) -> dict[str, Any]:
     """Invoke `adapter.execute` only with valid admission.
 

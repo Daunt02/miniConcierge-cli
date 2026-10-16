@@ -19,8 +19,6 @@ Regression: verify_evidence without organize kwargs is byte-identical
 """
 from __future__ import annotations
 
-import hashlib
-import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -41,12 +39,8 @@ from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.miniorganize import (
     ORGANIZE_SCOPE_PREFIX,
     OrganizeAccessDenied,
-    OrganizeCapabilityMismatch,
-    OrganizeOperationFailed,
-    OrganizeReceipt,
     OrganizeScopeMismatch,
     bind_organize_operation,
-    derive_idempotency_key,
     execute_organize_operation,
     organize_receipts_from_log,
     organize_scope,

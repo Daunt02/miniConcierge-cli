@@ -12,13 +12,13 @@ import os
 import re
 import subprocess
 import tempfile
-import tomllib
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
+import tomllib
 from pydantic import BaseModel, Field, field_validator
 
 MISSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -103,7 +103,7 @@ def transition_mission(
     record: MissionRecord,
     to_state: MissionState,
     actor: str,
-    reason: Optional[str] = None,
+    reason: str | None = None,
 ) -> MissionRecord:
     """Guarded lifecycle transition with history append."""
     if to_state not in TRANSITIONS[record.state]:
@@ -173,7 +173,7 @@ class MissionStore:
             raise KeyError(f"mission {mission_id!r} not found") from exc
 
     def transition(self, mission_id: str, to_state: MissionState, actor: str,
-                   reason: Optional[str] = None) -> MissionRecord:
+                   reason: str | None = None) -> MissionRecord:
         rec = self.get(mission_id)
         transition_mission(rec, to_state, actor, reason)
         self._persist()
@@ -199,7 +199,7 @@ def create_mission(
     scope: str,
     success_criteria: list[str],
     operator: str,
-    mission_id: Optional[str] = None,
+    mission_id: str | None = None,
 ) -> MissionRecord:
     """Backend intake (§6 'Create mission'). Returns the CREATED record."""
     record = MissionRecord(
@@ -219,7 +219,7 @@ def create_mission(
 # ---------------------------------------------------------------------------
 
 
-def _find_repo_root(start: Path) -> Optional[Path]:
+def _find_repo_root(start: Path) -> Path | None:
     """Walk up from *start* to the enclosing git checkout; None if none.
 
     Works for regular clones (.git dir) and linked worktrees (.git file).

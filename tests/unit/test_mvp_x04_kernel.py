@@ -65,8 +65,8 @@ def test_surface_names_are_the_proven_objects():
 
 def test_surface_disambiguates_the_two_lifecycles():
     """MISSION_TRANSITIONS / QUEUE_TRANSITIONS are distinct, correct tables."""
-    import mini_concierge.mvp.mission as m_mis
     import mini_concierge.mvp.miniqueue as m_mq
+    import mini_concierge.mvp.mission as m_mis
 
     assert kernel.MISSION_TRANSITIONS is m_mis.TRANSITIONS
     assert kernel.QUEUE_TRANSITIONS is m_mq.TRANSITIONS

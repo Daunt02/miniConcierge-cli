@@ -31,17 +31,16 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
 from mini_concierge.cli.core.event_log import EventLog
 
-from .admission import AdmissionDecision, AdmissionRecord
+from .admission import AdmissionRecord
 from .grants import GrantLedger, _env_keys
 from .idempotency import IdempotencyStore, duplicate_rejection_receipt
-from .invoke import UnadmittedInvocation, invoke_admitted
-
+from .invoke import invoke_admitted
 
 DATA_SCOPE_PREFIX = "data:"
 DATA_ISSUER = "miniConcierge-minidata"
@@ -149,13 +148,13 @@ class DataReceipt:
             d["signature"] = self.signature
         return d
 
-    def sign(self, signer_key_pem: Optional[str] = None) -> "DataReceipt":
+    def sign(self, signer_key_pem: str | None = None) -> DataReceipt:
         with _env_keys(signer_key_pem, None):
             self.signature = _crypto.sign_payload(_canonical(self.to_dict(include_signature=False)))
         return self
 
 
-def verify_data_receipt_signature(receipt: dict[str, Any], public_key_pem: Optional[str] = None) -> bool:
+def verify_data_receipt_signature(receipt: dict[str, Any], public_key_pem: str | None = None) -> bool:
     """Verify a data receipt's Ed25519 signature."""
     sig = receipt.get("signature")
     if not sig:
@@ -169,7 +168,7 @@ def verify_data_integrity(
     receipt: dict[str, Any],
     adapter: Any,
     *,
-    signer_public_key_pem: Optional[str] = None,
+    signer_public_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """Recompute a data receipt's content hash from the live adapter store.
 
@@ -266,11 +265,11 @@ def execute_data_operation(
     grant_ledger: GrantLedger,
     idempotency_store: IdempotencyStore,
     event_log: EventLog,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed data-operation path.
 
     bind (access control) → idempotency → `invoke_admitted` (admission

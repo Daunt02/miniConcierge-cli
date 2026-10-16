@@ -16,8 +16,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -55,7 +54,7 @@ class AdmissionRecord(BaseModel):
     grant_not_after: str = Field(..., description="Grant expiry, for invoke-time freshness")
     decided_at: str = Field(..., description="ISO-8601 decision time")
     decision: AdmissionDecision
-    reason: Optional[str] = Field(default=None, description="Deny reason; None on ALLOW")
+    reason: str | None = Field(default=None, description="Deny reason; None on ALLOW")
     backend_id: str = Field(default="miniGovern-backend")
     signature: str = Field(..., min_length=1, description="Backend Ed25519 signature over canonical bytes")
 
@@ -75,9 +74,9 @@ def _admission_fields(
     grant_not_after: str,
     decided_at: str,
     decision: AdmissionDecision,
-    reason: Optional[str],
+    reason: str | None,
     backend_id: str,
-) -> dict:
+) -> dict[str, Any]:
     return {
         "admission_id": f"ADM-{uuid4().hex[:12]}",
         "grant_id": grant_id,
@@ -92,7 +91,7 @@ def _admission_fields(
     }
 
 
-def _signed_record(fields: dict, signer_key_pem: Optional[str]) -> AdmissionRecord:
+def _signed_record(fields: dict[str, Any], signer_key_pem: str | None) -> AdmissionRecord:
     with _env_keys(signer_key_pem, None):
         sig = _crypto.sign_payload(_canonical_bytes(fields))
     fields = dict(fields)
@@ -100,7 +99,7 @@ def _signed_record(fields: dict, signer_key_pem: Optional[str]) -> AdmissionReco
     return AdmissionRecord(**fields, signature=sig)
 
 
-def verify_admission_signature(rec: AdmissionRecord, public_key_pem: Optional[str] = None) -> bool:
+def verify_admission_signature(rec: AdmissionRecord, public_key_pem: str | None = None) -> bool:
     with _env_keys(None, public_key_pem):
         return _crypto.verify_payload(canonical_admission_bytes(rec), rec.signature)
 
@@ -111,12 +110,12 @@ def admit(
     scope: str,
     grant_ledger: GrantLedger,
     *,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
     backend_id: str = "miniGovern-backend",
-    policy: Optional["EffectivePolicy"] = None,
-    adapter_id: Optional[str] = None,
+    policy: EffectivePolicy | None = None,
+    adapter_id: str | None = None,
 ) -> AdmissionRecord:
     """Backend admission validation: grant lookup → signature → time window →
     revocation → capability/scope match → [effective policy] → signed
@@ -134,7 +133,7 @@ def admit(
     now = now or _utcnow()
     decided_at = now.isoformat()
 
-    def deny(reason: str, grant: Optional[Grant] = None) -> AdmissionRecord:
+    def deny(reason: str, grant: Grant | None = None) -> AdmissionRecord:
         return _signed_record(
             _admission_fields(
                 grant_id=grant_id,

@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -57,7 +57,7 @@ def emit_plan(
     spec_text: str,
     slices: list[dict[str, Any]],
     *,
-    plan_id: Optional[str] = None,
+    plan_id: str | None = None,
     planner: str = "planner-path",
 ) -> PlanSpec:
     """Emit a PROPOSED plan artifact bound to a mission. Never authorizes."""
@@ -81,8 +81,8 @@ def emit_plan(
 def plan_from_intent(mission_id: str, spec_text: str, intent: str) -> PlanSpec:
     """Plan via the existing PlannerAgent (wrapped, not modified), then emit
     the governed plan artifact. miniMuse is not required."""
-    from mini_concierge.cli.core.orchestrator import PlannerAgent
     from mini_concierge.cli.core.dag_ir import DagValidator
+    from mini_concierge.cli.core.orchestrator import PlannerAgent
 
     dag = PlannerAgent().plan(intent)
     DagValidator.validate_dag(dag)

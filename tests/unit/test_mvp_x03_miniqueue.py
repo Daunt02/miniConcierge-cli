@@ -284,7 +284,7 @@ def test_receipt_chain_positive(tmp_path):
 def test_receipt_chain_broken_refused(tmp_path):
     q, ledger, grant, record, priv, pub = _setup(tmp_path)
     entry = _entry()
-    handoff = _to_verified(q, entry, record, ledger=ledger, priv=priv, pub=pub)
+    _to_verified(q, entry, record, ledger=ledger, priv=priv, pub=pub)
     bad = {"receipt_id": "RCPT-1", "handoff_id": "HO-WRONG",
            "grant_id": grant.grant_id, "holder": "holder"}
     with pytest.raises(SentinelViolation) as exc:

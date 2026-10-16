@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
@@ -72,7 +73,7 @@ def canonical_revocation_bytes(rev: RevocationRecord) -> bytes:
 
 
 @contextmanager
-def _env_keys(private_pem: Optional[str], public_pem: Optional[str]) -> Iterator[None]:
+def _env_keys(private_pem: str | None, public_pem: str | None) -> Iterator[None]:
     """Temporarily deliver Ed25519 keys via the crypto module's documented
     environment path (no keystore writes)."""
     old_priv = os.environ.get("MINICONCIERGE_PRIVATE_KEY_PEM")
@@ -102,8 +103,8 @@ def issue_grant(
     not_before: str,
     not_after: str,
     issuer: str,
-    grant_id: Optional[str] = None,
-    private_key_pem: Optional[str] = None,
+    grant_id: str | None = None,
+    private_key_pem: str | None = None,
 ) -> Grant:
     """Operator-signed grant issuance (§6 'Authorize'). The issuer signs the
     canonical grant bytes with Ed25519."""
@@ -122,7 +123,7 @@ def issue_grant(
     return Grant(**fields, signature=sig)
 
 
-def verify_grant_signature(grant: Grant, public_key_pem: Optional[str] = None) -> bool:
+def verify_grant_signature(grant: Grant, public_key_pem: str | None = None) -> bool:
     """Verify the grant's Ed25519 signature over its canonical bytes."""
     with _env_keys(None, public_key_pem):
         return _crypto.verify_payload(canonical_grant_bytes(grant), grant.signature)
@@ -174,7 +175,7 @@ class GrantLedger:
         grant_id: str,
         reason: str,
         issuer: str,
-        private_key_pem: Optional[str] = None,
+        private_key_pem: str | None = None,
     ) -> RevocationRecord:
         self.get(grant_id)  # must exist to revoke
         if grant_id in self._revocations:
@@ -196,7 +197,7 @@ class GrantLedger:
         return grant_id in self._revocations
 
     def verify_revocation_signature(
-        self, grant_id: str, public_key_pem: Optional[str] = None
+        self, grant_id: str, public_key_pem: str | None = None
     ) -> bool:
         rev = self._revocations[grant_id]
         with _env_keys(None, public_key_pem):

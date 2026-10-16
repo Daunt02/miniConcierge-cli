@@ -27,12 +27,11 @@ re-execution of the same bounded slice requires a NEW grant (new key).
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from .core import GateViolation, QueueEntry, SentinelViolation
 from .gate import AuthorizationRecord, validate_authorization
-
 
 PRED_DUPLICATE_HANDOFF = "PRED_DUPLICATE_HANDOFF"
 PRED_SCOPE_DRIFT = "PRED_SCOPE_DRIFT"
@@ -54,7 +53,7 @@ def _parse_ts(ts: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def check_not_intake_actor(actor: Optional[str], action: str) -> None:
+def check_not_intake_actor(actor: str | None, action: str) -> None:
     """Refuse governed transitions attempted by the intake-only actor."""
     if actor == INTAKE_ONLY_ACTOR:
         raise SentinelViolation(
@@ -69,8 +68,8 @@ def issue_handoff(
     holder: str,
     record: AuthorizationRecord,
     *,
-    now: Optional[datetime] = None,
-    registry: Optional[dict] = None,
+    now: datetime | None = None,
+    registry: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Issue the bounded execution context for a CLAIMED entry.
 
@@ -130,8 +129,8 @@ def validate_handoff(
     handoff: dict[str, Any],
     entry: QueueEntry,
     *,
-    now: Optional[datetime] = None,
-    stored_handoff: Optional[dict] = None,
+    now: datetime | None = None,
+    stored_handoff: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Validate a presented handoff against the entry (never mints).
 
@@ -196,7 +195,7 @@ def validate_handoff(
 
 
 def heartbeat_handoff(
-    handoff: dict[str, Any], holder: str, *, now: Optional[datetime] = None
+    handoff: dict[str, Any], holder: str, *, now: datetime | None = None
 ) -> dict[str, Any]:
     """Renew the handoff heartbeat. Only the recorded holder may renew."""
     now = now or _utcnow()

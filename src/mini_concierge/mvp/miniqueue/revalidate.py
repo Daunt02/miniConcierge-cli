@@ -31,12 +31,10 @@ The ledger is the truth; the record is a claim about the ledger.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from ..admission import AdmissionDecision, admit
 from ..grants import GrantLedger
 from .core import SentinelViolation
-
 
 # R-2 predicates (naming follows the vendored PRED_* scheme in core.py).
 PRED_REVOKED_AUTHORIZATION = "PRED_REVOKED_AUTHORIZATION"
@@ -49,9 +47,9 @@ def revalidate_grant_for_claim(
     scope: str,
     grant_ledger: GrantLedger,
     *,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
 ) -> None:
     """Fresh-admit the grant against the live ledger (R-2).
 

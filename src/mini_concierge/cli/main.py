@@ -41,7 +41,7 @@ from mini_concierge.cli.commands import dossier
 from mini_concierge.cli.commands import cab
 from mini_concierge.cli.commands import tubz_cmd
 from mini_concierge.cli.commands import forge
-from mini_concierge.cli.commands import mvp
+from mini_concierge.cli.commands import mvp  # noqa: E402 — follows this file's intentional import-after-sys-setup pattern
 
 
 

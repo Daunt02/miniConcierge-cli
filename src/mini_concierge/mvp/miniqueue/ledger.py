@@ -10,19 +10,19 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any
 
 from .core import QueueEntry
 
 
 class Ledger:
-    def __init__(self):
-        self._records: list[dict] = []
+    def __init__(self) -> None:
+        self._records: list[dict[str, Any]] = []
         self._seq = 0
 
     def append(self, entry: QueueEntry, from_state: str, to_state: str, actor: str,
-               *, reason: Optional[str] = None, auth_record_id: Optional[str] = None,
-               receipt_ref: Optional[str] = None) -> dict:
+               *, reason: str | None = None, auth_record_id: str | None = None,
+               receipt_ref: str | None = None) -> dict[str, Any]:
         self._seq += 1
         rec = {
             "seq": self._seq,
@@ -40,17 +40,17 @@ class Ledger:
         self._records.append(rec)
         return rec
 
-    def records(self) -> list[dict]:
+    def records(self) -> list[dict[str, Any]]:
         return list(self._records)
 
-    def for_entry(self, entry_id: str) -> list[dict]:
+    def for_entry(self, entry_id: str) -> list[dict[str, Any]]:
         return [r for r in self._records if r["entry_id"] == entry_id]
 
     def to_jsonl(self) -> str:
         return "\n".join(json.dumps(r) for r in self._records) + ("\n" if self._records else "")
 
     @classmethod
-    def from_jsonl(cls, text: str) -> "Ledger":
+    def from_jsonl(cls, text: str) -> Ledger:
         ledger = cls()
         for line in text.splitlines():
             line = line.strip()

@@ -21,12 +21,12 @@ from __future__ import annotations
 
 import copy
 import json
-from typing import Any, Dict
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
 
-def _namespace_schema() -> Dict[str, Any]:
+def _namespace_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["namespace", "key"],
@@ -37,7 +37,7 @@ def _namespace_schema() -> Dict[str, Any]:
     }
 
 
-_WRITE_SCHEMA: Dict[str, Any] = {
+_WRITE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["namespace", "key", "value"],
     "properties": {
@@ -81,11 +81,11 @@ class DataAdapter(AdapterBase):
     )
 
     def __init__(self) -> None:
-        self._store: Dict[str, Dict[str, Any]] = {}
+        self._store: dict[str, dict[str, Any]] = {}
 
     # -- store primitives ------------------------------------------------
 
-    def snapshot(self, namespace: str) -> Dict[str, Any]:
+    def snapshot(self, namespace: str) -> dict[str, Any]:
         """Deep copy of one namespace's contents (integrity verification)."""
         return copy.deepcopy(self._store.get(namespace, {}))
 
@@ -95,7 +95,7 @@ class DataAdapter(AdapterBase):
 
     # -- AdapterBase contract --------------------------------------------
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         namespace = payload.get("namespace")
         key = payload.get("key")
         if not isinstance(namespace, str) or not namespace:
