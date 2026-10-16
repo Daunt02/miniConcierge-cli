@@ -172,6 +172,25 @@ from mini_concierge.mvp.minibuild import (
     verify_build_receipt_signature,
 )
 
+# --- X07: governed forge operations (miniForge) ---
+from mini_concierge.adapters.forge_adapter import MiniForgeAdapter
+from mini_concierge.mvp.miniforge import (
+    FORGE_SCOPE_PREFIX,
+    ForgeAccessDenied,
+    ForgeCapabilityMismatch,
+    ForgeReceipt,
+    ForgeScopeMismatch,
+    bind_forge_operation,
+    forge_scope,
+    forge_receipts_from_log,
+    content_hash as forge_content_hash,
+    derive_idempotency_key as forge_derive_idempotency_key,
+    execute_forge_operation,
+    record_forge_effect,
+    verify_forge_integrity,
+    verify_forge_receipt_signature,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -248,6 +267,14 @@ __all__ = [
     "BuildReceipt", "verify_build_receipt_signature", "verify_build_integrity",
     "build_content_hash", "build_derive_idempotency_key",
     "record_build_effect", "build_receipts_from_log",
+    # X07: governed forge operations (miniForge) — proven this slice only
+    "MiniForgeAdapter",
+    "FORGE_SCOPE_PREFIX", "forge_scope",
+    "ForgeAccessDenied", "ForgeScopeMismatch", "ForgeCapabilityMismatch",
+    "bind_forge_operation", "execute_forge_operation",
+    "ForgeReceipt", "verify_forge_receipt_signature", "verify_forge_integrity",
+    "forge_content_hash", "forge_derive_idempotency_key",
+    "record_forge_effect", "forge_receipts_from_log",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7
