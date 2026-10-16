@@ -20,6 +20,16 @@ separators, declaration-ordered keys, UTF-8).  The payload is rebuilt in the
 fixed field order rather than trusting document order, so a reordered (but
 otherwise identical) record still verifies -- while any altered field,
 added field, or removed field fails.
+
+SCOPE (fate ruling 2026-10-15, MS-MEGA-001): this module is the S2-track
+Muse-membrane verifier. Its GovernanceDecision / requested-effect-ceiling
+vocabulary is distinct from the canonical grants / capabilities / scopes
+model. It is NOT the MVP admission boundary -- MVP authorization decisions
+go through ``mvp/admission.py`` + ``mvp/sentinel_gates.py``. The two
+enforcement points are complementary (defense in depth), not substitutes:
+this module answers "is the membrane crossing trusted?" (pinned governor
+keyring, NO-VERIFIED-GOVERNANCE invariant); ``admit()`` answers "does a
+valid grant permit this operation right now?" at the backend seam.
 """
 
 from __future__ import annotations
