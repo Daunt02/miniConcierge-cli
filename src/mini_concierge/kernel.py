@@ -216,6 +216,27 @@ from mini_concierge.mvp.minigit import (
     verify_provenance_integrity,
 )
 
+# --- X09: governed transfer operations (miniTransfer, green-field) ---
+from mini_concierge.adapters.transfer_adapter import TransferAdapter
+from mini_concierge.mvp.minitransfer import (
+    TRANSFER_SCOPE_PREFIX,
+    TRANSFER_SCOPE_SEP,
+    TransferAccessDenied,
+    TransferCapabilityMismatch,
+    TransferOperationFailed,
+    TransferReceipt,
+    TransferScopeMismatch,
+    bind_transfer_operation,
+    derive_idempotency_key as transfer_derive_idempotency_key,
+    execute_transfer_operation,
+    record_transfer_effect,
+    resolve_transfer_path,
+    transfer_receipts_from_log,
+    transfer_scope,
+    verify_transfer_integrity,
+    verify_transfer_receipt_signature,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -311,6 +332,17 @@ __all__ = [
     "verify_provenance_integrity",
     "git_derive_idempotency_key",
     "record_git_effect", "git_receipts_from_log",
+    # X09: governed transfer operations (miniTransfer) — proven this slice only
+    "TransferAdapter",
+    "TRANSFER_SCOPE_PREFIX", "TRANSFER_SCOPE_SEP", "transfer_scope",
+    "resolve_transfer_path",
+    "TransferAccessDenied", "TransferScopeMismatch", "TransferCapabilityMismatch",
+    "TransferOperationFailed",
+    "bind_transfer_operation", "execute_transfer_operation",
+    "TransferReceipt", "verify_transfer_receipt_signature",
+    "verify_transfer_integrity",
+    "transfer_derive_idempotency_key",
+    "record_transfer_effect", "transfer_receipts_from_log",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7
