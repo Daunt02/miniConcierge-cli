@@ -1,0 +1,53 @@
+{
+  "admission_codes": [
+    "ENVELOPE_INCOMPLETE",
+    "NO_CAPABILITY_REGISTRY",
+    "NO_CAPABILITY_RECORD",
+    "SIMULATION_TOKEN_BLOCKED",
+    "ENVELOPE_LINKAGE_BROKEN",
+    "VALIDATION_FAILED",
+    "VERIFICATION_FAILED"
+  ],
+  "artifact_hashes": {
+    "src/mini_concierge/forge/adapter_contract.py": "9936aae624ffc85afa7c8f9ff64781d04f82282f80c067e7c7f11ae024d36d76",
+    "src/mini_concierge/forge/types.py": "0f7eee83ff14e5cd12b23edff452b74ba02f841d5140ec2b53e911c1de9a757c"
+  },
+  "commit_after": "d8fd4c24211d253a631a08a99eae9a93e6434a42",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "contract": "forge-artifact-envelope",
+  "contract_version": "3.0.0",
+  "envelope_fields": [
+    "artifact_id",
+    "mission_id",
+    "node_id",
+    "adapter_id",
+    "adapter_version",
+    "input_hashes",
+    "output_hash",
+    "schema",
+    "provenance",
+    "timestamp",
+    "verification_receipt",
+    "capability_state",
+    "production_pathway"
+  ],
+  "kind": "contract",
+  "manifestHash": "97cb39eaade12b85aaf2364130c2358a376464f9eaca0cacd8d3cc864e95d69f",
+  "mission_id": "MC-GAME-PRODUCTION-001-P3-ARTIFACT-CONTRACT-001",
+  "receipt_id": "MC-GAME-PRODUCTION-001-P3-CONTRACT-RECEIPT",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "cf172ed1a6316e8f935a728f34ec899f7a742576db934b6a007a7da274bd8f88537a092ac9f1c806580f8a1a6cc33a8157923a70c8b7ee89e8b2332b16dc220c",
+  "signed": true,
+  "signer": "miniConcierge-cli repo dev key (.miniconcierge/keys/testkey1; verify with public.pem)",
+  "timestamp": 1791359960,
+  "validators": [
+    "validate_envelope",
+    "validate_envelope_linkage",
+    "envelope_identity_hash",
+    "receipt_identity_hash",
+    "check_contract_conformance",
+    "describe_adapter"
+  ],
+  "verification_note": "Envelope type + validators defined in types.py/adapter_contract.py; machine validator is the single choke point.",
+  "verification_result": "PASS"
+}

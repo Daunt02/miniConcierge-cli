@@ -87,13 +87,18 @@ class SentinelCore:
         payload_str = json.dumps(payload_data, sort_keys=True)
         sign_input = f"{header_str}||{payload_str}".encode("utf-8")
         
-        # Try signing; fallback to mock signature if key registration is missing during tests
+        # Try signing; fail closed if no Ed25519 key is registered.
+        # The SHA-256 mock-signature fallback is removed: an envelope must
+        # never be emitted with a non-cryptographic signature that could be
+        # mistaken for a real one (S1 hardening).
         try:
             signature = sign_payload(sign_input)
-        except Exception:
-            # Fallback mock signature
-            import hashlib
-            signature = hashlib.sha256(sign_input).hexdigest()
+        except Exception as exc:
+            raise RuntimeError(
+                "SENTINEL fail closed: cannot sign telemetry envelope — "
+                "no Ed25519 key is registered and the mock-signature "
+                "fallback is disabled."
+            ) from exc
             
         envelope["signature"] = signature
         self.exporter_buffer.append(envelope)

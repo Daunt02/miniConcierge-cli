@@ -1,0 +1,16 @@
+{
+  "branch": "mission/MC-GAME-PRODUCTION-001-P5-ART-001",
+  "branch_tip": "cd95be0e7ae9e9d269bc656abde33b3cae36261d",
+  "commit_after": "84933e26fedabe58d2e52632f26122a6b865b13c",
+  "commit_before": "95e1d9c",
+  "integrated_suite": "52 failures, byte-identical to pristine-P3 baseline; test_art_pipeline 48/48, test_code_forge 49/49, test_intakev2 51/51, test_artifact_contract 13/13, test_capability_freeze 20/20; zero new failures",
+  "mission_id": "MC-GAME-PRODUCTION-001-P5-ART-001",
+  "operation": "merge",
+  "phase": "P5",
+  "repository": "Daunt02/miniConcierge-cli",
+  "signature": "addbdc4ad825fa1cc49ba1ca49d1c0ab82e825eebe668bc04ccf9e413685b111490c20e21425605180b8eb8de5056e2f50898bd9ffc9ad3b525a6b334a889708",
+  "strategy": "merge-commit --no-ff",
+  "target": "dev",
+  "timestamp": 1791369731327,
+  "verification_result": "merge-verified"
+}

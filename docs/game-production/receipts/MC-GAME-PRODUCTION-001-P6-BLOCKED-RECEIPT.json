@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "P6-ACQUISITION-PROPOSAL.md": "7ac0567c4535e07430ed3f6959dbaf11d6fd5a38a0a0753c1450e9918869a4f9",
+    "P6-BLOCKED-RECORD.md": "adde41240f54a3d4515f00b74db82f4b7623f81be00b53abe1ff48ec3644be5d"
+  },
+  "branch": "mission/MC-GAME-PRODUCTION-001-P6-ENGINE",
+  "commit_before": "0621942e6002a1c1fe12b1cd1f1a73672884c241",
+  "determination": "BLOCKED",
+  "honest_toolchain_check": "FAIL",
+  "installed": false,
+  "locations_checked": [
+    "PATH (unity, unity-editor, Unity, unity-hub)",
+    "/opt/Unity*, /opt binaries",
+    "/usr/local/Unity*, /usr/local/bin",
+    "~/Unity*, ~/.config/Unity*",
+    "snap, desktop entries",
+    "targeted filesystem search (find / -maxdepth 4)"
+  ],
+  "mission_id": "MC-GAME-PRODUCTION-001-P6-ENGINE",
+  "operation": "toolchain-check",
+  "phase": "P6",
+  "repository": "Daunt02/miniConcierge-cli",
+  "required_toolchain": "Unity (Editor)",
+  "signature": "f574fdbd0e142603aeb0ce4bc5af7b983bddee97790a61ed1c087eb2578a9a2c5ff78bf29504f540a4dd52f31296f8e0a71d972d93d9282b35c8e85563124306",
+  "simulation_permitted": false,
+  "timestamp": 1791372078694,
+  "verification_result": "slice-complete-blocked"
+}

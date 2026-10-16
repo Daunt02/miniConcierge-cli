@@ -1,0 +1,33 @@
+{
+  "receipt_id": "MC-GAME-PRODUCTION-001-P1-INTAKEV2-TEST-RECEIPT",
+  "mission_id": "MC-GAME-PRODUCTION-001-P1-INTAKEV2-001",
+  "repository": "Daunt02/miniConcierge-cli",
+  "commit_before": "8d5bd68fd77b51174f1405bdff4059d7115cd418",
+  "commit_after": "7a403a47f78fb949e136ecb4fcab5205240f554f",
+  "artifact_hashes": {
+    "tests/test_intakev2.py": "40305f77a9868a68e1bad305e671701c11be3c041f9f110641ed50df0d82123d",
+    "tests/test_intakev2_legacy_regression.py": "d7d60d42d68d4f44e184298aeeed9920bc7b22cdc693c1f659417d1460cc7ba5"
+  },
+  "verification_result": "PASS",
+  "timestamp": "2026-10-07T07:28:21.314376+00:00",
+  "tests": {
+    "new": "58/58 passed (tests/test_intakev2.py 51 + tests/test_intakev2_legacy_regression.py 7)",
+    "full_suite": "all test files pass individually except 2 pre-existing hangs: tests/test_end_to_end.py (HDC ledger lock contention, noted in P0/P2) and tests/test_minitest_sentinel.py (hangs identically on pristine dev@8d5bd68 baseline; imports minitest_engine/build_engine, untouched by P1)"
+  },
+  "coverage": [
+    "golden fixture pin",
+    "hash determinism",
+    "schema validation matrix",
+    "game semantic rules",
+    "policy: prohibited reproduction",
+    "policy: SIMULATION_TOKEN/ARTIFACT_PRODUCING/unknown as production rejected",
+    "schema artifact parity",
+    "CLI exit codes",
+    "legacy intake.py regression"
+  ],
+  "verification_note": "New P1 suites green; full suite result recorded in full_suite field.",
+  "manifestHash": "04bd161c12b1edb9896081d49b8fbbaf67e34ee600f3aab702a36c05c397bcdb",
+  "signed": "true",
+  "signer": "miniConcierge-cli repo dev key (private.pem; verify with public.pem)",
+  "signature": "8623f57c595ef531fece189a6c08068372e663cecc9d282e336c905cd6a1e4c680be62b5da660cfdb1090b22718b53f659083265e77bcab800615be07e87ca00"
+}
