@@ -42,7 +42,8 @@ if TYPE_CHECKING:
 def _forge_schema() -> dict[str, Any]:
     return {
         "type": "object",
-        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version"],
+        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version",
+                     "mission_id", "node_id"],
         "properties": {
             "artifact_id": {"type": "string"},
             "forge_adapter_id": {"type": "string"},
@@ -51,6 +52,13 @@ def _forge_schema() -> dict[str, Any]:
             "version": {"type": "string"},
             "source": {"type": "object"},
             "config": {"type": "object"},
+            # X12 mission linkage: the governed forge path requires both.
+            # mission_id: the authorizing mission (MVP: queue entry
+            # mission_id, or the operator's current mission).
+            # node_id: caller-supplied; recommended convention is the
+            # executing queue slice_id (documented, not defaulted).
+            "mission_id": {"type": "string"},
+            "node_id": {"type": "string"},
         },
     }
 
@@ -58,7 +66,8 @@ def _forge_schema() -> dict[str, Any]:
 def _verify_schema() -> dict[str, Any]:
     return {
         "type": "object",
-        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version", "artifact_bytes"],
+        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version",
+                     "artifact_bytes", "mission_id", "node_id"],
         "properties": {
             "artifact_id": {"type": "string"},
             "forge_adapter_id": {"type": "string"},
@@ -69,12 +78,28 @@ def _verify_schema() -> dict[str, Any]:
             "config": {"type": "object"},
             "artifact_bytes": {},
             "expected_output_hash": {"type": "string"},
+            # X12 mission linkage (same semantics as forge.forge above).
+            "mission_id": {"type": "string"},
+            "node_id": {"type": "string"},
         },
     }
 
 
 def _build_spec(payload: dict[str, Any]) -> ArtifactSpec:
-    """Build a forge ArtifactSpec from an MVP payload (no forging here)."""
+    """Build a forge ArtifactSpec from an MVP payload (no forging here).
+
+    X12 mission linkage: `mission_id` / `node_id` are read from the payload
+    and bound onto the spec. They are bound via `object.__setattr__`
+    (not constructor kwargs): the pre-hardening ArtifactSpec is
+    `@dataclass(frozen=True)` and declares no such fields, while the
+    hardened ArtifactSpec declares them as `Optional[str]` fields —
+    attribute binding works against both generations, and the hardened
+    engine reads them via plain attribute access before failing closed
+    with ENVELOPE_INCOMPLETE when absent. Presence is validated
+    fail-fast at the MVP seam (`execute_forge_operation`), so the
+    governed path never forwards an unlinked spec — binding here only
+    carries values the seam already required.
+    """
     from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget
 
     source_cfg = payload.get("source") or {}
@@ -89,7 +114,7 @@ def _build_spec(payload: dict[str, Any]) -> ArtifactSpec:
     config = payload.get("config") or {}
     if not isinstance(config, dict):
         raise ValueError("forge payload 'config' must be an object")
-    return ArtifactSpec(
+    spec = ArtifactSpec(
         id=payload["artifact_id"],
         type=payload["type"],
         category=payload.get("category", "data"),
@@ -102,6 +127,11 @@ def _build_spec(payload: dict[str, Any]) -> ArtifactSpec:
         metadata={},
         createdAt=0,
     )
+    # Mission linkage binding (X12). object.__setattr__ is the
+    # frozen-dataclass-safe binding; see docstring for the rationale.
+    object.__setattr__(spec, "mission_id", payload.get("mission_id"))
+    object.__setattr__(spec, "node_id", payload.get("node_id"))
+    return spec
 
 
 def _resolve_forge_adapter(forge_adapter_id: str) -> ForgeAdapter:

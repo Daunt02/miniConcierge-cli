@@ -34,6 +34,16 @@ Determinism honesty: forged artifacts are CONTENT-HASH verifiable.
 Determinism of the BYTES themselves is guaranteed only for forge
 adapters declaring `determinism="deterministic"` (enforced at the
 adapter); nondeterministic adapters are refused.
+
+Mission linkage (X12): every governed forge operation must carry
+`mission_id` / `node_id` in its payload. `execute_forge_operation`
+validates presence fail-fast (`ForgeLinkageMissing`) before the adapter
+ever runs; the adapter binds both onto the forge `ArtifactSpec`, which
+the hardened forge engine admits fail-closed (`ENVELOPE_INCOMPLETE`
+when absent). `mission_id` is the authorizing mission (the MVP's own
+concept: the queue entry's `mission_id`, or the operator's current
+mission). `node_id` is caller-supplied; the recommended convention is
+the executing queue `slice_id` — documented, not defaulted.
 """
 
 from __future__ import annotations
@@ -81,6 +91,17 @@ class ForgeCapabilityMismatch(ForgeAccessDenied):
     """The invoked capability does not match the admitted capability."""
 
 
+class ForgeLinkageMissing(ForgeAccessDenied):
+    """The payload lacks the mission linkage the governed forge path requires.
+
+    X12: `mission_id` / `node_id` must be present and non-empty in the
+    payload. This fails fast at the MVP seam so callers get the MVP's
+    typed signal instead of the forge engine's `ENVELOPE_INCOMPLETE`
+    (which would fire later, inside the engine's contract admission).
+    Zero side effects on denial, like every `ForgeAccessDenied`.
+    """
+
+
 def forge_scope(artifact_id: str) -> str:
     """Canonical scope string for a forged artifact: ``forge:<artifact_id>``."""
     if not isinstance(artifact_id, str) or not artifact_id:
@@ -123,6 +144,37 @@ def bind_forge_operation(
             f"(scope {expected!r}), admitted scope {admission.scope!r}"
         )
     return artifact_id
+
+
+def _validate_mission_linkage(payload: dict[str, Any]) -> tuple[str, str]:
+    """Fail fast when the payload lacks mission linkage (X12).
+
+    Returns `(mission_id, node_id)`. Raises `ForgeLinkageMissing` on any
+    absence — the governed path never forwards an unlinked spec to the
+    forge engine.
+
+    Convention (per miniJudge J2, mapping confirmed by his ruling):
+    `mission_id` is the authorizing mission — the MVP's own concept, as
+    carried by the queue entry (`QueueEntry.mission_id`, X03) or the
+    operator's current mission. `node_id` is caller-supplied; the
+    recommended convention is the executing queue `slice_id`. The mapping
+    is DOCUMENTED, not defaulted — the caller must supply both values
+    explicitly; silently deriving `node_id` would be gap-filling.
+    """
+    mission_id = payload.get("mission_id")
+    if not isinstance(mission_id, str) or not mission_id:
+        raise ForgeLinkageMissing(
+            "forge operation payload missing non-empty 'mission_id' "
+            "(mission linkage required: thread the authorizing mission's id)"
+        )
+    node_id = payload.get("node_id")
+    if not isinstance(node_id, str) or not node_id:
+        raise ForgeLinkageMissing(
+            "forge operation payload missing non-empty 'node_id' "
+            "(mission linkage required: caller-supplied; recommended "
+            "convention is the executing queue slice_id)"
+        )
+    return mission_id, node_id
 
 
 def content_hash(
@@ -322,15 +374,17 @@ def execute_forge_operation(
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed forge-operation path.
 
-    bind (access control) → idempotency → `invoke_admitted` (admission
-    re-checked at invoke, C5b) → signed content-hashed receipt → ledgered
-    effect. Returns (result, receipt). A duplicate delivery returns
-    (None, signed duplicate-rejection receipt) with zero re-execution.
+    bind (access control) → mission-linkage validation (fail fast) →
+    idempotency → `invoke_admitted` (admission re-checked at invoke,
+    C5b) → signed content-hashed receipt → ledgered effect. Returns
+    (result, receipt). A duplicate delivery returns (None, signed
+    duplicate-rejection receipt) with zero re-execution.
     Raises `ForgeAccessDenied` on binding mismatch and `UnadmittedInvocation`
     (carrying the signed DENY) when admission fails at invoke time — in both
     cases the adapter never executes.
     """
     artifact_id = bind_forge_operation(admission, capability_id, payload)
+    _validate_mission_linkage(payload)
 
     idem_key = derive_idempotency_key(capability_id, payload)
     if idempotency_store.seen(idem_key):

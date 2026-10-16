@@ -6,7 +6,8 @@ miniForge materializer runs) + signed Ed25519 receipt; forging twice is
 deterministic; governed forge.verify is a real read-only re-verification;
 kernel/registry surface; C7 seventh check.
 Negative (fail closed, zero executions): scope mismatch, capability
-mismatch, revoked grant, expired grant, receipt tamper, byte tamper,
+mismatch, revoked grant, expired grant, missing mission linkage
+(X12: ForgeLinkageMissing), receipt tamper, byte tamper,
 nondeterministic forge adapter refused, unknown forge adapter,
 idempotency duplicate, missing artifact_id.
 Regression: verify_evidence without forge kwargs is byte-identical
@@ -30,6 +31,7 @@ from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.miniforge import (
     ForgeAccessDenied,
     ForgeCapabilityMismatch,
+    ForgeLinkageMissing,
     ForgeScopeMismatch,
     execute_forge_operation,
     forge_receipts_from_log,
@@ -98,6 +100,10 @@ def _payload(ctx, **kw):
         "version": "1.0.0",
         "source": {"inlineData": {"columns": ["a", "b"], "rows": [{"a": 1, "b": 2}]}},
         "config": {},
+        # X12 mission linkage: mirrors the queue fixture values below
+        # (mission_id="M-1", slice_id="s1" — the node_id convention).
+        "mission_id": "M-1",
+        "node_id": "s1",
     }
     p.update(kw)
     return p
@@ -208,6 +214,7 @@ def test_kernel_and_registry_surface():
     assert get_adapter("forge_adapter") is MiniForgeAdapter
     for name in ["MiniForgeAdapter", "FORGE_SCOPE_PREFIX", "forge_scope",
                  "ForgeAccessDenied", "ForgeScopeMismatch", "ForgeCapabilityMismatch",
+                 "ForgeLinkageMissing",
                  "bind_forge_operation", "execute_forge_operation",
                  "ForgeReceipt", "verify_forge_receipt_signature", "verify_forge_integrity",
                  "forge_content_hash", "forge_derive_idempotency_key",
@@ -251,6 +258,34 @@ def test_forge_missing_artifact_id_denied(tmp_path, monkeypatch):
     with pytest.raises(ForgeAccessDenied):
         _execute(ctx, "forge.forge", p)
     assert ctx["adapter"].calls == 0
+
+
+def test_forge_missing_mission_id_denied(tmp_path, monkeypatch):
+    """X12: absent mission linkage fails fast at the seam, zero executions."""
+    ctx = _setup(tmp_path, monkeypatch)
+    p = _payload(ctx)
+    del p["mission_id"]
+    with pytest.raises(ForgeLinkageMissing):
+        _execute(ctx, "forge.forge", p)
+    assert ctx["adapter"].calls == 0
+
+
+def test_forge_missing_node_id_denied(tmp_path, monkeypatch):
+    """X12: absent mission linkage fails fast at the seam, zero executions."""
+    ctx = _setup(tmp_path, monkeypatch)
+    p = _payload(ctx)
+    del p["node_id"]
+    with pytest.raises(ForgeLinkageMissing):
+        _execute(ctx, "forge.forge", p)
+    assert ctx["adapter"].calls == 0
+
+
+def test_forge_mission_linkage_bound_into_spec(tmp_path, monkeypatch):
+    """X12: the adapter binds payload mission_id/node_id onto the ArtifactSpec."""
+    from mini_concierge.adapters.forge_adapter import _build_spec
+    spec = _build_spec(_payload(None))
+    assert spec.mission_id == "M-1"
+    assert spec.node_id == "s1"
 
 
 def test_forge_revoked_grant_denied(tmp_path, monkeypatch):
