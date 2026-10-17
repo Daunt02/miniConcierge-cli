@@ -60,6 +60,19 @@ class AdapterBase:
 
     _metadata: AdapterMetadata | None = None
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Install the session-tracking emitter on subclass ``execute``.
+
+        NATIVE-SESSION-TRACKING-001 §3.2: the single instrumentation site.
+        Every subclass-defined ``execute`` is wrapped exactly once, here —
+        no per-adapter code. The import is lazy (established codebase
+        pattern) so this base module's import cost is unchanged.
+        """
+        super().__init_subclass__(**kwargs)
+        from mini_concierge.session_tracking import install_execute_wrapper
+
+        install_execute_wrapper(cls)
+
     @property
     def metadata(self) -> AdapterMetadata:
         if self._metadata is None:
