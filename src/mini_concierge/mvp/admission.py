@@ -17,6 +17,7 @@ import json
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -24,6 +25,9 @@ from pydantic import BaseModel, Field
 from mini_concierge.cli.core import crypto as _crypto
 
 from .grants import Grant, GrantLedger, _canonical_bytes, _env_keys, canonical_grant_bytes
+
+if TYPE_CHECKING:  # X01: avoid import cycles; duck-typed at runtime
+    from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 
 
 def _utcnow() -> datetime:
@@ -111,12 +115,21 @@ def admit(
     grant_public_key_pem: Optional[str] = None,
     signer_key_pem: Optional[str] = None,
     backend_id: str = "miniGovern-backend",
+    policy: Optional["EffectivePolicy"] = None,
+    adapter_id: Optional[str] = None,
 ) -> AdmissionRecord:
     """Backend admission validation: grant lookup → signature → time window →
-    revocation → capability/scope match → signed allow/deny record.
+    revocation → capability/scope match → [effective policy] → signed
+    allow/deny record.
 
     Independent of the issuer: the backend re-validates everything at
     admission time. A DENY record is itself the signed error receipt.
+
+    X01 (miniGovern consolidation): the optional ``policy`` is the
+    dev-lineage ``EffectivePolicy`` (MC-070) evaluated *behind* the admission
+    boundary — the grant says who may act, the policy says what the system
+    permits at all (deny-by-default adapter allow-list). Omitted by default;
+    existing callers are unaffected.
     """
     now = now or _utcnow()
     decided_at = now.isoformat()
@@ -172,6 +185,17 @@ def admit(
             f"scope mismatch: grant scopes {grant.scope!r}, requested {scope!r}",
             grant,
         )
+
+    # 7. EffectivePolicy (optional; X01). System-level constraint behind the
+    #    admission boundary: deny-by-default adapter allow-list. Evaluated
+    #    after grant validation so deny-reason precedence is stable.
+    if policy is not None and adapter_id is not None:
+        if not policy.allows_adapter(adapter_id):
+            return deny(
+                f"adapter {adapter_id!r} denied by effective policy "
+                f"(not in allow-list; policy {policy.policy_id})",
+                grant,
+            )
 
     return _signed_record(
         _admission_fields(
