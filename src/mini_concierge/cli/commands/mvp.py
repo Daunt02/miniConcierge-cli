@@ -510,11 +510,20 @@ def execute_path(
         scope=scope, expires_at=grant.not_after,
         source=f"grant:{grant.grant_id} admission:{admission.admission_id}",
     )
-    queue.authorize_entry(entry.entry_id, auth_record, actor=operator, now=now)
-    claimed = queue.claim_next(operator, auth_record, now=now)
+    queue.authorize_entry(entry.entry_id, auth_record, actor=operator, now=now,
+                          grant_ledger=s["grant_ledger"], grant_public_key_pem=pub_pem,
+                          signer_key_pem=priv_pem)
+    # X03 / R-2: claim re-validates the grant against the LIVE ledger.
+    claimed = queue.claim_next(operator, auth_record, now=now,
+                               grant_ledger=s["grant_ledger"],
+                               grant_public_key_pem=pub_pem, signer_key_pem=priv_pem)
     if claimed is None or claimed.entry_id != entry.entry_id:
         _fail("queue claim failed: entry not claimable")
-    queue.transition(entry.entry_id, "EXECUTING", operator, reason="invoking test adapter")
+    # X03 / slice-2 brief #1: bounded execution context; EXECUTING requires it.
+    handoff = queue.issue_handoff(entry.entry_id, operator, auth_record, now=now,
+                                  grant_ledger=s["grant_ledger"],
+                                  grant_public_key_pem=pub_pem, signer_key_pem=priv_pem)
+    queue.begin_execution(entry.entry_id, handoff, operator, now=now)
 
     idem_key = f"{run_id}:{capability}"
     if not s["idem"].check_and_record(idem_key, effect="INVOKE"):
@@ -538,6 +547,8 @@ def execute_path(
         "receipt_id": f"RCPT-{uuid4().hex[:12]}",
         "type": "execution-receipt", "run_id": run_id, "mission_id": mid,
         "capability": capability, "grant_id": gid, "admission_id": admission.admission_id,
+        # X03 / brief #3: the receipt closes the chain (handoff + grant + holder).
+        "handoff_id": handoff["handoff_id"], "holder": operator,
         "outcome": outcome_payload, "issued_at": _utcnow().isoformat(),
         "issuer": "miniConcierge-backend",
     }, priv_pem)
@@ -618,8 +629,13 @@ def verify_path(
         raise typer.Exit(1)
     s["queue"].verify_entry(ctx["entry_id"], "miniConcierge-verify",
                             verification=f"verify_evidence {report.verification_id} all_ok")
+    # X03 / brief #3: the entry carries a handoff, so the receipt document
+    # (not just its id) must be presented to close the chain.
+    receipt_doc = json.loads(
+        (wd / "receipts" / f"{ctx['receipt_id']}.json").read_text(encoding="utf-8")
+    )
     s["queue"].receipt_entry(ctx["entry_id"], "miniConcierge-verify",
-                             receipt_ref=ctx["receipt_id"])
+                             receipt_ref=ctx["receipt_id"], receipt=receipt_doc)
     s["mission_store"].transition(ctx["mission_id"], MissionState.VERIFIED, "miniConcierge-verify",
                                   reason=f"verify_evidence {report.verification_id} all_ok")
     rec = s["mission_store"].get(ctx["mission_id"])

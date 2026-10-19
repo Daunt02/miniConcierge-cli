@@ -11,8 +11,13 @@ Not vendored: store.py (ADAPT — no locking/atomicity; replaced by service.py
 below), authority.py (authority-freshness slice; available follow-on, not on
 the MVP critical path).
 
-The queue never mints authority: AuthorizationRecords are constructed from
-miniGovern grants (mvp.grants / mvp.admission) and only validated here.
+X03 (miniQueue consolidation): R-2 claim-path revalidation
+(`revalidate.py` — fresh admit against the live GrantLedger, atomically
+with the claim) and the slice-2 brief's ExecutionHandoff + retry registry +
+receipt-chain + failure/expiry rules (`handoff.py`, service-layer
+enforcement). The queue never mints authority: AuthorizationRecords are
+constructed from miniGovern grants (mvp.grants / mvp.admission) and only
+validated here.
 """
 
 from .core import (
@@ -32,6 +37,23 @@ from .gate import AuthorizationRecord, validate_authorization
 from .claim import ClaimRecord, claim_entry, heartbeat, expire_leases, lease_expired
 from .ledger import Ledger
 from .intake import intake_packet, propose
+from .revalidate import (
+    PRED_REVOKED_AUTHORIZATION,
+    PRED_INVALID_AUTHORIZATION,
+    revalidate_grant_for_claim,
+)
+from .handoff import (
+    PRED_DUPLICATE_HANDOFF,
+    PRED_SCOPE_DRIFT,
+    PRED_RECEIPT_CHAIN_BROKEN,
+    PRED_INTAKE_AUTHORITY_ESCALATION,
+    PRED_INVALID_HANDOFF,
+    INTAKE_ONLY_ACTOR,
+    issue_handoff,
+    validate_handoff,
+    heartbeat_handoff,
+    verify_receipt_chain,
+)
 from .service import MiniQueue, select_eligible
 
 __all__ = [
@@ -56,6 +78,19 @@ __all__ = [
     "Ledger",
     "intake_packet",
     "propose",
+    "PRED_REVOKED_AUTHORIZATION",
+    "PRED_INVALID_AUTHORIZATION",
+    "revalidate_grant_for_claim",
+    "PRED_DUPLICATE_HANDOFF",
+    "PRED_SCOPE_DRIFT",
+    "PRED_RECEIPT_CHAIN_BROKEN",
+    "PRED_INTAKE_AUTHORITY_ESCALATION",
+    "PRED_INVALID_HANDOFF",
+    "INTAKE_ONLY_ACTOR",
+    "issue_handoff",
+    "validate_handoff",
+    "heartbeat_handoff",
+    "verify_receipt_chain",
     "MiniQueue",
     "select_eligible",
 ]
