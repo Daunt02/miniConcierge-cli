@@ -1,0 +1,206 @@
+"""Canonical kernel API for miniConcierge (MVP).
+
+Re-export surface over the proven Mission 02 contracts (C1–C8), the X01
+authority wiring, the X02 provenance helper, and the X03 queue hardening.
+This module is the kernel's public face: governed consumers (the operator
+CLI, future subsystems) import from ``mini_concierge.kernel``, never from
+``mini_concierge.mvp`` directly.
+
+Mechanism: pure re-export/alias — no behavior is defined here. Every name
+is the proven underlying object (identity is asserted in
+``tests/unit/test_mvp_x04_kernel.py``). Nothing aspirational is exported:
+if a contract is not proven, it does not appear here.
+
+Naming notes:
+- ``TRANSITIONS`` exists in both lifecycles, so the kernel disambiguates:
+  ``MISSION_TRANSITIONS`` (mission lifecycle, keyed by ``MissionState``)
+  and ``QUEUE_TRANSITIONS`` (queue lifecycle, keyed by ``str``). Likewise
+  ``QUEUE_STATES`` / ``QUEUE_HOLD_STATES`` / ``QUEUE_EXECUTION_STATES``.
+- ``env_keys`` is the public alias of the grant key-delivery contextmanager
+  (``mvp.grants._env_keys``); the underscore name stays private in ``mvp``.
+- ``EffectivePolicy`` (X01) is the optional deny-by-default policy input to
+  ``admit()``; it is dev-lineage code, proven only through the X01 tests.
+
+Ruled 2026-10-14 (X04): re-export chosen over moving modules (least
+disruptive; stacked consumers keep working; verified modules untouched).
+Recorded alternative: physically moving ``mvp/*`` into the kernel package —
+not taken (would orphan the stacked branches' import paths and the
+``mvp.*`` test imports).
+"""
+
+from __future__ import annotations
+
+# --- C1: mission record / guarded lifecycle / durable store ---
+from mini_concierge.mvp.mission import (
+    MissionRecord,
+    MissionState,
+    InvalidMissionTransition,
+    MissionStore,
+    create_mission,
+    new_mission_id,
+    transition_mission,
+    mission_json_schema,
+    mission_provenance,
+)
+from mini_concierge.mvp.mission import TRANSITIONS as MISSION_TRANSITIONS
+
+# --- C2: plan artifact ---
+from mini_concierge.mvp.plan import (
+    PlanSpec,
+    ProposedSlice,
+    emit_plan,
+    plan_from_intent,
+    canonical_plan_bytes,
+)
+
+# --- C3: grants (v0) + issuance + ledger + revocation ---
+from mini_concierge.mvp.grants import (
+    Grant,
+    RevocationRecord,
+    GrantLedger,
+    issue_grant,
+    verify_grant_signature,
+    canonical_grant_bytes,
+    canonical_revocation_bytes,
+)
+from mini_concierge.mvp.grants import _env_keys as env_keys
+
+# --- C4: admission ---
+from mini_concierge.mvp.admission import (
+    AdmissionDecision,
+    AdmissionRecord,
+    admit,
+    verify_admission_signature,
+    canonical_admission_bytes,
+)
+from mini_concierge.cli.core.policy_compiler import EffectivePolicy
+
+# --- C4w: SENTINEL-canonical pre-execution hook ---
+from mini_concierge.mvp.sentinel_gates import (
+    SENTINEL_SEQUENCE,
+    pre_execution_hook,
+    GateDenied,
+    describe_sequence,
+)
+
+# --- C5a: durable miniQueue (vendored slice-1 + X03 hardening) ---
+from mini_concierge.mvp.miniqueue import (
+    MiniQueue,
+    select_eligible,
+    QueueEntry,
+    AuthorizationRecord,
+    InvalidTransition,
+    GateViolation,
+    SentinelViolation,
+    validate_authorization,
+    ClaimRecord,
+    claim_entry,
+    heartbeat,
+    expire_leases,
+    lease_expired,
+    Ledger,
+    intake_packet,
+    propose,
+    transition,
+    set_hold,
+    clear_hold,
+    PRED_REVOKED_AUTHORIZATION,
+    PRED_INVALID_AUTHORIZATION,
+    revalidate_grant_for_claim,
+    PRED_DUPLICATE_HANDOFF,
+    PRED_SCOPE_DRIFT,
+    PRED_RECEIPT_CHAIN_BROKEN,
+    PRED_INTAKE_AUTHORITY_ESCALATION,
+    PRED_INVALID_HANDOFF,
+    INTAKE_ONLY_ACTOR,
+    issue_handoff,
+    validate_handoff,
+    heartbeat_handoff,
+    verify_receipt_chain,
+)
+from mini_concierge.mvp.miniqueue import TRANSITIONS as QUEUE_TRANSITIONS
+from mini_concierge.mvp.miniqueue import STATES as QUEUE_STATES
+from mini_concierge.mvp.miniqueue import HOLD_STATES as QUEUE_HOLD_STATES
+from mini_concierge.mvp.miniqueue import EXECUTION_STATES as QUEUE_EXECUTION_STATES
+
+# --- C5b: invoke seam ---
+from mini_concierge.mvp.invoke import (
+    invoke_admitted,
+    UnadmittedInvocation,
+    DualControlHalt,
+)
+
+# --- C5c: deterministic test adapter + registry extension point ---
+from mini_concierge.adapters.test_adapter import TestAdapter
+from mini_concierge.adapter_registry import get_adapter
+
+# --- C6: idempotency + recovery ---
+from mini_concierge.mvp.idempotency import (
+    IdempotencyStore,
+    duplicate_rejection_receipt,
+)
+from mini_concierge.mvp.recovery import recovery_scan
+
+# --- C7: verification ---
+from mini_concierge.mvp.verify import (
+    VerificationReport,
+    verify_evidence,
+    verify_report_signature,
+    canonical_verification_bytes,
+)
+
+# --- C8: review / close ---
+from mini_concierge.mvp.review import get_review, close_mission
+
+# --- §6 executable proof ---
+from mini_concierge.mvp.reference import run_reference_mission
+
+__all__ = [
+    # C1
+    "MissionRecord", "MissionState", "InvalidMissionTransition",
+    "MissionStore", "MISSION_TRANSITIONS",
+    "create_mission", "new_mission_id", "transition_mission",
+    "mission_json_schema", "mission_provenance",
+    # C2
+    "PlanSpec", "ProposedSlice", "emit_plan", "plan_from_intent",
+    "canonical_plan_bytes",
+    # C3
+    "Grant", "RevocationRecord", "GrantLedger",
+    "issue_grant", "verify_grant_signature",
+    "canonical_grant_bytes", "canonical_revocation_bytes", "env_keys",
+    # C4
+    "AdmissionDecision", "AdmissionRecord", "admit",
+    "verify_admission_signature", "canonical_admission_bytes",
+    "EffectivePolicy",
+    # C4w
+    "SENTINEL_SEQUENCE", "pre_execution_hook", "GateDenied",
+    "describe_sequence",
+    # C5a
+    "MiniQueue", "select_eligible", "QueueEntry", "AuthorizationRecord",
+    "InvalidTransition", "GateViolation", "SentinelViolation",
+    "QUEUE_TRANSITIONS", "QUEUE_STATES", "QUEUE_HOLD_STATES",
+    "QUEUE_EXECUTION_STATES",
+    "validate_authorization", "ClaimRecord", "claim_entry", "heartbeat",
+    "expire_leases", "lease_expired", "Ledger", "intake_packet", "propose",
+    "transition", "set_hold", "clear_hold",
+    "PRED_REVOKED_AUTHORIZATION", "PRED_INVALID_AUTHORIZATION",
+    "revalidate_grant_for_claim",
+    "PRED_DUPLICATE_HANDOFF", "PRED_SCOPE_DRIFT",
+    "PRED_RECEIPT_CHAIN_BROKEN", "PRED_INTAKE_AUTHORITY_ESCALATION",
+    "PRED_INVALID_HANDOFF", "INTAKE_ONLY_ACTOR",
+    "issue_handoff", "validate_handoff", "heartbeat_handoff",
+    "verify_receipt_chain",
+    # C5b
+    "invoke_admitted", "UnadmittedInvocation", "DualControlHalt",
+    # C5c
+    "TestAdapter", "get_adapter",
+    # C6
+    "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
+    # C7
+    "VerificationReport", "verify_evidence", "verify_report_signature",
+    "canonical_verification_bytes",
+    # C8
+    "get_review", "close_mission",
+    # §6 proof
+    "run_reference_mission",
+]
