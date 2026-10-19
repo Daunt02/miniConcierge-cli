@@ -551,6 +551,38 @@ def build_canonical_events(
                     "executor": "ExecutorAgent.execute_dag",
                 },
                 createdAt=int(time.time()),
+                # P3 — envelope linkage (required fields; no defaults).
+                # R-1 design choice (b): construct with EXPLICITLY-PROVISIONAL
+                # linkage rather than deferring to seal-time. Deferring would
+                # change build_canonical_events' return contract and the
+                # verify_run/seal_run signatures — a lifecycle-semantics change,
+                # out of scope for this slice. The bindings here are truthful
+                # about what exists at emission time:
+                #  - mission_id: not carried by the S1 lifecycle path
+                #    (run_id is INTAKE-<ULID>); empty, as in the forge binding
+                #    pattern (spec.mission_id or ""), never invented.
+                #  - node_id: the executing node — truthful.
+                #  - verification_receipt_id/_hash: the receipt does not exist
+                #    until HISTORY (see verify_run docstring). Sentinel
+                #    "PENDING:seal" (and its sha256) marks this explicitly;
+                #    it cannot be mistaken for a real receipt. Reconciliation
+                #    at seal: seal_run binds the Ed25519-verified receipt to
+                #    this run's artifacts via run_id in the sealed capsule.
+                #  - capability_state: no admission record exists in the S1
+                #    lifecycle path (admission is the forge-adapter path, which
+                #    carries its own bindings); unclaimed.
+                #  - production_pathway: False — verification has not run at
+                #    emission. Fail-closed: an artifact is not on the
+                #    production pathway until verify+seal. Never silently
+                #    promoted.
+                mission_id="",
+                node_id=node.nodeId,
+                verification_receipt_id="PENDING:seal",
+                verification_receipt_hash=hashlib.sha256(
+                    b"PENDING:seal"
+                ).hexdigest(),
+                capability_state="",
+                production_pathway=False,
             )
             artifacts.append(artifact)
             emit(
