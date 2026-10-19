@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import tempfile
+import tomllib
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -210,3 +212,53 @@ def create_mission(
         history=[{"ts": _utcnow(), "event": "created", "actor": operator}],
     )
     return store.create(record)
+
+
+# ---------------------------------------------------------------------------
+# Provenance (X02: adopted from dev-lineage cli/core/mission.py)
+# ---------------------------------------------------------------------------
+
+
+def _find_repo_root(start: Path) -> Optional[Path]:
+    """Walk up from *start* to the enclosing git checkout; None if none.
+
+    Works for regular clones (.git dir) and linked worktrees (.git file).
+    """
+    for parent in (start, *start.parents):
+        if (parent / ".git").exists():
+            return parent
+    return None
+
+
+def mission_provenance(package_file: str | Path | None = None) -> dict[str, str]:
+    """Provenance for mission records and receipts.
+
+    Returns {"miniconcierge_version", "repository_commit"} with honest
+    'unknown' fallbacks when the version or commit cannot be determined.
+    Adapted (X02 reconciliation) from the dev-lineage cli/core/mission.py
+    provenance helpers (miniconcierge_version / repository_commit); the
+    dev-lineage mission lifecycle itself is superseded by this module's
+    MissionRecord.
+    """
+    root = _find_repo_root(Path(package_file or __file__).resolve().parent)
+    version = "unknown"
+    commit = "unknown"
+    if root is not None:
+        try:
+            with open(root / "pyproject.toml", "rb") as f:
+                data = tomllib.load(f)
+            v = data.get("project", {}).get("version")
+            if isinstance(v, str) and v:
+                version = v
+        except Exception:
+            pass
+        try:
+            out = subprocess.run(
+                ["git", "-C", str(root), "rev-parse", "HEAD"],
+                capture_output=True, text=True, timeout=10,
+            )
+            if out.returncode == 0 and out.stdout.strip():
+                commit = out.stdout.strip()
+        except Exception:
+            pass
+    return {"miniconcierge_version": version, "repository_commit": commit}
