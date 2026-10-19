@@ -237,6 +237,30 @@ from mini_concierge.mvp.minitransfer import (
     verify_transfer_receipt_signature,
 )
 
+# --- X10: governed organize operations (miniOrganize, green-field) ---
+from mini_concierge.adapters.organize_adapter import (
+    OrganizeAdapter,
+    classify_artifacts,
+    policy_hash,
+)
+from mini_concierge.mvp.miniorganize import (
+    ORGANIZE_SCOPE_PREFIX,
+    OrganizeAccessDenied,
+    OrganizeCapabilityMismatch,
+    OrganizeOperationFailed,
+    OrganizeReceipt,
+    OrganizeScopeMismatch,
+    bind_organize_operation,
+    derive_idempotency_key as organize_derive_idempotency_key,
+    execute_organize_operation,
+    organize_receipts_from_log,
+    organize_scope,
+    record_organize_effect,
+    resolve_organize_namespace,
+    verify_organize_integrity,
+    verify_organize_receipt_signature,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -343,6 +367,18 @@ __all__ = [
     "verify_transfer_integrity",
     "transfer_derive_idempotency_key",
     "record_transfer_effect", "transfer_receipts_from_log",
+    # X10: governed organize operations (miniOrganize) — proven this slice only
+    "OrganizeAdapter",
+    "ORGANIZE_SCOPE_PREFIX", "organize_scope",
+    "resolve_organize_namespace",
+    "OrganizeAccessDenied", "OrganizeScopeMismatch", "OrganizeCapabilityMismatch",
+    "OrganizeOperationFailed",
+    "bind_organize_operation", "execute_organize_operation",
+    "OrganizeReceipt", "verify_organize_receipt_signature",
+    "verify_organize_integrity",
+    "organize_derive_idempotency_key",
+    "record_organize_effect", "organize_receipts_from_log",
+    "classify_artifacts", "policy_hash",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7
