@@ -39,6 +39,15 @@ if TYPE_CHECKING:
     from mini_concierge.forge.types import ArtifactSpec
 
 
+class ForgeCapabilityRegistryUnavailable(Exception):
+    """K5 fail-closed: the hardened forge contract is present but no REAL
+    capability registry is honestly available from `create_default_forge()`.
+
+    A fabricated registry would make the fail-closed admission gates
+    decorative — the refusal is the correct outcome. Never caught and
+    replaced with a hand-built context."""
+
+
 def _forge_schema() -> dict[str, Any]:
     return {
         "type": "object",
@@ -134,11 +143,14 @@ def _build_spec(payload: dict[str, Any]) -> ArtifactSpec:
     return spec
 
 
-def _resolve_forge_adapter(forge_adapter_id: str) -> ForgeAdapter:
-    """Resolve a real forge adapter by id, enforcing determinism."""
-    from mini_concierge.forge import create_default_forge
+def _resolve_forge_adapter(forge_adapter_id: str, factory: dict[str, Any]) -> ForgeAdapter:
+    """Resolve a real forge adapter by id, enforcing determinism.
 
-    registry = create_default_forge()["adapters"]  # type: ignore[no-untyped-call]  # pre-existing untyped factory, out of scope
+    `factory` is the `create_default_forge()` mapping (callers hold it so
+    the registry can be reused for the execution context without
+    reconstructing the factory twice per call).
+    """
+    registry = factory["adapters"]
     adapter = registry.get(forge_adapter_id)
     if adapter is None:
         raise ValueError(f"MiniForgeAdapter: unknown forge adapter {forge_adapter_id!r}")
@@ -149,6 +161,61 @@ def _resolve_forge_adapter(forge_adapter_id: str) -> ForgeAdapter:
             "forge path admits deterministic adapters only)"
         )
     return adapter  # type: ignore[no-any-return]  # registry is untyped (pre-existing); value is a ForgeAdapter per contract
+
+
+def _execution_ctx(adapter: ForgeAdapter, factory: dict[str, Any]) -> dict[str, Any]:
+    """Build the adapter execution context (X13 / P3 choke point).
+
+    Hardened contract: the single choke point is
+    `build_execution_context(adapter, capability_registry)` fed by the
+    REAL frozen CapabilityRegistry from `create_default_forge()`. The
+    admission path consults the registry read-only ("P3 never mutates
+    lifecycle semantics").
+
+    K1 (his ruling 2026-10-16): the MVP forge path fails closed on
+    main's P0/P2 capability demotion decisions. Accepted behavior —
+    a demoted adapter blocks here with SIMULATION_TOKEN_BLOCKED,
+    which is the honest outcome, not a bug to work around.
+
+    K5: never fabricate a registry. If the hardened contract is present
+    but the real registry is honestly unavailable, fail closed.
+
+    Pre-hardening engine: no choke point exists in this generation —
+    `build_execution_context` is absent and `create_default_forge()`
+    returns no `capability_states`. The hand-built ctx below is the
+    engine's native expectation there, not a bypass of a contract that
+    isn't present. (Cross-generation compat: stack-level tests run
+    against the pre-hardening engine; the integration candidate runs
+    the hardened one.)
+    """
+    from mini_concierge.forge import adapter_contract
+
+    build_execution_context = getattr(adapter_contract, "build_execution_context", None)
+    if build_execution_context is None:
+        # Pre-hardening generation: no choke point exists.
+        ctx: dict[str, Any] = {
+            "adapterId": adapter.id,
+            "version": adapter.version,
+            "schemaHash": adapter.schema_hash,
+            "executionMode": "portable",
+            "dryRun": False,
+            "permissions": [],
+        }
+        return ctx
+    capability_states = factory.get("capability_states")
+    if capability_states is None:
+        raise ForgeCapabilityRegistryUnavailable(
+            "MiniForgeAdapter: hardened forge contract is present but "
+            "create_default_forge() provided no real capability registry — "
+            "refusing to fabricate one (K5); failing closed"
+        )
+    # P3 choke point. permissions=[] preserves the MVP's declared posture
+    # (required_permissions=[]; effect_types=["NONE"]); simulation stays
+    # False (simulation_support=False) so a demoted adapter fails closed.
+    choke_ctx: dict[str, Any] = build_execution_context(
+        adapter, capability_states, permissions=[]
+    )
+    return choke_ctx
 
 
 class MiniForgeAdapter(AdapterBase):
@@ -184,18 +251,14 @@ class MiniForgeAdapter(AdapterBase):
 
     def _forge(self, payload: dict[str, Any]) -> dict[str, Any]:
         spec = _build_spec(payload)
-        adapter = _resolve_forge_adapter(payload["forge_adapter_id"])
+        from mini_concierge.forge import create_default_forge
+
+        factory = create_default_forge()  # type: ignore[no-untyped-call]  # pre-existing untyped factory, out of scope
+        adapter = _resolve_forge_adapter(payload["forge_adapter_id"], factory)
         valid = asyncio.run(adapter.validate(spec))
         if not valid["valid"]:
             raise ValueError(f"forge validation failed: {valid['errors']}")
-        ctx = {
-            "adapterId": adapter.id,
-            "version": adapter.version,
-            "schemaHash": adapter.schema_hash,
-            "executionMode": "portable",
-            "dryRun": False,
-            "permissions": [],
-        }
+        ctx = _execution_ctx(adapter, factory)
         result = asyncio.run(adapter.execute(spec, ctx))
         manifest = asdict(result["manifest"])
         verification = asdict(result["verification"])
@@ -219,7 +282,12 @@ class MiniForgeAdapter(AdapterBase):
         forge adapter's checks against them and recomputes the output hash.
         """
         spec = _build_spec(payload)
-        adapter = _resolve_forge_adapter(payload["forge_adapter_id"])
+        from mini_concierge.forge import create_default_forge
+
+        adapter = _resolve_forge_adapter(
+            payload["forge_adapter_id"],
+            create_default_forge(),  # type: ignore[no-untyped-call]  # pre-existing untyped factory, out of scope
+        )
         data = payload.get("artifact_bytes")
         if not isinstance(data, (bytes, bytearray)):
             raise ValueError("forge.verify payload 'artifact_bytes' must be bytes")
