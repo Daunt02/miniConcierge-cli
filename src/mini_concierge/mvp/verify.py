@@ -200,6 +200,27 @@ def _check_provenance_integrity(
     }
 
 
+def _check_transfer_integrity(
+    transfer_receipts: list[dict[str, Any]],
+    public_key_pem: Optional[str] = None,
+) -> dict[str, Any]:
+    """X09 (miniTransfer): landed-bytes integrity of transfer receipts.
+
+    Local import keeps verify.py decoupled from minitransfer at import time.
+    Each receipt's Ed25519 signature is verified and its content hash is
+    recomputed from the live destination file — binding the receipt to REAL
+    bytes on disk, never a claim about bytes that aren't there.
+    """
+    from .minitransfer import verify_transfer_integrity
+
+    results = [verify_transfer_integrity(r, public_key_pem) for r in transfer_receipts]
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -221,6 +242,7 @@ def verify_evidence(
     forge_receipts: Optional[list[dict[str, Any]]] = None,
     forge_artifacts: Optional[dict[str, bytes]] = None,
     git_receipts: Optional[list[dict[str, Any]]] = None,
+    transfer_receipts: Optional[list[dict[str, Any]]] = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
@@ -243,6 +265,11 @@ def verify_evidence(
     signature and that its commit SHA exists in the bound repo —
     binding receipts to REAL commits.
 
+    X09 (miniTransfer): when ``transfer_receipts`` is provided, a ninth
+    ``transfer_integrity`` check recomputes each receipt's content hash
+    against its live destination file — binding receipts to REAL bytes
+    on disk.
+
     All optional checks are omitted by default — existing callers see
     byte-identical behavior (exactly the four §6 checks).
     """
@@ -262,6 +289,8 @@ def verify_evidence(
         checks["forge_integrity"] = _check_forge_integrity(forge_receipts, forge_artifacts)
     if git_receipts is not None:
         checks["provenance_integrity"] = _check_provenance_integrity(git_receipts, grant_public_key_pem)
+    if transfer_receipts is not None:
+        checks["transfer_integrity"] = _check_transfer_integrity(transfer_receipts, grant_public_key_pem)
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
