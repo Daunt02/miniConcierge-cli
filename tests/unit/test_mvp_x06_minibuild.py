@@ -18,23 +18,19 @@ import pytest
 from mini_concierge import kernel
 from mini_concierge.adapter_registry import get_adapter
 from mini_concierge.adapters.build_adapter import BuildAdapter
-from mini_concierge.cli.core.crypto import generate_keypair, generate_geometry_hash
+from mini_concierge.cli.core.crypto import generate_geometry_hash, generate_keypair
 from mini_concierge.cli.core.event_log import EventLog
 from mini_concierge.mvp.admission import AdmissionDecision, admit
 from mini_concierge.mvp.grants import GrantLedger, issue_grant
 from mini_concierge.mvp.idempotency import IdempotencyStore
 from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.minibuild import (
-    BUILD_SCOPE_PREFIX,
     BuildAccessDenied,
     BuildCapabilityMismatch,
-    BuildReceipt,
     BuildScopeMismatch,
     bind_build_operation,
-    build_scope,
     build_receipts_from_log,
     execute_build_operation,
-    record_build_effect,
     verify_build_integrity,
     verify_build_receipt_signature,
 )

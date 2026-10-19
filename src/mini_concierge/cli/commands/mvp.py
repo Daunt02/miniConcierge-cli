@@ -22,7 +22,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, NoReturn
 from uuid import uuid4
 
 import typer
@@ -36,23 +36,25 @@ from mini_concierge.cli.core.event_log import EventLog, EventType
 from mini_concierge.kernel import (
     AdmissionDecision,
     AdmissionRecord,
-    admit,
+    AuthorizationRecord,
     GrantLedger,
-    issue_grant,
     IdempotencyStore,
-    UnadmittedInvocation,
-    invoke_admitted,
     MissionState,
     MissionStore,
-    create_mission,
-    AuthorizationRecord,
     QueueEntry,
-    MiniQueue as MiniQueueService,
-    emit_plan,
-    run_reference_mission,
+    UnadmittedInvocation,
+    admit,
     close_mission,
+    create_mission,
+    emit_plan,
     get_review,
+    invoke_admitted,
+    issue_grant,
+    run_reference_mission,
     verify_evidence,
+)
+from mini_concierge.kernel import (
+    MiniQueue as MiniQueueService,
 )
 from mini_concierge.kernel import env_keys as _env_keys
 
@@ -69,7 +71,7 @@ app.add_typer(grant_app, name="grant")
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _workdir(path: Optional[str]) -> Path:
+def _workdir(path: str | None) -> Path:
     wd = Path(path) if path else Path("./.mvp-work")
     wd.mkdir(parents=True, exist_ok=True)
     return wd
@@ -88,7 +90,8 @@ def _stores(wd: Path) -> dict[str, Any]:
 def _op_state(wd: Path) -> dict[str, Any]:
     p = wd / "operator.json"
     if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
+        data: dict[str, Any] = json.loads(p.read_text(encoding="utf-8"))
+        return data
     return {}
 
 
@@ -103,16 +106,16 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _fail(msg: str) -> "typer.Exit":
+def _fail(msg: str) -> NoReturn:
     console.print(Panel(f"[bold red]Denied / failed:[/bold red] {msg}", border_style="red"))
     raise typer.Exit(1)
 
 
-def _load_keypair(key_file: Optional[str]) -> tuple[str, str]:
+def _load_keypair(key_file: str | None) -> tuple[str, str]:
     """Return (private_pem, public_pem). Fail closed when no key is available."""
     from cryptography.hazmat.primitives import serialization
 
-    priv_pem: Optional[str] = None
+    priv_pem: str | None = None
     if key_file:
         p = Path(key_file)
         if not p.exists():
@@ -134,7 +137,7 @@ def _load_keypair(key_file: Optional[str]) -> tuple[str, str]:
     return priv_pem, pub
 
 
-def _load_pubkey(pubkey_file: Optional[str], key_file: Optional[str]) -> str:
+def _load_pubkey(pubkey_file: str | None, key_file: str | None) -> str:
     """Return the operator public PEM for verification paths."""
     if pubkey_file:
         p = Path(pubkey_file)
@@ -159,11 +162,11 @@ def _elog_save(wd: Path, log: EventLog) -> None:
     log.save(wd / "eventlog.json")
 
 
-def _resolve(wd: Path, explicit: Optional[str], key: str, what: str) -> str:
+def _resolve(wd: Path, explicit: str | None, key: str, what: str) -> str:
     if explicit:
         return explicit
     v = _op_state(wd).get(key)
-    if not v:
+    if not isinstance(v, str) or not v:
         _fail(f"no {what} given and none recorded in this workdir (pass the explicit option)")
     return v
 
@@ -187,10 +190,10 @@ def _mission_scope(mission_id: str) -> str:
 def run_reference(
     operator: str = typer.Option(..., "--operator", help="Operator identity (grant issuer)"),
     title: str = typer.Option("MVP reference mission", "--title", help="Mission title"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir (default ./.mvp-work)"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir (default ./.mvp-work)"),
     capability: str = typer.Option("test.noop", "--capability", help="Capability to invoke (default test.noop)"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
-):
+    key_file: str | None = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
+) -> None:
     """Run the complete §6 reference-mission path end to end (backend proof)."""
     wd = _workdir(workdir)
     try:
@@ -229,8 +232,8 @@ def mission_create(
     operator: str = typer.Option(..., "--operator", help="Requesting operator identity"),
     criteria: str = typer.Option("backend §6 path executes on the test adapter with a signed receipt",
                                  "--criteria", help="Comma-separated success criteria"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Create mission' — submit a bounded task (intake only, no authorization)."""
     wd = _workdir(workdir)
     s = _stores(wd)
@@ -251,11 +254,11 @@ def mission_create(
 
 @mission_app.command("plan")
 def mission_plan(
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
     description: str = typer.Option(..., "--description", help="Specification text"),
     slice_title: str = typer.Option("governed test-adapter invocation", "--slice-title"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Plan and review' — emit a PROPOSED plan artifact (never authorizes)."""
     wd = _workdir(workdir)
     s = _stores(wd)
@@ -286,9 +289,9 @@ def mission_plan(
 
 @mission_app.command("show")
 def mission_show(
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """Show a mission record: state, history, and refs."""
     wd = _workdir(workdir)
     s = _stores(wd)
@@ -320,10 +323,10 @@ def grant_issue(
     scope: str = typer.Option(..., "--scope", help="Bounded scope statement"),
     issuer: str = typer.Option(..., "--issuer", help="Operator identity issuing the grant"),
     ttl_hours: float = typer.Option(1.0, "--ttl-hours", help="Grant lifetime in hours"),
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission to authorize (default: current)"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Issuer Ed25519 private key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission to authorize (default: current)"),
+    key_file: str | None = typer.Option(None, "--key-file", help="Issuer Ed25519 private key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Authorize' — operator issues a signed, time-bound grant (ruled Q1 v0 fields).
 
     Fails closed without an operator signing key.
@@ -367,9 +370,9 @@ def grant_issue(
 
 @grant_app.command("show")
 def grant_show(
-    grant_id: Optional[str] = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    grant_id: str | None = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """Show a grant's ruled v0 fields and revocation status."""
     wd = _workdir(workdir)
     s = _stores(wd)
@@ -389,12 +392,12 @@ def grant_show(
 
 @grant_app.command("revoke")
 def grant_revoke(
-    grant_id: Optional[str] = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
+    grant_id: str | None = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
     reason: str = typer.Option(..., "--reason", help="Revocation reason"),
     issuer: str = typer.Option(..., "--issuer", help="Revoking operator identity"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Issuer Ed25519 private key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    key_file: str | None = typer.Option(None, "--key-file", help="Issuer Ed25519 private key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """Revoke a grant. Revoked grants fail admission and execution (fail closed)."""
     wd = _workdir(workdir)
     s = _stores(wd)
@@ -414,13 +417,13 @@ def grant_revoke(
 
 @app.command("admit")
 def admit_check(
-    grant_id: Optional[str] = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
+    grant_id: str | None = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
     capability: str = typer.Option("test.noop", "--capability", help="Capability under admission"),
-    scope: Optional[str] = typer.Option(None, "--scope", help="Scope under admission"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Backend signing key PEM file"),
-    pubkey_file: Optional[str] = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    scope: str | None = typer.Option(None, "--scope", help="Scope under admission"),
+    key_file: str | None = typer.Option(None, "--key-file", help="Backend signing key PEM file"),
+    pubkey_file: str | None = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Admit' — backend independently validates the grant before protected work.
 
     Prints ALLOW or DENY. Exit 3 on DENY (valid check outcome); a DENY record
@@ -467,14 +470,14 @@ def admit_check(
 
 @app.command("execute")
 def execute_path(
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
-    grant_id: Optional[str] = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
+    grant_id: str | None = typer.Option(None, "--grant-id", help="Grant id (default: current)"),
     capability: str = typer.Option("test.noop", "--capability", help="Capability to invoke"),
     operator: str = typer.Option("mvp-operator", "--operator", help="Executing operator identity"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
-    pubkey_file: Optional[str] = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    key_file: str | None = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
+    pubkey_file: str | None = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Schedule and execute' — admitted invocation of the test adapter.
 
     Fails closed: revoked/expired/denied grants never reach the adapter.
@@ -550,7 +553,7 @@ def execute_path(
     except UnadmittedInvocation as exc:
         console.print(Panel(f"[bold red]Execution denied by pre-execution hook[/bold red]\n{exc}\n"
                             f"The adapter recorded zero executions.", border_style="red"))
-        raise typer.Exit(1)
+        raise typer.Exit(1) from exc
     outcome = {"ok": True, "detail": "test adapter executed", "result": outcome_payload}
     queue.complete_entry(entry.entry_id, operator, attestation="test adapter returned ok")
 
@@ -599,11 +602,11 @@ def execute_path(
 
 @app.command("verify")
 def verify_path(
-    run_id: Optional[str] = typer.Option(None, "--run-id", help="Run id (default: current)"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
-    pubkey_file: Optional[str] = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    run_id: str | None = typer.Option(None, "--run-id", help="Run id (default: current)"),
+    key_file: str | None = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
+    pubkey_file: str | None = typer.Option(None, "--pubkey-file", help="Grant issuer public key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Verify evidence' — verifier checks outcome, receipt integrity,
     authorization context, and audit continuity. Emits a signed report."""
     wd = _workdir(workdir)
@@ -667,9 +670,9 @@ def verify_path(
 
 @app.command("review")
 def review_show(
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Review and close' (review) — operator inspects outcome, provenance,
     failures, receipt, and remaining work. Rich terminal rendering."""
     wd = _workdir(workdir)
@@ -708,12 +711,12 @@ def review_show(
 
 @app.command("close")
 def review_close(
-    mission_id: Optional[str] = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
+    mission_id: str | None = typer.Option(None, "--mission-id", help="Mission id (default: current)"),
     operator: str = typer.Option(..., "--operator", help="Closing operator identity"),
     reason: str = typer.Option("operator reviewed outcome and provenance", "--reason"),
-    key_file: Optional[str] = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
-    workdir: Optional[str] = typer.Option(None, "--workdir", help="Durable state dir"),
-):
+    key_file: str | None = typer.Option(None, "--key-file", help="Operator Ed25519 private key PEM file"),
+    workdir: str | None = typer.Option(None, "--workdir", help="Durable state dir"),
+) -> None:
     """§6 'Review and close' (close) — operator-signed close. Requires VERIFIED
     (fails closed otherwise)."""
     wd = _workdir(workdir)

@@ -21,11 +21,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any
 from uuid import uuid4
 
 from .core import QueueEntry, SentinelViolation
-
 
 # The only recognized granters. "miniQueue" is deliberately absent: any record
 # claiming the queue granted itself authority is a QI-6 violation.
@@ -41,10 +40,10 @@ class AuthorizationRecord:
     granted_by: str = ""  # must be a RECOGNIZED_GRANTER (QI-6)
     granted_at: str = ""  # ISO-8601
     scope: str = ""  # the EXACT bounded slice, e.g. "KLX-001:design-slice"
-    expires_at: Optional[str] = None  # null => no expiry; an expired record is invalid
+    expires_at: str | None = None  # null => no expiry; an expired record is invalid
     source: str = ""  # verbatim quote of the grant / ruling reference
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "record_id": self.record_id,
             "granted_by": self.granted_by,
@@ -55,7 +54,7 @@ class AuthorizationRecord:
         }
 
     @classmethod
-    def from_dict(cls, d: dict) -> "AuthorizationRecord":
+    def from_dict(cls, d: dict[str, Any]) -> AuthorizationRecord:
         return cls(**{k: v for k, v in d.items()
                       if k in ("record_id", "granted_by", "granted_at",
                                "scope", "expires_at", "source")})
@@ -70,7 +69,7 @@ def validate_authorization(
     record: AuthorizationRecord,
     entry: QueueEntry,
     *,
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
 ) -> AuthorizationRecord:
     """Enforce QI-1 / QI-6 for one entry. Raises SentinelViolation on any
     failure. Returns the record unchanged on success."""

@@ -30,112 +30,89 @@ not taken (would orphan the stacked branches' import paths and the
 
 from __future__ import annotations
 
-# --- C1: mission record / guarded lifecycle / durable store ---
-from mini_concierge.mvp.mission import (
-    MissionRecord,
-    MissionState,
-    InvalidMissionTransition,
-    MissionStore,
-    create_mission,
-    new_mission_id,
-    transition_mission,
-    mission_json_schema,
-    mission_provenance,
-)
-from mini_concierge.mvp.mission import TRANSITIONS as MISSION_TRANSITIONS
+from mini_concierge.adapter_registry import get_adapter
 
-# --- C2: plan artifact ---
-from mini_concierge.mvp.plan import (
-    PlanSpec,
-    ProposedSlice,
-    emit_plan,
-    plan_from_intent,
-    canonical_plan_bytes,
+# --- X06: governed build operations (miniBuild) ---
+from mini_concierge.adapters.build_adapter import BuildAdapter
+
+# --- X05: governed data-access contracts (miniData) ---
+from mini_concierge.adapters.data_adapter import DataAdapter
+
+# --- X07: governed forge operations (miniForge) ---
+from mini_concierge.adapters.forge_adapter import MiniForgeAdapter
+
+# --- X08: governed git operations (miniGit) ---
+# NOTE: `mini_concierge.mvp.minigit` (governed contracts, this slice) is
+# distinct from `mini_concierge.cli.core.minigit` (the rebased authority).
+from mini_concierge.adapters.git_adapter import MiniGitAdapter
+
+# --- X10: governed organize operations (miniOrganize, green-field) ---
+from mini_concierge.adapters.organize_adapter import (
+    OrganizeAdapter,
+    classify_artifacts,
+    policy_hash,
 )
 
-# --- C3: grants (v0) + issuance + ledger + revocation ---
-from mini_concierge.mvp.grants import (
-    Grant,
-    RevocationRecord,
-    GrantLedger,
-    issue_grant,
-    verify_grant_signature,
-    canonical_grant_bytes,
-    canonical_revocation_bytes,
-)
-from mini_concierge.mvp.grants import _env_keys as env_keys
+# --- C5c: deterministic test adapter + registry extension point ---
+from mini_concierge.adapters.test_adapter import TestAdapter
+
+# --- X09: governed transfer operations (miniTransfer, green-field) ---
+from mini_concierge.adapters.transfer_adapter import TransferAdapter
+from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 
 # --- C4: admission ---
 from mini_concierge.mvp.admission import (
     AdmissionDecision,
     AdmissionRecord,
     admit,
-    verify_admission_signature,
     canonical_admission_bytes,
-)
-from mini_concierge.cli.core.policy_compiler import EffectivePolicy
-
-# --- C4w: SENTINEL-canonical pre-execution hook ---
-from mini_concierge.mvp.sentinel_gates import (
-    SENTINEL_SEQUENCE,
-    pre_execution_hook,
-    GateDenied,
-    describe_sequence,
+    verify_admission_signature,
 )
 
-# --- C5a: durable miniQueue (vendored slice-1 + X03 hardening) ---
-from mini_concierge.mvp.miniqueue import (
-    MiniQueue,
-    select_eligible,
-    QueueEntry,
-    AuthorizationRecord,
-    InvalidTransition,
-    GateViolation,
-    SentinelViolation,
-    validate_authorization,
-    ClaimRecord,
-    claim_entry,
-    heartbeat,
-    expire_leases,
-    lease_expired,
-    Ledger,
-    intake_packet,
-    propose,
-    transition,
-    set_hold,
-    clear_hold,
-    PRED_REVOKED_AUTHORIZATION,
-    PRED_INVALID_AUTHORIZATION,
-    revalidate_grant_for_claim,
-    PRED_DUPLICATE_HANDOFF,
-    PRED_SCOPE_DRIFT,
-    PRED_RECEIPT_CHAIN_BROKEN,
-    PRED_INTAKE_AUTHORITY_ESCALATION,
-    PRED_INVALID_HANDOFF,
-    INTAKE_ONLY_ACTOR,
-    issue_handoff,
-    validate_handoff,
-    heartbeat_handoff,
-    verify_receipt_chain,
+# --- C3: grants (v0) + issuance + ledger + revocation ---
+from mini_concierge.mvp.grants import (
+    Grant,
+    GrantLedger,
+    RevocationRecord,
+    canonical_grant_bytes,
+    canonical_revocation_bytes,
+    issue_grant,
+    verify_grant_signature,
 )
-from mini_concierge.mvp.miniqueue import TRANSITIONS as QUEUE_TRANSITIONS
-from mini_concierge.mvp.miniqueue import STATES as QUEUE_STATES
-from mini_concierge.mvp.miniqueue import HOLD_STATES as QUEUE_HOLD_STATES
-from mini_concierge.mvp.miniqueue import EXECUTION_STATES as QUEUE_EXECUTION_STATES
+from mini_concierge.mvp.grants import _env_keys as env_keys
+
+# --- C6: idempotency + recovery ---
+from mini_concierge.mvp.idempotency import (
+    IdempotencyStore,
+    duplicate_rejection_receipt,
+)
 
 # --- C5b: invoke seam ---
 from mini_concierge.mvp.invoke import (
-    invoke_admitted,
-    UnadmittedInvocation,
     DualControlHalt,
+    UnadmittedInvocation,
+    invoke_admitted,
 )
-
-# --- C5c: deterministic test adapter + registry extension point ---
-from mini_concierge.adapters.test_adapter import TestAdapter
-from mini_concierge.adapter_registry import get_adapter
-
-# --- X05: governed data-access contracts (miniData) ---
-from mini_concierge.adapters.data_adapter import DataAdapter
+from mini_concierge.mvp.minibuild import (
+    BUILD_SCOPE_PREFIX,
+    BuildAccessDenied,
+    BuildCapabilityMismatch,
+    BuildReceipt,
+    BuildScopeMismatch,
+    bind_build_operation,
+    build_receipts_from_log,
+    build_scope,
+    execute_build_operation,
+    record_build_effect,
+    verify_build_integrity,
+    verify_build_receipt_signature,
+)
+from mini_concierge.mvp.minibuild import (
+    content_hash as build_content_hash,
+)
+from mini_concierge.mvp.minibuild import (
+    derive_idempotency_key as build_derive_idempotency_key,
+)
 from mini_concierge.mvp.minidata import (
     DATA_SCOPE_PREFIX,
     DataAccessDenied,
@@ -144,36 +121,14 @@ from mini_concierge.mvp.minidata import (
     DataScopeMismatch,
     bind_data_operation,
     content_hash,
-    data_scope,
     data_receipts_from_log,
+    data_scope,
     derive_idempotency_key,
     execute_data_operation,
     record_data_effect,
     verify_data_integrity,
     verify_data_receipt_signature,
 )
-
-# --- X06: governed build operations (miniBuild) ---
-from mini_concierge.adapters.build_adapter import BuildAdapter
-from mini_concierge.mvp.minibuild import (
-    BUILD_SCOPE_PREFIX,
-    BuildAccessDenied,
-    BuildCapabilityMismatch,
-    BuildReceipt,
-    BuildScopeMismatch,
-    bind_build_operation,
-    build_scope,
-    build_receipts_from_log,
-    content_hash as build_content_hash,
-    derive_idempotency_key as build_derive_idempotency_key,
-    execute_build_operation,
-    record_build_effect,
-    verify_build_integrity,
-    verify_build_receipt_signature,
-)
-
-# --- X07: governed forge operations (miniForge) ---
-from mini_concierge.adapters.forge_adapter import MiniForgeAdapter
 from mini_concierge.mvp.miniforge import (
     FORGE_SCOPE_PREFIX,
     ForgeAccessDenied,
@@ -181,67 +136,46 @@ from mini_concierge.mvp.miniforge import (
     ForgeReceipt,
     ForgeScopeMismatch,
     bind_forge_operation,
-    forge_scope,
-    forge_receipts_from_log,
-    content_hash as forge_content_hash,
-    derive_idempotency_key as forge_derive_idempotency_key,
     execute_forge_operation,
+    forge_receipts_from_log,
+    forge_scope,
     record_forge_effect,
     verify_forge_integrity,
     verify_forge_receipt_signature,
 )
-
-# --- X08: governed git operations (miniGit) ---
-# NOTE: `mini_concierge.mvp.minigit` (governed contracts, this slice) is
-# distinct from `mini_concierge.cli.core.minigit` (the rebased authority).
-from mini_concierge.adapters.git_adapter import MiniGitAdapter
+from mini_concierge.mvp.miniforge import (
+    content_hash as forge_content_hash,
+)
+from mini_concierge.mvp.miniforge import (
+    derive_idempotency_key as forge_derive_idempotency_key,
+)
 from mini_concierge.mvp.minigit import (
     GIT_SCOPE_PREFIX,
-    MUTATING_CAPABILITIES as GIT_MUTATING_CAPABILITIES,
-    READ_ONLY_CAPABILITIES as GIT_READ_ONLY_CAPABILITIES,
     GitAccessDenied,
     GitCapabilityMismatch,
     GitOperationFailed,
     GitScopeMismatch,
     ProvenanceReceipt,
     bind_git_operation,
-    git_scope,
-    git_receipts_from_log,
-    derive_idempotency_key as git_derive_idempotency_key,
     execute_git_operation,
+    git_receipts_from_log,
+    git_scope,
     observe_git_state,
     record_git_effect,
-    resolve_repo as git_resolve_repo,
     verify_git_receipt_signature,
     verify_provenance_integrity,
 )
-
-# --- X09: governed transfer operations (miniTransfer, green-field) ---
-from mini_concierge.adapters.transfer_adapter import TransferAdapter
-from mini_concierge.mvp.minitransfer import (
-    TRANSFER_SCOPE_PREFIX,
-    TRANSFER_SCOPE_SEP,
-    TransferAccessDenied,
-    TransferCapabilityMismatch,
-    TransferOperationFailed,
-    TransferReceipt,
-    TransferScopeMismatch,
-    bind_transfer_operation,
-    derive_idempotency_key as transfer_derive_idempotency_key,
-    execute_transfer_operation,
-    record_transfer_effect,
-    resolve_transfer_path,
-    transfer_receipts_from_log,
-    transfer_scope,
-    verify_transfer_integrity,
-    verify_transfer_receipt_signature,
+from mini_concierge.mvp.minigit import (
+    MUTATING_CAPABILITIES as GIT_MUTATING_CAPABILITIES,
 )
-
-# --- X10: governed organize operations (miniOrganize, green-field) ---
-from mini_concierge.adapters.organize_adapter import (
-    OrganizeAdapter,
-    classify_artifacts,
-    policy_hash,
+from mini_concierge.mvp.minigit import (
+    READ_ONLY_CAPABILITIES as GIT_READ_ONLY_CAPABILITIES,
+)
+from mini_concierge.mvp.minigit import (
+    derive_idempotency_key as git_derive_idempotency_key,
+)
+from mini_concierge.mvp.minigit import (
+    resolve_repo as git_resolve_repo,
 )
 from mini_concierge.mvp.miniorganize import (
     ORGANIZE_SCOPE_PREFIX,
@@ -251,7 +185,6 @@ from mini_concierge.mvp.miniorganize import (
     OrganizeReceipt,
     OrganizeScopeMismatch,
     bind_organize_operation,
-    derive_idempotency_key as organize_derive_idempotency_key,
     execute_organize_operation,
     organize_receipts_from_log,
     organize_scope,
@@ -260,27 +193,115 @@ from mini_concierge.mvp.miniorganize import (
     verify_organize_integrity,
     verify_organize_receipt_signature,
 )
+from mini_concierge.mvp.miniorganize import (
+    derive_idempotency_key as organize_derive_idempotency_key,
+)
+from mini_concierge.mvp.miniqueue import EXECUTION_STATES as QUEUE_EXECUTION_STATES
+from mini_concierge.mvp.miniqueue import HOLD_STATES as QUEUE_HOLD_STATES
 
-# --- C6: idempotency + recovery ---
-from mini_concierge.mvp.idempotency import (
-    IdempotencyStore,
-    duplicate_rejection_receipt,
+# --- C5a: durable miniQueue (vendored slice-1 + X03 hardening) ---
+from mini_concierge.mvp.miniqueue import (
+    INTAKE_ONLY_ACTOR,
+    PRED_DUPLICATE_HANDOFF,
+    PRED_INTAKE_AUTHORITY_ESCALATION,
+    PRED_INVALID_AUTHORIZATION,
+    PRED_INVALID_HANDOFF,
+    PRED_RECEIPT_CHAIN_BROKEN,
+    PRED_REVOKED_AUTHORIZATION,
+    PRED_SCOPE_DRIFT,
+    AuthorizationRecord,
+    ClaimRecord,
+    GateViolation,
+    InvalidTransition,
+    Ledger,
+    MiniQueue,
+    QueueEntry,
+    SentinelViolation,
+    claim_entry,
+    clear_hold,
+    expire_leases,
+    heartbeat,
+    heartbeat_handoff,
+    intake_packet,
+    issue_handoff,
+    lease_expired,
+    propose,
+    revalidate_grant_for_claim,
+    select_eligible,
+    set_hold,
+    transition,
+    validate_authorization,
+    validate_handoff,
+    verify_receipt_chain,
+)
+from mini_concierge.mvp.miniqueue import STATES as QUEUE_STATES
+from mini_concierge.mvp.miniqueue import TRANSITIONS as QUEUE_TRANSITIONS
+from mini_concierge.mvp.minitransfer import (
+    TRANSFER_SCOPE_PREFIX,
+    TRANSFER_SCOPE_SEP,
+    TransferAccessDenied,
+    TransferCapabilityMismatch,
+    TransferOperationFailed,
+    TransferReceipt,
+    TransferScopeMismatch,
+    bind_transfer_operation,
+    execute_transfer_operation,
+    record_transfer_effect,
+    resolve_transfer_path,
+    transfer_receipts_from_log,
+    transfer_scope,
+    verify_transfer_integrity,
+    verify_transfer_receipt_signature,
+)
+from mini_concierge.mvp.minitransfer import (
+    derive_idempotency_key as transfer_derive_idempotency_key,
+)
+from mini_concierge.mvp.mission import TRANSITIONS as MISSION_TRANSITIONS
+
+# --- C1: mission record / guarded lifecycle / durable store ---
+from mini_concierge.mvp.mission import (
+    InvalidMissionTransition,
+    MissionRecord,
+    MissionState,
+    MissionStore,
+    create_mission,
+    mission_json_schema,
+    mission_provenance,
+    new_mission_id,
+    transition_mission,
+)
+
+# --- C2: plan artifact ---
+from mini_concierge.mvp.plan import (
+    PlanSpec,
+    ProposedSlice,
+    canonical_plan_bytes,
+    emit_plan,
+    plan_from_intent,
 )
 from mini_concierge.mvp.recovery import recovery_scan
+
+# --- §6 executable proof ---
+from mini_concierge.mvp.reference import run_reference_mission
+
+# --- C8: review / close ---
+from mini_concierge.mvp.review import close_mission, get_review
+
+# --- C4w: SENTINEL-canonical pre-execution hook ---
+from mini_concierge.mvp.sentinel_gates import (
+    SENTINEL_SEQUENCE,
+    GateDenied,
+    describe_sequence,
+    pre_execution_hook,
+)
 
 # --- C7: verification ---
 from mini_concierge.mvp.verify import (
     VerificationReport,
+    canonical_verification_bytes,
     verify_evidence,
     verify_report_signature,
-    canonical_verification_bytes,
 )
-
-# --- C8: review / close ---
-from mini_concierge.mvp.review import get_review, close_mission
-
-# --- §6 executable proof ---
-from mini_concierge.mvp.reference import run_reference_mission
 
 __all__ = [
     # C1

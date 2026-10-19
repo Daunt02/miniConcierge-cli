@@ -28,16 +28,11 @@ from mini_concierge.mvp.grants import GrantLedger, issue_grant
 from mini_concierge.mvp.idempotency import IdempotencyStore
 from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.miniforge import (
-    FORGE_SCOPE_PREFIX,
     ForgeAccessDenied,
     ForgeCapabilityMismatch,
-    ForgeReceipt,
     ForgeScopeMismatch,
-    bind_forge_operation,
-    forge_scope,
-    forge_receipts_from_log,
     execute_forge_operation,
-    record_forge_effect,
+    forge_receipts_from_log,
     verify_forge_integrity,
     verify_forge_receipt_signature,
 )
@@ -189,7 +184,6 @@ def test_forge_deterministic_bytes(tmp_path, monkeypatch):
 def test_forge_verify_governed_positive(tmp_path, monkeypatch):
     ctx = _setup(tmp_path, monkeypatch)
     result, _ = _execute(ctx, "forge.forge", _payload(ctx))
-    admission = ctx["admission"]
     # forge.verify needs its own admission (capability forge.verify).
     from mini_concierge.mvp.grants import issue_grant as _issue
     grant = _issue(
@@ -313,10 +307,10 @@ def test_forge_unknown_adapter_denied(tmp_path, monkeypatch):
 
 
 def test_forge_nondeterministic_adapter_refused(tmp_path, monkeypatch):
+    import mini_concierge.forge as forge_pkg
     from mini_concierge.forge.adapter_contract import ForgeAdapter
     from mini_concierge.forge.hash_utils import canonical_hash
     from mini_concierge.forge.types import AdapterCapability
-    import mini_concierge.forge as forge_pkg
 
     class Nondet(ForgeAdapter):
         capability = AdapterCapability(

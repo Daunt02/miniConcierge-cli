@@ -30,12 +30,16 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import asdict
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
+if TYPE_CHECKING:
+    from mini_concierge.forge.adapter_contract import ForgeAdapter
+    from mini_concierge.forge.types import ArtifactSpec
 
-def _forge_schema() -> Dict[str, Any]:
+
+def _forge_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["artifact_id", "forge_adapter_id", "type", "format", "version"],
@@ -51,7 +55,7 @@ def _forge_schema() -> Dict[str, Any]:
     }
 
 
-def _verify_schema() -> Dict[str, Any]:
+def _verify_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["artifact_id", "forge_adapter_id", "type", "format", "version", "artifact_bytes"],
@@ -69,7 +73,7 @@ def _verify_schema() -> Dict[str, Any]:
     }
 
 
-def _build_spec(payload: Dict[str, Any]):
+def _build_spec(payload: dict[str, Any]) -> ArtifactSpec:
     """Build a forge ArtifactSpec from an MVP payload (no forging here)."""
     from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget
 
@@ -100,11 +104,11 @@ def _build_spec(payload: Dict[str, Any]):
     )
 
 
-def _resolve_forge_adapter(forge_adapter_id: str):
+def _resolve_forge_adapter(forge_adapter_id: str) -> ForgeAdapter:
     """Resolve a real forge adapter by id, enforcing determinism."""
     from mini_concierge.forge import create_default_forge
 
-    registry = create_default_forge()["adapters"]
+    registry = create_default_forge()["adapters"]  # type: ignore[no-untyped-call]  # pre-existing untyped factory, out of scope
     adapter = registry.get(forge_adapter_id)
     if adapter is None:
         raise ValueError(f"MiniForgeAdapter: unknown forge adapter {forge_adapter_id!r}")
@@ -114,7 +118,7 @@ def _resolve_forge_adapter(forge_adapter_id: str):
             f"determinism={adapter.capability.determinism!r} — refused (governed "
             "forge path admits deterministic adapters only)"
         )
-    return adapter
+    return adapter  # type: ignore[no-any-return]  # registry is untyped (pre-existing); value is a ForgeAdapter per contract
 
 
 class MiniForgeAdapter(AdapterBase):
@@ -141,14 +145,14 @@ class MiniForgeAdapter(AdapterBase):
         verification_method="content-hash",
     )
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id == "forge.forge":
             return self._forge(payload)
         if capability_id == "forge.verify":
             return self._verify(payload)
         raise ValueError(f"MiniForgeAdapter: unknown capability '{capability_id}'")
 
-    def _forge(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _forge(self, payload: dict[str, Any]) -> dict[str, Any]:
         spec = _build_spec(payload)
         adapter = _resolve_forge_adapter(payload["forge_adapter_id"])
         valid = asyncio.run(adapter.validate(spec))
@@ -178,7 +182,7 @@ class MiniForgeAdapter(AdapterBase):
             "config_hash": manifest["configHash"],
         }
 
-    def _verify(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _verify(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Re-verify previously forged bytes (read-only observation).
 
         Does NOT re-forge: the bytes are supplied, `verify()` re-runs the

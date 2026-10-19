@@ -8,10 +8,10 @@ mid-execution (never silently resumed), and report. Covers the §6
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
-from .mission import MissionState, MissionStore, TERMINAL_STATES
 from .miniqueue.service import MiniQueue
+from .mission import TERMINAL_STATES, MissionState, MissionStore
 
 
 def _utcnow() -> datetime:
@@ -22,7 +22,7 @@ def recovery_scan(
     mission_store: MissionStore,
     queue: MiniQueue,
     *,
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
     actor: str = "miniConcierge-recovery",
 ) -> dict[str, Any]:
     """Run the full startup recovery scan. Returns the recovery report."""

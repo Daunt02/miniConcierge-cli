@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from mini_concierge.cli.core import crypto as _crypto
 
@@ -41,7 +41,7 @@ def get_review(mission_id: str, store: MissionStore) -> dict[str, Any]:
         h for h in rec.history
         if h.get("to") == MissionState.FAILED.value
     ]
-    outcome: Optional[str] = None
+    outcome: str | None = None
     if rec.state == MissionState.VERIFIED:
         outcome = f"verified (ref: {rec.refs.get('verification_ref')})"
     elif rec.state == MissionState.CLOSED:
@@ -71,8 +71,8 @@ def close_mission(
     operator: str,
     store: MissionStore,
     *,
-    private_key_pem: Optional[str] = None,
-    reason: Optional[str] = None,
+    private_key_pem: str | None = None,
+    reason: str | None = None,
 ) -> MissionRecord:
     """Operator-signed close. Requires VERIFIED state; the operator's
     signature over the canonical close bytes is recorded in history."""

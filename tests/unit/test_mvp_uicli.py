@@ -10,14 +10,11 @@ executions); close before VERIFIED refused; unknown mission refused.
 """
 
 import json
-import os
 from pathlib import Path
-
-import pytest
-from typer.testing import CliRunner
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
+from typer.testing import CliRunner
 
 from mini_concierge.cli.commands.mvp import app
 from mini_concierge.mvp.mission import MissionStore

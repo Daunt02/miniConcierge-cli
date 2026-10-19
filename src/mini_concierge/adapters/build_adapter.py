@@ -22,13 +22,13 @@ claimed or receipted here.
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 from mini_concierge.cli.core import build_engine
 
 
-def _compile_schema() -> Dict[str, Any]:
+def _compile_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["target", "source_dir", "version"],
@@ -40,7 +40,7 @@ def _compile_schema() -> Dict[str, Any]:
     }
 
 
-def _inspect_schema() -> Dict[str, Any]:
+def _inspect_schema() -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["tubz_path"],
@@ -72,14 +72,14 @@ class BuildAdapter(AdapterBase):
         verification_method="content-hash",
     )
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id == "build.compile":
             return self._compile(payload)
         if capability_id == "build.inspect":
             return self._inspect(payload)
         raise ValueError(f"BuildAdapter: unknown capability '{capability_id}'")
 
-    def _compile(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _compile(self, payload: dict[str, Any]) -> dict[str, Any]:
         target = payload.get("target")
         source_dir = payload.get("source_dir")
         version = payload.get("version")
@@ -99,7 +99,7 @@ class BuildAdapter(AdapterBase):
             "build_duration_sec": result.get("build_duration_sec"),
         }
 
-    def _inspect(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _inspect(self, payload: dict[str, Any]) -> dict[str, Any]:
         tubz_path = payload.get("tubz_path")
         if not tubz_path:
             raise ValueError("build.inspect requires tubz_path")

@@ -10,9 +10,10 @@ import pytest
 
 from mini_concierge.mvp.miniqueue import (
     AuthorizationRecord,
+    GateViolation,
     MiniQueue,
     QueueEntry,
-    GateViolation,
+    SentinelViolation,
     select_eligible,
 )
 
@@ -79,18 +80,19 @@ def test_authorize_requires_valid_record(tmp_path):
     q.enqueue(entry)
     q.stage_for_authorization(entry.entry_id, actor="t")
     bad = _record("M-1:other-slice")  # scope drift
-    with pytest.raises(Exception):
+    with pytest.raises(SentinelViolation):
         q.authorize_entry(entry.entry_id, bad, actor="t")
 
 
 def test_expiry_aware_selection_order(tmp_path):
     now = _utcnow()
     q = MiniQueue(tmp_path / "q")
-    mk = lambda eid, exp, prio, deps=None: _entry(
-        mission="M-1", slice_id=eid,
-        expires_at=(now + timedelta(minutes=exp)).isoformat() if exp else None,
-        priority=prio, dependencies=deps or [],
-    )
+    def mk(eid, exp, prio, deps=None):
+        return _entry(
+            mission="M-1", slice_id=eid,
+            expires_at=(now + timedelta(minutes=exp)).isoformat() if exp else None,
+            priority=prio, dependencies=deps or [],
+        )
     a = mk("a", exp=5, prio=1.0)    # earliest deadline, low priority
     b = mk("b", exp=60, prio=9.0)   # later deadline, high priority
     c = mk("c", exp=None, prio=5.0)  # no deadline
@@ -113,7 +115,6 @@ def test_expiry_aware_selection_order(tmp_path):
 def test_expire_work_items_marks_failed(tmp_path):
     now = _utcnow()
     entry = _entry(expires_at=(now - timedelta(minutes=1)).isoformat())
-    record = _record("M-1:s1")
     q = MiniQueue(tmp_path / "q")
     q.enqueue(entry)
     q.stage_for_authorization(entry.entry_id, actor="t")
@@ -171,7 +172,7 @@ def test_concurrent_claim_single_winner(tmp_path):
 def test_persistence_round_trip(tmp_path):
     entry = _entry(capability="test.echo", payload={"k": "v"})
     record = _record("M-1:s1")
-    q = _authorized_queue(tmp_path, entry, record)
+    _authorized_queue(tmp_path, entry, record)
     q2 = MiniQueue(tmp_path / "q")
     e2 = q2.get(entry.entry_id)
     assert e2.state == "AUTHORIZED"

@@ -18,13 +18,14 @@ lease lifecycle.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Optional
-from uuid import uuid4
+from typing import TYPE_CHECKING, Any
 
 from .core import QueueEntry, SentinelViolation, transition
 
+if TYPE_CHECKING:
+    from .ledger import Ledger
 
 DEFAULT_LEASE_SECONDS = 4 * 3600  # one slice, wall-clock bound (spec §7 default)
 HEARTBEAT_GRACE_SECONDS = 15 * 60  # grace past last heartbeat before expiry
@@ -40,14 +41,14 @@ class ClaimRecord:
     holder: str = ""
     claimed_at: str = ""  # ISO-8601
     lease_seconds: int = DEFAULT_LEASE_SECONDS  # time bound
-    resource_bound: Optional[str] = None  # resource bound, e.g. "1 slice / no subprocess"
+    resource_bound: str | None = None  # resource bound, e.g. "1 slice / no subprocess"
     heartbeat_at: str = ""  # ISO-8601, last renewal
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "ClaimRecord":
+    def from_dict(cls, d: dict[str, Any]) -> ClaimRecord:
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
 
 
@@ -60,12 +61,12 @@ def claim_entry(
     entry: QueueEntry,
     holder: str,
     *,
-    authorization_record=None,
-    lookup=None,
+    authorization_record: Any = None,
+    lookup: Any = None,
     lease_seconds: int = DEFAULT_LEASE_SECONDS,
-    resource_bound: Optional[str] = None,
-    actor: Optional[str] = None,
-    now: Optional[datetime] = None,
+    resource_bound: str | None = None,
+    actor: str | None = None,
+    now: datetime | None = None,
 ) -> ClaimRecord:
     """AUTHORIZED -> CLAIMED for exactly one holder. All QI-1/QI-3/dependency
     checks run inside core.transition; the claim is created here."""
@@ -92,7 +93,7 @@ def claim_entry(
     return record
 
 
-def heartbeat(entry: QueueEntry, holder: str, *, now: Optional[datetime] = None) -> QueueEntry:
+def heartbeat(entry: QueueEntry, holder: str, *, now: datetime | None = None) -> QueueEntry:
     """Renew the lease heartbeat. Only the recorded holder may renew."""
     now = now or _utcnow()
     if entry.claim is None:
@@ -108,7 +109,7 @@ def heartbeat(entry: QueueEntry, holder: str, *, now: Optional[datetime] = None)
     return entry
 
 
-def lease_expired(entry: QueueEntry, *, now: Optional[datetime] = None,
+def lease_expired(entry: QueueEntry, *, now: datetime | None = None,
                   grace_seconds: int = HEARTBEAT_GRACE_SECONDS) -> bool:
     """True when the lease is exhausted: wall-clock bound passed AND no
     heartbeat within grace (spec §7 step 3)."""
@@ -121,8 +122,8 @@ def lease_expired(entry: QueueEntry, *, now: Optional[datetime] = None,
     return now > lease_end and (now - heartbeat_at).total_seconds() > grace_seconds
 
 
-def expire_leases(entries: list[QueueEntry], *, now: Optional[datetime] = None,
-                  ledger=None) -> list[str]:
+def expire_leases(entries: list[QueueEntry], *, now: datetime | None = None,
+                  ledger: Ledger | None = None) -> list[str]:
     """Sweep CLAIMED entries; expired leases return to QUEUED with an expiry
     receipt (QI-4). Returns the entry_ids that expired. Ledger, when given,
     records each expiry."""

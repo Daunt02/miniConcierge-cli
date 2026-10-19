@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import hashlib
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
 
@@ -35,12 +34,9 @@ from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.minitransfer import (
     TRANSFER_SCOPE_PREFIX,
     TransferAccessDenied,
-    TransferCapabilityMismatch,
     TransferOperationFailed,
-    TransferReceipt,
     TransferScopeMismatch,
     bind_transfer_operation,
-    derive_idempotency_key,
     execute_transfer_operation,
     resolve_transfer_path,
     transfer_receipts_from_log,

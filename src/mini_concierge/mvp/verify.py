@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -54,7 +54,7 @@ def _check_outcome(outcome: dict[str, Any]) -> dict[str, Any]:
 
 def _check_receipt_integrity(
     queue: MiniQueue, grant_ledger: GrantLedger, grant_id: str,
-    grant_public_key_pem: Optional[str],
+    grant_public_key_pem: str | None,
 ) -> dict[str, Any]:
     chain_ok = queue.verify_ledger_chain()
     try:
@@ -70,8 +70,8 @@ def _check_authz_context(
     grant_ledger: GrantLedger,
     grant_id: str,
     admission: AdmissionRecord,
-    grant_public_key_pem: Optional[str],
-    admission_public_key_pem: Optional[str],
+    grant_public_key_pem: str | None,
+    admission_public_key_pem: str | None,
 ) -> dict[str, Any]:
     reasons: list[str] = []
     try:
@@ -92,7 +92,7 @@ def _check_authz_context(
     return {"ok": ok, "detail": "; ".join(reasons) if reasons else "grant+admission valid"}
 
 
-def _check_audit_continuity(event_log: EventLog, expected_run_hash: Optional[str]) -> dict[str, Any]:
+def _check_audit_continuity(event_log: EventLog, expected_run_hash: str | None) -> dict[str, Any]:
     seqs = [e.seq for e in event_log]
     contiguous = seqs == list(range(seqs[0], seqs[0] + len(seqs))) if seqs else True
     run_hash = event_log.compute_run_hash() if seqs else ""
@@ -181,7 +181,7 @@ def _check_forge_integrity(
 
 def _check_provenance_integrity(
     git_receipts: list[dict[str, Any]],
-    public_key_pem: Optional[str] = None,
+    public_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """X08 (miniGit): commit-binding integrity of git-operation receipts.
 
@@ -202,7 +202,7 @@ def _check_provenance_integrity(
 
 def _check_transfer_integrity(
     transfer_receipts: list[dict[str, Any]],
-    public_key_pem: Optional[str] = None,
+    public_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """X09 (miniTransfer): landed-bytes integrity of transfer receipts.
 
@@ -223,7 +223,7 @@ def _check_transfer_integrity(
 
 def _check_organize_integrity(
     organize_receipts: list[dict[str, Any]],
-    public_key_pem: Optional[str] = None,
+    public_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """X10 (miniOrganize): receipt integrity of organize receipts.
 
@@ -254,19 +254,19 @@ def verify_evidence(
     queue: MiniQueue,
     event_log: EventLog,
     grant_ledger: GrantLedger,
-    expected_run_hash: Optional[str] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-    data_receipts: Optional[list[dict[str, Any]]] = None,
+    expected_run_hash: str | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+    data_receipts: list[dict[str, Any]] | None = None,
     data_adapter: Any = None,
-    build_receipts: Optional[list[dict[str, Any]]] = None,
-    build_sources: Optional[dict[str, str]] = None,
-    forge_receipts: Optional[list[dict[str, Any]]] = None,
-    forge_artifacts: Optional[dict[str, bytes]] = None,
-    git_receipts: Optional[list[dict[str, Any]]] = None,
-    transfer_receipts: Optional[list[dict[str, Any]]] = None,
-    organize_receipts: Optional[list[dict[str, Any]]] = None,
+    build_receipts: list[dict[str, Any]] | None = None,
+    build_sources: dict[str, str] | None = None,
+    forge_receipts: list[dict[str, Any]] | None = None,
+    forge_artifacts: dict[str, bytes] | None = None,
+    git_receipts: list[dict[str, Any]] | None = None,
+    transfer_receipts: list[dict[str, Any]] | None = None,
+    organize_receipts: list[dict[str, Any]] | None = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
@@ -340,6 +340,6 @@ def verify_evidence(
     return VerificationReport(**fields, signature=sig)
 
 
-def verify_report_signature(rep: VerificationReport, public_key_pem: Optional[str] = None) -> bool:
+def verify_report_signature(rep: VerificationReport, public_key_pem: str | None = None) -> bool:
     with _env_keys(None, public_key_pem):
         return _crypto.verify_payload(canonical_verification_bytes(rep), rep.signature)

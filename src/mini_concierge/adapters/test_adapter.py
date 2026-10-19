@@ -13,12 +13,12 @@ __import__).
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
 
-def _noop_output() -> Dict[str, Any]:
+def _noop_output() -> dict[str, Any]:
     return {
         "ok": True,
         "capability": "test.noop",
@@ -27,7 +27,7 @@ def _noop_output() -> Dict[str, Any]:
     }
 
 
-def _echo_output(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _echo_output(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
         "capability": "test.echo",
@@ -60,7 +60,7 @@ class TestAdapter(AdapterBase):
         verification_method="deterministic-test",
     )
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id == "test.noop":
             return _noop_output()
         if capability_id == "test.echo":

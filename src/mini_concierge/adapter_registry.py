@@ -9,15 +9,16 @@ from __future__ import annotations
 
 from typing import Dict, Type
 
+from .adapters.build_adapter import BuildAdapter
+from .adapters.data_adapter import DataAdapter
+from .adapters.forge_adapter import MiniForgeAdapter
+from .adapters.git_adapter import MiniGitAdapter
+from .adapters.organize_adapter import OrganizeAdapter
+
 # Import the concrete adapters.
 # The package ``mini_concierge.adapters`` is created under ``src``.
 from .adapters.test_adapter import TestAdapter
-from .adapters.data_adapter import DataAdapter
-from .adapters.build_adapter import BuildAdapter
-from .adapters.forge_adapter import MiniForgeAdapter
-from .adapters.git_adapter import MiniGitAdapter
 from .adapters.transfer_adapter import TransferAdapter
-from .adapters.organize_adapter import OrganizeAdapter
 
 # Registry mapping a short identifier to the adapter class.
 _registry: Dict[str, Type] = {

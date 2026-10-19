@@ -37,18 +37,17 @@ import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
 from mini_concierge.cli.core.crypto import generate_geometry_hash
 from mini_concierge.cli.core.event_log import EventLog
 
-from .admission import AdmissionDecision, AdmissionRecord
+from .admission import AdmissionRecord
 from .grants import GrantLedger, _env_keys
 from .idempotency import IdempotencyStore, duplicate_rejection_receipt
-from .invoke import UnadmittedInvocation, invoke_admitted
-
+from .invoke import invoke_admitted
 
 BUILD_SCOPE_PREFIX = "build:"
 BUILD_ISSUER = "miniConcierge-minibuild"
@@ -162,14 +161,14 @@ class BuildReceipt:
             d["signature"] = self.signature
         return d
 
-    def sign(self, signer_key_pem: Optional[str] = None) -> "BuildReceipt":
+    def sign(self, signer_key_pem: str | None = None) -> BuildReceipt:
         with _env_keys(signer_key_pem, None):
             self.signature = _crypto.sign_payload(_canonical(self.to_dict(include_signature=False)))
         return self
 
 
 def verify_build_receipt_signature(
-    receipt: dict[str, Any], public_key_pem: Optional[str] = None
+    receipt: dict[str, Any], public_key_pem: str | None = None
 ) -> bool:
     """Verify a build receipt's Ed25519 signature."""
     sig = receipt.get("signature")
@@ -275,11 +274,11 @@ def execute_build_operation(
     grant_ledger: GrantLedger,
     idempotency_store: IdempotencyStore,
     event_log: EventLog,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed build-operation path.
 
     bind (access control) → idempotency → `invoke_admitted` (admission

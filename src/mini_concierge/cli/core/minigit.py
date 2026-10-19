@@ -34,10 +34,9 @@ from __future__ import annotations
 
 import json
 import subprocess
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 AUTHORITY = "miniGit/0.1.0"
 PROTECTED_BRANCHES = frozenset({"main"})
@@ -58,7 +57,7 @@ class MiniGitError(RuntimeError):
     and (not) executed -- failure is evidence, never silence.
     """
 
-    def __init__(self, message: str, receipt: Dict[str, Any]):
+    def __init__(self, message: str, receipt: dict[str, Any]):
         super().__init__(message)
         self.receipt = receipt
 
@@ -90,7 +89,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # substrate
     # ------------------------------------------------------------------
-    def _run(self, *args: str, _raise: bool = True) -> subprocess.CompletedProcess:
+    def _run(self, *args: str, _raise: bool = True) -> subprocess.CompletedProcess[str]:
         """Invoke the git substrate.  Private: no caller outside this
         class may reach the substrate directly."""
         proc = subprocess.run(
@@ -113,10 +112,10 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # receipts
     # ------------------------------------------------------------------
-    def _receipt(self, operation: str, pre_state: Dict[str, Any],
-                 requested: Dict[str, Any], state: str,
-                 result: Dict[str, Any],
-                 post_state: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _receipt(self, operation: str, pre_state: dict[str, Any],
+                 requested: dict[str, Any], state: str,
+                 result: dict[str, Any],
+                 post_state: dict[str, Any] | None = None) -> dict[str, Any]:
         return {
             "mission_id": self.mission_id,
             "operation": operation,
@@ -130,9 +129,9 @@ class MiniGitAuthority:
             "result": result,
         }
 
-    def _fail(self, operation: str, pre_state: Dict[str, Any],
-              requested: Dict[str, Any], reason: str,
-              detail: Optional[Dict[str, Any]] = None) -> MiniGitError:
+    def _fail(self, operation: str, pre_state: dict[str, Any],
+              requested: dict[str, Any], reason: str,
+              detail: dict[str, Any] | None = None) -> MiniGitError:
         receipt = self._receipt(
             operation, pre_state, requested, BLOCKED,
             {"reason": reason, **(detail or {})})
@@ -148,14 +147,14 @@ class MiniGitAuthority:
         out = self._run("branch", "--show-current").stdout.strip()
         return out or "(detached)"
 
-    def _porcelain(self) -> List[str]:
+    def _porcelain(self) -> list[str]:
         out = self._run("status", "--porcelain").stdout.strip()
         return out.splitlines() if out else []
 
     def _index_locked(self) -> bool:
         return (self.repo / ".git" / "index.lock").exists()
 
-    def _snapshot(self) -> Dict[str, Any]:
+    def _snapshot(self) -> dict[str, Any]:
         return {
             "HEAD": self._head(),
             "branch": self._branch(),
@@ -166,7 +165,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # op: status (read-only)
     # ------------------------------------------------------------------
-    def status(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def status(self) -> tuple[dict[str, Any], dict[str, Any]]:
         snap = self._snapshot()
         result = {"clean": not snap["worktree"], **snap}
         return result, self._receipt("status", snap, {}, OBSERVED, result, snap)
@@ -174,12 +173,12 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # op: branch (list | create)
     # ------------------------------------------------------------------
-    def branch(self, name: Optional[str] = None,
-               create: bool = False) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def branch(self, name: str | None = None,
+               create: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         if not create:
             proc = self._run("branch", "--format=%(refname:short)|%(objectname:short)")
-            branches = [l for l in proc.stdout.strip().splitlines() if l]
+            branches = [line for line in proc.stdout.strip().splitlines() if line]
             result = {"branches": branches, "current": pre["branch"]}
             return result, self._receipt("branch", pre, {"list": True},
                                         OBSERVED, result, pre)
@@ -208,7 +207,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # op: stage
     # ------------------------------------------------------------------
-    def stage(self, paths: List[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def stage(self, paths: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"paths": paths}
         if not paths:
@@ -239,7 +238,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # op: commit
     # ------------------------------------------------------------------
-    def commit(self, message: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def commit(self, message: str) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"message": message}
         if pre["branch"] in PROTECTED_BRANCHES:
@@ -270,8 +269,8 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # op: tag (version/tag)
     # ------------------------------------------------------------------
-    def tag(self, name: str, message: Optional[str] = None,
-            target: str = "HEAD") -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def tag(self, name: str, message: str | None = None,
+            target: str = "HEAD") -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"name": name, "message": message, "target": target}
         if not name or not name.strip():
@@ -300,7 +299,7 @@ class MiniGitAuthority:
     # op: integrate (merge source branch into current)
     # ------------------------------------------------------------------
     def integrate(self, source: str,
-                  strategy: str = "no-ff") -> Tuple[Dict[str, Any], Dict[str, Any]]:
+                  strategy: str = "no-ff") -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"source": source, "strategy": strategy}
         if pre["branch"] in PROTECTED_BRANCHES:
@@ -348,7 +347,7 @@ class MiniGitAuthority:
     # op: push
     # ------------------------------------------------------------------
     def push(self, remote: str = "origin",
-             ref: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+             ref: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         branch = pre["branch"]
         ref = ref or branch
@@ -385,7 +384,7 @@ class MiniGitAuthority:
                                     result, post)
 
 
-def save_receipt(receipt: Dict[str, Any], path: str | Path) -> Path:
+def save_receipt(receipt: dict[str, Any], path: str | Path) -> Path:
     """Persist a receipt as JSON.  The caller chooses the destination;
     the authority never picks a receipt location on its own."""
     p = Path(path)

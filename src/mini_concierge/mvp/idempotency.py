@@ -14,7 +14,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
@@ -70,7 +70,7 @@ def duplicate_rejection_receipt(
     idempotency_key: str,
     effect: str,
     *,
-    signer_key_pem: Optional[str] = None,
+    signer_key_pem: str | None = None,
 ) -> dict[str, Any]:
     """Signed rejection receipt for a duplicate protected-effect delivery."""
     receipt = {

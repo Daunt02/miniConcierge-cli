@@ -21,7 +21,7 @@ def intake_packet(
     slice_id: str | None = None,
     scope_bounded: str | None = None,
     verification_named: str | None = None,
-    dependencies: list | None = None,
+    dependencies: list[str] | None = None,
     priority: float = 0.0,
     source: str = "miniMuse",
 ) -> QueueEntry:

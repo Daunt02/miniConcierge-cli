@@ -10,7 +10,6 @@ import pytest
 
 from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.mvp.grants import (
-    Grant,
     GrantLedger,
     canonical_grant_bytes,
     issue_grant,
@@ -93,7 +92,7 @@ def test_revoke_and_is_revoked(tmp_path):
     ledger = GrantLedger(tmp_path / "grants.jsonl")
     ledger.add(grant)
     assert ledger.is_revoked(grant.grant_id) is False
-    rev = ledger.revoke(grant.grant_id, "no longer needed", "op", private_key_pem=priv)
+    ledger.revoke(grant.grant_id, "no longer needed", "op", private_key_pem=priv)
     assert ledger.is_revoked(grant.grant_id) is True
     assert ledger.verify_revocation_signature(grant.grant_id, pub) is True
     with pytest.raises(ValueError):

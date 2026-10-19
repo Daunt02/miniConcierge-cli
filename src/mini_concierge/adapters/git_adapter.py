@@ -35,7 +35,7 @@ evidence. The MVP's Ed25519-signed `ProvenanceReceipt`
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 from mini_concierge.cli.core.minigit import MiniGitAuthority, MiniGitError
@@ -51,10 +51,10 @@ MUTATING_CAPABILITIES = (
     "git.integrate",
     "git.push",
 )
-ALL_CAPABILITIES: List[str] = list(READ_ONLY_CAPABILITIES) + list(MUTATING_CAPABILITIES)
+ALL_CAPABILITIES: list[str] = list(READ_ONLY_CAPABILITIES) + list(MUTATING_CAPABILITIES)
 
 
-def _repo_schema(required_paths: List[str]) -> Dict[str, Any]:
+def _repo_schema(required_paths: list[str]) -> dict[str, Any]:
     return {
         "type": "object",
         "required": ["repo_path"] + required_paths,
@@ -64,15 +64,16 @@ def _repo_schema(required_paths: List[str]) -> Dict[str, Any]:
     }
 
 
-def _input_schemas() -> Dict[str, Any]:
-    base = lambda extra: {
-        "type": "object",
-        "required": ["repo_path"] + [k for k, v in extra.items() if v],
-        "properties": {
-            "repo_path": {"type": "string"},
-            **{k: {"type": "string"} for k in extra},
-        },
-    }
+def _input_schemas() -> dict[str, Any]:
+    def base(extra: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "required": ["repo_path"] + [k for k, v in extra.items() if v],
+            "properties": {
+                "repo_path": {"type": "string"},
+                **{k: {"type": "string"} for k in extra},
+            },
+        }
     schemas = {
         "git.status": base({}),
         "git.branch.list": base({}),
@@ -146,7 +147,7 @@ class MiniGitAdapter(AdapterBase):
 
     # -- internals ------------------------------------------------------
 
-    def _authority(self, payload: Dict[str, Any]) -> MiniGitAuthority:
+    def _authority(self, payload: dict[str, Any]) -> MiniGitAuthority:
         repo_path = payload.get("repo_path")
         if not isinstance(repo_path, str) or not repo_path:
             raise ValueError("git payload missing non-empty 'repo_path'")
@@ -158,16 +159,16 @@ class MiniGitAdapter(AdapterBase):
             raise ValueError(f"MiniGitAdapter: cannot bind repository: {exc}") from exc
 
     @staticmethod
-    def _ok(result: Dict[str, Any], authority_receipt: Dict[str, Any]) -> Dict[str, Any]:
+    def _ok(result: dict[str, Any], authority_receipt: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "result": result, "authority_receipt": authority_receipt}
 
     @staticmethod
-    def _failed(exc: MiniGitError) -> Dict[str, Any]:
+    def _failed(exc: MiniGitError) -> dict[str, Any]:
         return {"ok": False, "error": str(exc), "authority_receipt": exc.receipt}
 
     # -- AdapterBase ----------------------------------------------------
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id not in ALL_CAPABILITIES:
             raise ValueError(f"MiniGitAdapter: unknown capability '{capability_id}'")
         mg = self._authority(payload)

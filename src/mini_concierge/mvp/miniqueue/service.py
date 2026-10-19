@@ -18,29 +18,30 @@ import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
+from ..grants import GrantLedger
+from .claim import claim_entry, expire_leases
 from .core import (
-    QueueEntry,
     GateViolation,
+    QueueEntry,
     SentinelViolation,
     transition,
-    set_hold,
-    clear_hold,
 )
 from .gate import AuthorizationRecord, validate_authorization
-from .claim import claim_entry, expire_leases
-from .ledger import Ledger
-from .revalidate import revalidate_grant_for_claim
 from .handoff import (
     check_not_intake_actor,
     heartbeat_handoff,
-    issue_handoff as _issue_handoff,
-    validate_handoff as _validate_handoff,
     verify_receipt_chain,
 )
-
-from ..grants import GrantLedger
+from .handoff import (
+    issue_handoff as _issue_handoff,
+)
+from .handoff import (
+    validate_handoff as _validate_handoff,
+)
+from .ledger import Ledger
+from .revalidate import revalidate_grant_for_claim
 
 
 def _utcnow() -> datetime:
@@ -59,8 +60,8 @@ def _entry_expired(entry: QueueEntry, now: datetime) -> bool:
 def select_eligible(
     entries: list[QueueEntry],
     *,
-    now: Optional[datetime] = None,
-    lookup: Optional[Callable[[str], Optional[QueueEntry]]] = None,
+    now: datetime | None = None,
+    lookup: Callable[[str], QueueEntry | None] | None = None,
 ) -> list[QueueEntry]:
     """Expiry-aware eligible selection (spec §14).
 
@@ -88,7 +89,7 @@ def select_eligible(
         if deps_ok:
             eligible.append(e)
 
-    def sort_key(e: QueueEntry) -> tuple:
+    def sort_key(e: QueueEntry) -> tuple[datetime, float]:
         deadline = _parse_ts(e.expires_at) if e.expires_at else datetime.max.replace(tzinfo=timezone.utc)
         return (deadline, -e.priority)
 
@@ -106,7 +107,7 @@ class MiniQueue:
         # X03: handoff registry keyed by (scope_envelope, authorization_ref).
         # Never deleted: completed handoffs stay as evidence; re-execution
         # of the same bounded slice needs a NEW grant (new key).
-        self._handoffs: dict[str, dict] = {}
+        self._handoffs: dict[str, dict[str, Any]] = {}
         if (self.directory / "queue.json").exists():
             self._load()
 
@@ -213,10 +214,10 @@ class MiniQueue:
         record: AuthorizationRecord,
         actor: str,
         *,
-        now: Optional[datetime] = None,
-        grant_ledger: Optional[GrantLedger] = None,
-        grant_public_key_pem: Optional[str] = None,
-        signer_key_pem: Optional[str] = None,
+        now: datetime | None = None,
+        grant_ledger: GrantLedger | None = None,
+        grant_public_key_pem: str | None = None,
+        signer_key_pem: str | None = None,
     ) -> QueueEntry:
         """READY -> AUTHORIZED with a validated AuthorizationRecord (built from
         a miniGovern grant + admission record by the caller).
@@ -255,12 +256,12 @@ class MiniQueue:
         holder: str,
         record: AuthorizationRecord,
         *,
-        now: Optional[datetime] = None,
-        lease_seconds: Optional[int] = None,
-        grant_ledger: Optional[GrantLedger] = None,
-        grant_public_key_pem: Optional[str] = None,
-        signer_key_pem: Optional[str] = None,
-    ) -> Optional[QueueEntry]:
+        now: datetime | None = None,
+        lease_seconds: int | None = None,
+        grant_ledger: GrantLedger | None = None,
+        grant_public_key_pem: str | None = None,
+        signer_key_pem: str | None = None,
+    ) -> QueueEntry | None:
         """Select the highest-priority eligible AUTHORIZED entry and claim it
         for exactly one holder. Returns None when nothing is eligible.
 
@@ -313,10 +314,10 @@ class MiniQueue:
         holder: str,
         record: AuthorizationRecord,
         *,
-        now: Optional[datetime] = None,
-        grant_ledger: Optional[GrantLedger] = None,
-        grant_public_key_pem: Optional[str] = None,
-        signer_key_pem: Optional[str] = None,
+        now: datetime | None = None,
+        grant_ledger: GrantLedger | None = None,
+        grant_public_key_pem: str | None = None,
+        signer_key_pem: str | None = None,
     ) -> dict[str, Any]:
         """Issue the bounded execution context for a CLAIMED entry (brief #1).
 
@@ -352,7 +353,7 @@ class MiniQueue:
         handoff: dict[str, Any],
         actor: str,
         *,
-        now: Optional[datetime] = None,
+        now: datetime | None = None,
     ) -> QueueEntry:
         """CLAIMED -> EXECUTING, only with a valid handoff (brief #1).
 
@@ -377,7 +378,7 @@ class MiniQueue:
         entry_id: str,
         holder: str,
         *,
-        now: Optional[datetime] = None,
+        now: datetime | None = None,
     ) -> dict[str, Any]:
         """Renew the handoff heartbeat for a CLAIMED/EXECUTING entry."""
         now = now or _utcnow()
@@ -389,7 +390,7 @@ class MiniQueue:
             self._save()
             return dict(entry.handoff)
 
-    def expire_handoffs_sweep(self, *, now: Optional[datetime] = None) -> list[str]:
+    def expire_handoffs_sweep(self, *, now: datetime | None = None) -> list[str]:
         """Brief #4: EXECUTING entries whose handoff expired (grant dead,
         heartbeat past grace) -> BLOCKED with 'executor heartbeat lost;
         execution state unknown'. Deterministic; never silent re-queue,
@@ -421,10 +422,10 @@ class MiniQueue:
         new_record: AuthorizationRecord,
         actor: str,
         *,
-        now: Optional[datetime] = None,
-        grant_ledger: Optional[GrantLedger] = None,
-        grant_public_key_pem: Optional[str] = None,
-        signer_key_pem: Optional[str] = None,
+        now: datetime | None = None,
+        grant_ledger: GrantLedger | None = None,
+        grant_public_key_pem: str | None = None,
+        signer_key_pem: str | None = None,
     ) -> QueueEntry:
         """Requeue a FAILED entry — fork, per the VERIFIED slice-1 lifecycle
         (core.py QI-5: 'FAILED is terminal: a fresh entry must be forked,
@@ -533,7 +534,7 @@ class MiniQueue:
             )
 
     def receipt_entry(self, entry_id: str, actor: str, receipt_ref: str,
-                      *, receipt: Optional[dict[str, Any]] = None) -> QueueEntry:
+                      *, receipt: dict[str, Any] | None = None) -> QueueEntry:
         """VERIFIED -> RECEIPTED with a sealed receipt.
 
         X03 / brief #3: when the entry carries a handoff, the receipt
@@ -557,7 +558,7 @@ class MiniQueue:
             )
 
     def fail_entry(self, entry_id: str, actor: str, reason: str,
-                   *, failure_receipt: Optional[str] = None) -> QueueEntry:
+                   *, failure_receipt: str | None = None) -> QueueEntry:
         """-> FAILED with a reason record.
 
         X03 / brief #4: EXECUTING -> FAILED requires a failure receipt
@@ -576,7 +577,7 @@ class MiniQueue:
             )
 
     # ---- sweeps ----
-    def expire_leases_sweep(self, *, now: Optional[datetime] = None) -> list[str]:
+    def expire_leases_sweep(self, *, now: datetime | None = None) -> list[str]:
         """QI-4: expired leases return to QUEUED with an expiry receipt.
 
         X03: the released claim voids its handoff (the handoff is bound to
@@ -590,7 +591,7 @@ class MiniQueue:
                 self._save()
             return expired
 
-    def expire_work_items(self, *, now: Optional[datetime] = None) -> list[str]:
+    def expire_work_items(self, *, now: datetime | None = None) -> list[str]:
         """Work-item deadlines: expired unclaimed items -> FAILED (terminal)."""
         now = now or _utcnow()
         expired: list[str] = []
@@ -604,7 +605,7 @@ class MiniQueue:
                     expired.append(entry.entry_id)
             return expired
 
-    def recovery_scan(self, *, now: Optional[datetime] = None) -> dict[str, Any]:
+    def recovery_scan(self, *, now: datetime | None = None) -> dict[str, Any]:
         """Generic startup recovery scan (C6b queue half): expire leases,
         fail work items past deadline, and fail-safe any EXECUTING entry
         (interrupted work is never silently resumed)."""

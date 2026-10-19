@@ -30,14 +30,14 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
-TRANSFER_CAPABILITIES: List[str] = ["transfer.copy"]
+TRANSFER_CAPABILITIES: list[str] = ["transfer.copy"]
 
 
-def _transfer_input_schemas() -> Dict[str, Any]:
+def _transfer_input_schemas() -> dict[str, Any]:
     return {
         "transfer.copy": {
             "type": "object",
@@ -78,7 +78,7 @@ class TransferAdapter(AdapterBase):
 
     # -- AdapterBase ----------------------------------------------------
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         if capability_id != "transfer.copy":
             raise ValueError(f"TransferAdapter: unknown capability '{capability_id}'")
         try:

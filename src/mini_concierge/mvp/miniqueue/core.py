@@ -16,11 +16,10 @@ HUMAN_REVIEW. A hold blocks movement INTO the execution path
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
-
 
 STATES = frozenset({
     "DISCOVERED", "PROPOSED", "ELIGIBLE", "QUEUED", "READY", "AUTHORIZED",
@@ -91,38 +90,38 @@ class QueueEntry:
 
     entry_id: str = field(default_factory=lambda: uuid4().hex)
     mission_id: str = ""
-    slice_id: Optional[str] = None
+    slice_id: str | None = None
     title: str = ""
     state: str = "DISCOVERED"
-    hold: Optional[str] = None  # orthogonal: None | WAITING | CONFLICT_REVIEW | HUMAN_REVIEW
+    hold: str | None = None  # orthogonal: None | WAITING | CONFLICT_REVIEW | HUMAN_REVIEW
     priority: float = 0.0  # advisory only (spec §6 / QI-2: never a permission)
-    authorization_ref: Optional[str] = None  # null => NOT executable
-    claim: Optional[dict] = None  # ClaimRecord as dict; single holder (QI-3)
-    dependencies: list = field(default_factory=list)  # entry_ids that must be RECEIPTED first
-    scope_bounded: Optional[str] = None  # well-formedness: bounded scope statement
-    verification_named: Optional[str] = None  # well-formedness: named verification check
-    history: list = field(default_factory=list)  # append-only transitions
+    authorization_ref: str | None = None  # null => NOT executable
+    claim: dict[str, Any] | None = None  # ClaimRecord as dict; single holder (QI-3)
+    dependencies: list[str] = field(default_factory=list)  # entry_ids that must be RECEIPTED first
+    scope_bounded: str | None = None  # well-formedness: bounded scope statement
+    verification_named: str | None = None  # well-formedness: named verification check
+    history: list[dict[str, Any]] = field(default_factory=list)  # append-only transitions
     # Slice-2 (MINIQUEUE-AUTHORITY-FRESHNESS-001) additive fields. Optional
     # with defaults: old persisted entries load unchanged.
-    authority_snapshot: Optional[dict] = None  # spec §3 snapshot; null => currency unconfirmable
+    authority_snapshot: dict[str, Any] | None = None  # spec §3 snapshot; null => currency unconfirmable
     terminal: bool = False  # terminal mission/slice marker (R-7 versioning deferred)
     # MVP-M02 (C5a) additive work-item envelope. Optional with defaults:
     # entries persisted without these fields load unchanged. The envelope
     # carries what the §6 reference mission's schedule step needs: which
     # admitted capability to invoke, with what payload, by when.
-    capability: Optional[str] = None  # subsystem capability this work item invokes
-    payload: dict = field(default_factory=dict)  # input payload for the capability
-    expires_at: Optional[str] = None  # ISO-8601 work-item deadline; null => no deadline
+    capability: str | None = None  # subsystem capability this work item invokes
+    payload: dict[str, Any] = field(default_factory=dict)  # input payload for the capability
+    expires_at: str | None = None  # ISO-8601 work-item deadline; null => no deadline
     # X03 (miniQueue consolidation) additive fields. Optional with defaults:
     # entries persisted without these fields load unchanged.
-    handoff: Optional[dict] = None  # ExecutionHandoff dict (slice-2 brief #1); null => none issued
-    forked_from: Optional[str] = None  # entry_id this entry was forked from on requeue; null => original
+    handoff: dict[str, Any] | None = None  # ExecutionHandoff dict (slice-2 brief #1); null => none issued
+    forked_from: str | None = None  # entry_id this entry was forked from on requeue; null => original
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, d: dict) -> "QueueEntry":
+    def from_dict(cls, d: dict[str, Any]) -> QueueEntry:
         return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
 
     @property
@@ -132,7 +131,7 @@ class QueueEntry:
         return f"{self.mission_id}:{self.slice_id or '*'}"
 
 
-def _append_history(entry: QueueEntry, to_state: str, actor: str, reason: Optional[str]) -> None:
+def _append_history(entry: QueueEntry, to_state: str, actor: str, reason: str | None) -> None:
     entry.history.append({
         "ts": _utcnow(),
         "from": entry.state,
@@ -154,13 +153,13 @@ def transition(
     to_state: str,
     actor: str,
     *,
-    reason: Optional[str] = None,
+    reason: str | None = None,
     authorization_record: Any = None,
-    claim: Optional[dict] = None,
-    evidence: Optional[dict] = None,
-    receipt_ref: Optional[str] = None,
+    claim: dict[str, Any] | None = None,
+    evidence: dict[str, Any] | None = None,
+    receipt_ref: str | None = None,
     lookup: Any = None,
-    now: Optional[datetime] = None,
+    now: datetime | None = None,
 ) -> QueueEntry:
     """Move an entry along the lifecycle, enforcing every gate.
 
@@ -243,7 +242,7 @@ def transition(
                 f"entry {entry.entry_id} already claimed by {entry.claim.get('holder')}",
             )
         if claim is None or not claim.get("holder"):
-            raise GateViolation(f"AUTHORIZED -> CLAIMED requires exactly one holder (QI-3)")
+            raise GateViolation("AUTHORIZED -> CLAIMED requires exactly one holder (QI-3)")
         # spec §8: dependencies must be RECEIPTED before movement into execution.
         if lookup is None:
             raise GateViolation("claim requires a lookup to verify dependencies are RECEIPTED")

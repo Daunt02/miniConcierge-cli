@@ -42,17 +42,16 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
 from mini_concierge.cli.core.event_log import EventLog
 
-from .admission import AdmissionDecision, AdmissionRecord
+from .admission import AdmissionRecord
 from .grants import GrantLedger, _env_keys
 from .idempotency import IdempotencyStore, duplicate_rejection_receipt
-from .invoke import UnadmittedInvocation, invoke_admitted
-
+from .invoke import invoke_admitted
 
 FORGE_SCOPE_PREFIX = "forge:"
 FORGE_ISSUER = "miniConcierge-miniforge"
@@ -199,14 +198,14 @@ class ForgeReceipt:
             d["signature"] = self.signature
         return d
 
-    def sign(self, signer_key_pem: Optional[str] = None) -> "ForgeReceipt":
+    def sign(self, signer_key_pem: str | None = None) -> ForgeReceipt:
         with _env_keys(signer_key_pem, None):
             self.signature = _crypto.sign_payload(_canonical(self.to_dict(include_signature=False)))
         return self
 
 
 def verify_forge_receipt_signature(
-    receipt: dict[str, Any], public_key_pem: Optional[str] = None
+    receipt: dict[str, Any], public_key_pem: str | None = None
 ) -> bool:
     """Verify a forge receipt's Ed25519 signature."""
     sig = receipt.get("signature")
@@ -316,11 +315,11 @@ def execute_forge_operation(
     grant_ledger: GrantLedger,
     idempotency_store: IdempotencyStore,
     event_log: EventLog,
-    now: Optional[datetime] = None,
-    grant_public_key_pem: Optional[str] = None,
-    admission_public_key_pem: Optional[str] = None,
-    signer_key_pem: Optional[str] = None,
-) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    now: datetime | None = None,
+    grant_public_key_pem: str | None = None,
+    admission_public_key_pem: str | None = None,
+    signer_key_pem: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """The governed forge-operation path.
 
     bind (access control) → idempotency → `invoke_admitted` (admission

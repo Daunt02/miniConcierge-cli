@@ -14,35 +14,32 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from mini_concierge.cli.core import crypto as _crypto
 from mini_concierge.cli.core.event_log import EventLog, EventType
 
-from .mission import MissionState, MissionStore, create_mission
-from .plan import emit_plan
-from .grants import GrantLedger, _env_keys, issue_grant
 from .admission import AdmissionDecision, admit
+from .grants import GrantLedger, _env_keys, issue_grant
+from .idempotency import IdempotencyStore
+from .invoke import UnadmittedInvocation, invoke_admitted
 from .miniqueue import (
     AuthorizationRecord,
-    MiniQueue,
     QueueEntry,
-    claim_entry,
-    intake_packet,
 )
 from .miniqueue.service import MiniQueue as MiniQueueService
-from .invoke import invoke_admitted, UnadmittedInvocation
-from .idempotency import IdempotencyStore
+from .mission import MissionState, MissionStore, create_mission
+from .plan import emit_plan
+from .review import close_mission, get_review
 from .verify import verify_evidence
-from .review import get_review, close_mission
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _sign_receipt(doc: dict[str, Any], signer_key_pem: Optional[str]) -> dict[str, Any]:
+def _sign_receipt(doc: dict[str, Any], signer_key_pem: str | None) -> dict[str, Any]:
     canonical = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode("utf-8")
     with _env_keys(signer_key_pem, None):
         doc["signature"] = _crypto.sign_payload(canonical)
@@ -55,8 +52,8 @@ def run_reference_mission(
     operator: str,
     title: str = "MVP reference mission",
     scope: str = "reference vertical slice",
-    private_key_pem: Optional[str] = None,
-    public_key_pem: Optional[str] = None,
+    private_key_pem: str | None = None,
+    public_key_pem: str | None = None,
     capability: str = "test.noop",
 ) -> dict[str, Any]:
     """Run the full §6 backend path. Returns the run report.

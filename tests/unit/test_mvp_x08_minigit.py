@@ -33,17 +33,13 @@ from mini_concierge.mvp.grants import GrantLedger, issue_grant
 from mini_concierge.mvp.idempotency import IdempotencyStore
 from mini_concierge.mvp.invoke import UnadmittedInvocation
 from mini_concierge.mvp.minigit import (
-    GIT_SCOPE_PREFIX,
     GitAccessDenied,
     GitCapabilityMismatch,
     GitOperationFailed,
     GitScopeMismatch,
-    ProvenanceReceipt,
-    bind_git_operation,
-    git_scope,
-    git_receipts_from_log,
-    derive_idempotency_key,
     execute_git_operation,
+    git_receipts_from_log,
+    git_scope,
     observe_git_state,
     resolve_repo,
     verify_git_receipt_signature,
@@ -382,7 +378,7 @@ def test_git_idempotency_duplicate(scratch_repo, tmp_path):
 
 
 def test_c7_regression_without_git_kwargs(scratch_repo, tmp_path):
-    from mini_concierge.mvp.miniqueue import AuthorizationRecord, MiniQueue, QueueEntry
+    from mini_concierge.mvp.miniqueue import MiniQueue, QueueEntry
     ctx = _setup(scratch_repo, tmp_path)
     q = MiniQueue(tmp_path / "q2")
     entry = QueueEntry(mission_id="M-1", slice_id="s1", title="g",
