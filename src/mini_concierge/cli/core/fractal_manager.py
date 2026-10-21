@@ -134,6 +134,79 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     return manifest
 
 
+# Unix file-type bits from ZipInfo.external_attr (create_system=3 entries),
+# as used by the M12 archive-security rules ported into _validate_payload_member.
+_S_IFMT = 0o170000
+_S_IFLNK = 0o120000
+_S_IFREG = 0o100000
+_S_IFDIR = 0o040000
+
+
+def _validate_payload_member(info: zipfile.ZipInfo, dest_root: Path) -> str:
+    """Validate one ``payload/`` member before it is written (path safety).
+
+    Ports the extraction-relevant semantics of M12's ``assert_archive_safe``
+    and M04's ``canon_path`` (mission MINIMUSE-TUBZ-E2E-001) into this
+    production extractor — the rules are copied, not imported, so the repo
+    gains no mission-slice dependency:
+
+    - backslash is treated as a separator, so ``payload\\..\\..\\x`` cannot
+      slip a traversal past a POSIX-only check;
+    - absolute remainders (leading ``/`` or a drive letter) are rejected
+      (ABSOLUTE_PATH);
+    - any ``..`` segment is rejected (PATH_TRAVERSAL) — M04 refuses to
+      represent ``..`` at all, including chains that would stay inside;
+    - the resolved target must stay inside the resolved destination
+      (CONTAINMENT);
+    - symlink and special-file members are rejected by mode bits
+      (SYMLINK / SPECIAL_FILE); directory entries are path-checked but
+      inert, as in M12.
+
+    Returns the canonical relative path (forward slashes) to extract to.
+    Raises IntegrityError on the first violation; callers must validate
+    every member before writing any file (two-pass extraction).
+    """
+    raw = info.filename[len("payload/"):]
+    normalized = raw.replace("\\", "/")
+    if normalized.startswith("/") or (
+        len(normalized) >= 2 and normalized[1] == ":" and normalized[0].isalpha()
+    ):
+        raise IntegrityError(
+            f"INTEGRITY_DRIFT: Unsafe payload member {info.filename!r}: "
+            f"[ABSOLUTE_PATH] absolute payload path rejected"
+        )
+    parts: list[str] = []
+    for seg in normalized.split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            raise IntegrityError(
+                f"INTEGRITY_DRIFT: Unsafe payload member {info.filename!r}: "
+                f"[PATH_TRAVERSAL] '..' segment rejected"
+            )
+        parts.append(seg)
+    if parts:
+        target = (dest_root / "/".join(parts)).resolve()
+        if target != dest_root and dest_root not in target.parents:
+            raise IntegrityError(
+                f"INTEGRITY_DRIFT: Unsafe payload member {info.filename!r}: "
+                f"[CONTAINMENT] resolved target escapes the destination directory"
+            )
+    if not info.is_dir():
+        ftype = (info.external_attr >> 16) & _S_IFMT
+        if ftype == _S_IFLNK:
+            raise IntegrityError(
+                f"INTEGRITY_DRIFT: Unsafe payload member {info.filename!r}: "
+                f"[SYMLINK] symlink entry rejected"
+            )
+        if ftype not in (0, _S_IFREG, _S_IFDIR):
+            raise IntegrityError(
+                f"INTEGRITY_DRIFT: Unsafe payload member {info.filename!r}: "
+                f"[SPECIAL_FILE] non-regular file type {oct(ftype)} rejected"
+            )
+    return "/".join(parts)
+
+
 def extract_tubz(tubz_path: str, dest_dir: str) -> bool:
     """
     Verify the WORM seal of a TUBz archive. If the signature matches and
@@ -164,14 +237,26 @@ def extract_tubz(tubz_path: str, dest_dir: str) -> bool:
 
         dest_path = Path(dest_dir)
         dest_path.mkdir(parents=True, exist_ok=True)
+        dest_root = dest_path.resolve()
 
-        for member in zipf.namelist():
-            if member.startswith("payload/"):
-                target_path = dest_path / member[len("payload/"):]
-                target_path.parent.mkdir(parents=True, exist_ok=True)
-                if not member.endswith("/"):
-                    with zipf.open(member) as source, open(target_path, "wb") as target:
-                        shutil.copyfileobj(source, target)
+        # Pass 1 — path safety: validate EVERY member that would be
+        # extracted before any file is written, so a malicious member
+        # late in the archive cannot leave a partial extraction behind.
+        payload_members: list[tuple[zipfile.ZipInfo, str]] = []
+        for info in zipf.infolist():
+            if info.filename.startswith("payload/"):
+                rel_path = _validate_payload_member(info, dest_root)
+                payload_members.append((info, rel_path))
+
+        # Pass 2 — extract exactly the validated members, as before.
+        for info, rel_path in payload_members:
+            if not rel_path:
+                continue  # the payload/ root entry itself is inert
+            target_path = dest_root / rel_path
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            if not info.filename.endswith("/"):
+                with zipf.open(info) as source, open(target_path, "wb") as target:
+                    shutil.copyfileobj(source, target)
 
         extracted_hash = generate_geometry_hash(str(dest_path))
         if extracted_hash != manifest_data["geometry_hash"]:
