@@ -234,7 +234,7 @@ class MiniHDCStore:
 
     _instance: Optional['MiniHDCStore'] = None
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._bundles: Dict[str, TubzHandle] = {}
 
     @classmethod

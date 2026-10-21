@@ -5,12 +5,11 @@ Covers: deontic_pre_flight, generate_compliance_receipt
 """
 from __future__ import annotations
 
-import json
 import pytest
-from pathlib import Path
 
 from mini_concierge.cli.core.civ_engine import deontic_pre_flight, generate_compliance_receipt
-from mini_concierge.cli.exceptions import VerificationError, LedgerError
+from mini_concierge.cli.exceptions import LedgerError, VerificationError
+
 
 def test_deontic_pre_flight_clean(tmp_path):
     """A clean script without forbidden patterns passes deontic check."""
@@ -61,22 +60,22 @@ def test_generate_compliance_receipt_success(populated_ledger, tmp_path, monkeyp
     """A successful run trace generates a signed compliance receipt."""
     # Monkeypatch to avoid writing receipts in active run directory
     monkeypatch.chdir(tmp_path)
-    
+
     receipt = generate_compliance_receipt("run-aabbccdd")
     assert receipt["verified_run_id"] == "run-aabbccdd"
     assert receipt["deontic_compliance"] == "VERIFIED"
     assert "compliance_signature" in receipt
-    
+
     export_file = tmp_path / "receipt_run-aabbccdd.json"
     assert export_file.exists()
 
 def test_generate_compliance_receipt_reverted(populated_ledger, tmp_path, monkeypatch):
     """A reverted run trace is rejected for compliance receipt generation."""
     monkeypatch.chdir(tmp_path)
-    
+
     from mini_concierge.cli.core.rewind_engine import execute_temporal_rewind
     execute_temporal_rewind("run-aabbccdd")
-    
+
     with pytest.raises(VerificationError, match="reverted"):
         generate_compliance_receipt("run-aabbccdd")
 

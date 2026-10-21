@@ -1,22 +1,23 @@
 from __future__ import annotations
+
 import hashlib
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from mini_concierge.cli.core.crypto import get_current_key_id, sign_payload, verify_payload
 from mini_concierge.cli.core.dag_ir import ExecutionDag
-from mini_concierge.cli.core.crypto import sign_payload, verify_payload
-from mini_concierge.cli.core.crypto import get_current_key_id
+
 
 def seal_dag_to_capsule(
-    dag: ExecutionDag, 
-    key_path: str | None = None, 
+    dag: ExecutionDag,
+    key_path: str | None = None,
     signer_id: str = "default_signer",
     adapter_manifest: dict[str, Any] | None = None,
     environment_fingerprint: dict[str, Any] | None = None,
     event_log_hash: str | None = None,
-) -> dict:
+) -> dict[str, Any]:
     """
     Signs and seals a DAG structure into a DIGESTCAPSULE JSON envelope.
 
@@ -27,7 +28,7 @@ def seal_dag_to_capsule(
         - ``event_log_hash``: authoritative run hash from the EventLog; RunReceipt
           references this field.
     """
-    payload = {
+    payload: dict[str, Any] = {
         "version": "1.0",
         "dagId": dag.dagId,
         "intentHash": dag.intentHash,
@@ -44,34 +45,34 @@ def seal_dag_to_capsule(
         payload["environmentFingerprint"] = environment_fingerprint
     if event_log_hash is not None:
         payload["eventLogHash"] = event_log_hash
-    
+
     # Calculate geometric/structural manifest hash
     serialized_payload = json.dumps(payload, sort_keys=True, separators=(',', ':'))
     manifest_hash = hashlib.sha256(serialized_payload.encode('utf-8')).hexdigest()
-    
+
     payload["manifestHash"] = manifest_hash
-    
+
     # Re-serialize with manifestHash included to seal the full WORM metadata envelope
     final_payload = json.dumps(payload, sort_keys=True, separators=(',', ':'))
-    
+
     # Signature
     signature = sign_payload(final_payload.encode('utf-8'), key_path=key_path)
     payload["signature"] = signature
     payload["signed"] = "true" if key_path else "false"
-    
+
     return payload
 
-def verify_capsule_signature(capsule: dict, public_key_path: str | None = None) -> bool:
+def verify_capsule_signature(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
     """Verifies that the sealed capsule is untouched."""
     payload_to_verify = capsule.copy()
     sig = payload_to_verify.pop("signature", "")
     payload_to_verify.pop("signed", None)
-    
+
     serialized = json.dumps(payload_to_verify, sort_keys=True, separators=(',', ':'))
     return verify_payload(serialized.encode('utf-8'), sig, public_key_path=public_key_path)
 
 
-def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
+def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict[str, Any]:
     """Resign a sealed capsule JSON file with the provided key (or keystore current).
 
     This will move the existing `signature` into `signature_history` and write a new
@@ -82,8 +83,8 @@ def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
     if not p.exists():
         raise FileNotFoundError(capsule_path)
 
-    with open(p, 'r', encoding='utf-8') as f:
-        capsule = json.load(f)
+    with open(p, encoding='utf-8') as f:
+        capsule: dict[str, Any] = json.load(f)
 
     # Verify existing signature if present
     try:
@@ -117,7 +118,7 @@ def resign_capsule_file(capsule_path: str, key_path: str | None = None) -> dict:
     return capsule
 
 
-def verify_signature_history(capsule_path: str) -> list[dict]:
+def verify_signature_history(capsule_path: str) -> list[dict[str, Any]]:
     """Verify signature history entries against registered keystore public keys.
 
     Returns list of entries: {signature, matched_key_id, valid_for_current_payload}
@@ -128,8 +129,8 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
     if not p.exists():
         raise FileNotFoundError(capsule_path)
 
-    with open(p, 'r', encoding='utf-8') as f:
-        capsule = json.load(f)
+    with open(p, encoding='utf-8') as f:
+        capsule: dict[str, Any] = json.load(f)
 
     history = capsule.get('signature_history', [])
     results = []
@@ -172,7 +173,7 @@ def verify_signature_history(capsule_path: str) -> list[dict]:
     return results
 
 
-def detect_determinism_level(capsule: dict) -> str:
+def detect_determinism_level(capsule: dict[str, Any]) -> str:
     """Determine the determinism level of a capsule.
 
     Returns "full" for v2.36 capsules carrying an EventLog run hash +
@@ -186,6 +187,6 @@ def detect_determinism_level(capsule: dict) -> str:
     return "legacy-v2.35"
 
 
-def effective_determinism_level(capsule: dict) -> dict[str, str]:
+def effective_determinism_level(capsule: dict[str, Any]) -> dict[str, str]:
     """Compatibility helper: expose determinism level annotation for a capsule."""
     return {"determinism_level": detect_determinism_level(capsule)}

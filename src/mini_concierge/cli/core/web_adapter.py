@@ -3,26 +3,27 @@ WebAllowed Adapters - Provides search, fetch, and extraction services for WebAll
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
-import json
-import hashlib
-import urllib.request
-import urllib.parse
 import urllib.error
-from pathlib import Path
+import urllib.parse
+import urllib.request
 from html.parser import HTMLParser
-from typing import Dict, List, Any, Optional
+from pathlib import Path
+from typing import Any
+
 
 class SimpleHTMLStripper(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.reset()
-        self.fed: List[str] = []
+        self.fed: list[str] = []
         self.in_ignored_tag = False
         self.ignored_tags = {"script", "style", "head", "meta", "link"}
 
-    def handle_starttag(self, tag: str, attrs: List[tuple[str, Optional[str]]]) -> None:
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in self.ignored_tags:
             self.in_ignored_tag = True
 
@@ -40,9 +41,9 @@ class SimpleHTMLStripper(HTMLParser):
 
 class WebSearchAdapter:
     """Handles querying search APIs (Brave Search / SerpAPI) or falls back to stub results."""
-    
+
     @staticmethod
-    def search(query: str) -> List[Dict[str, Any]]:
+    def search(query: str) -> list[dict[str, Any]]:
         # Check for Brave Search API Key
         brave_key = os.environ.get("BRAVE_SEARCH_API_KEY")
         if brave_key:
@@ -79,9 +80,9 @@ class WebSearchAdapter:
 
 class WebFetchAdapter:
     """Fetches raw web page content and returns it along with response details."""
-    
+
     @staticmethod
-    def fetch(url: str, timeout: int = 10) -> Dict[str, Any]:
+    def fetch(url: str, timeout: int = 10) -> dict[str, Any]:
         if not (url.startswith("http://") or url.startswith("https://")):
             raise ValueError("Invalid URL scheme. Only http:// or https:// is allowed.")
 
@@ -89,7 +90,7 @@ class WebFetchAdapter:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) miniConcierge/2.35"
         }
         req = urllib.request.Request(url, headers=headers)
-        
+
         try:
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 status_code = response.getcode()
@@ -121,9 +122,9 @@ class WebFetchAdapter:
 
 class WebExtractAdapter:
     """Extracts structured and cleaned text or data from fetched content."""
-    
+
     @staticmethod
-    def extract(content: str, query: str = "text") -> Dict[str, Any]:
+    def extract(content: str, query: str = "text") -> dict[str, Any]:
         # Simple HTML stripping to obtain text content
         stripper = SimpleHTMLStripper()
         try:
@@ -131,19 +132,19 @@ class WebExtractAdapter:
             text = stripper.get_data()
         except Exception:
             text = content
-            
+
         # Clean text
         lines = (line.strip() for line in text.splitlines())
         chunks = (phrase.strip() for line in lines for phrase in line.split("  "))
         clean_text = "\n".join(chunk for chunk in chunks if chunk)
-        
+
         # PII dynamic redaction policy (scans and redacts emails and phone numbers)
         email_regex = re.compile(r"[\w\.-]+@[\w\.-]+\.\w+")
         phone_regex = re.compile(r"\b\d{3}[-.]?\d{3}[-.]?\d{4}\b")
-        
+
         redacted_text = email_regex.sub("[REDACTED_EMAIL]", clean_text)
         redacted_text = phone_regex.sub("[REDACTED_PHONE]", redacted_text)
-        
+
         return {
             "extracted_text": redacted_text,
             "query": query,
@@ -152,8 +153,8 @@ class WebExtractAdapter:
 
 
 class WebSnapshotManager:
-    """Manages deterministic snapshots of web content for $\Delta$Determinism (UM-2.36)."""
-    
+    r"""Manages deterministic snapshots of web content for $\Delta$Determinism (UM-2.36)."""
+
     def __init__(self, snapshot_dir: str | Path = ".system_generated/snapshots/web"):
         self.snapshot_dir = Path(snapshot_dir)
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
@@ -162,11 +163,11 @@ class WebSnapshotManager:
         """Saves content to a deterministic file and returns the snapshot hash."""
         url_hash = hashlib.sha256(url.encode('utf-8')).hexdigest()
         snapshot_path = self.snapshot_dir / f"{url_hash}.snap"
-        
+
         # Canonicalize content
         raw_bytes = content.encode('utf-8')
         content_hash = hashlib.sha256(raw_bytes).hexdigest()
-        
+
         snapshot_path.write_bytes(raw_bytes)
         return content_hash
 

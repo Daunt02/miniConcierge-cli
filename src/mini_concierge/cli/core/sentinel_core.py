@@ -23,7 +23,7 @@ class HybridLogicalClock:
     """
     Hybrid Logical Clock (HLC) guaranteeing total order and deterministic timestamp hashes.
     """
-    def __init__(self):
+    def __init__(self) -> None:
         self.physical = int(time.time())
         self.logical = 0
 
@@ -51,7 +51,7 @@ class SentinelCore:
         self.exporter_buffer: List[Dict[str, Any]] = []
         
         # Load config
-        self.config = {
+        self.config: dict[str, Any] = {
             "kairos": {"enabled": True, "threshold": 0.85, "hdc_dimensionality": 10240},
             "inverse_artifact": {"enabled": True, "margin": 0.12},
             "slm": {"level": 2}

@@ -8,37 +8,34 @@ Combines:
 - Cryptographic Replay and Auditability (Vault & Replay)
 """
 
-from typing import Dict, Any, List, Optional
 import time
+from typing import Any, Optional
 
-from .micro_temporal import (
-    MicroMacroSealer,
-    HDCTrajectoryAuditor,
-    DeterministicKairosTrigger,
-    EmissionStateFreezer,
-    EDFTScorer,
-    TLCInvariantChecker,
-)
 from .epistemic_causal import (
     BoundaryIsolationEnforcer,
-    S0ContractEnforcer,
-    PortalHandleActuator,
-    IdempotencyRollbackManager,
-    DualControlGate,
-    HardBudgetMonitor,
     BoundaryType,
-    GovernanceCeiling,
+    DualControlGate,
+    IdempotencyRollbackManager,
+    PortalHandleActuator,
+)
+from .micro_temporal import (
+    DeterministicKairosTrigger,
+    EDFTScorer,
+    EmissionStateFreezer,
+    HDCTrajectoryAuditor,
+    MicroMacroSealer,
+    TLCInvariantChecker,
 )
 from .validation import (
+    ArtifactLineageGraph,
     MiniSLMVetoAuthority,
     SchemaBoundExtractor,
     SnapshotCitationAnchor,
-    ArtifactLineageGraph,
 )
 from .vault_replay import (
     AppendOnlyVaultLedger,
-    ReplayInvarianceProver,
     CannedReplayEngine,
+    ReplayInvarianceProver,
 )
 
 
@@ -72,11 +69,11 @@ class SentinelSuperstructureEngine:
         self,
         portal_handle: str,
         action_type: str,
-        payload: Dict[str, Any],
-        frame_hashes: Optional[List[str]] = None,
-        hdc_vector: Optional[List[float]] = None,
-        candidates: Optional[List[Dict[str, Any]]] = None
-    ) -> Dict[str, Any]:
+        payload: dict[str, Any],
+        frame_hashes: Optional[list[str]] = None,
+        hdc_vector: Optional[list[float]] = None,
+        candidates: Optional[list[dict[str, Any]]] = None
+    ) -> dict[str, Any]:
         # 1. Portal Handle Actuation
         handle_config = self.portal_actuator.parse_handle(portal_handle)
         active_boundary = handle_config["boundary"]

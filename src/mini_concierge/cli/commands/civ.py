@@ -24,7 +24,7 @@ console = Console()
 def civ_chat(
     intent: str = typer.Argument(..., help="Natural language command intent or ALPOmega script"),
     validate_slm: bool = typer.Option(False, "--validate-slm", help="Validate intents using miniSLM before running C0-C4 gates")
-):
+) -> None:
     """
     Translates human intent or ALPOmega script into a deterministic, schema-valid DAG plan,
     routes it through C0-C4 checkpoint gates, and seals it into a DIGESTCAPSULE.
@@ -133,7 +133,7 @@ def civ_chat(
 
 
 @app.command("parse")
-def civ_parse(code: str = typer.Argument(..., help="ALPOmega DSL code string to parse")):
+def civ_parse(code: str = typer.Argument(..., help="ALPOmega DSL code string to parse")) -> None:
     """
     Tokenizes and parses ALPOmega DSL code into AST tokens and statements.
     """
@@ -169,7 +169,7 @@ def civ_parse(code: str = typer.Argument(..., help="ALPOmega DSL code string to 
 
 
 @app.command("eval")
-def civ_eval(code: str = typer.Argument(..., help="ALPOmega DSL code or file path to evaluate")):
+def civ_eval(code: str = typer.Argument(..., help="ALPOmega DSL code or file path to evaluate")) -> None:
     """
     Evaluates ALPOmega DSL code within runtime environment σ, displaying HDC binding and metric values.
     """
@@ -193,7 +193,7 @@ def civ_eval(code: str = typer.Argument(..., help="ALPOmega DSL code or file pat
 def limit_slm_cmd(
     max_tokens: int = typer.Option(50000, "--max-tokens", help="Maximum cumulative token usage limit"),
     throttle: bool = typer.Option(True, "--throttle/--no-throttle", help="Enforce real-time throttling on limit breach")
-):
+) -> None:
     """
     Limits cumulative token usage and runtime costs of miniSLM calls.
     """

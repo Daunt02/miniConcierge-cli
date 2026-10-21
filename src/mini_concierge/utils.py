@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Optional
 
 
 def data_root() -> Path:
@@ -49,7 +48,7 @@ def get_public_key_path() -> Path:
     return Path(path) if path else Path("public.pem")
 
 
-def load_private_key() -> Optional[bytes]:
+def load_private_key() -> bytes | None:
     """Load the private key PEM.
 
     Returns ``None`` if the key cannot be found. The caller can decide how
@@ -66,7 +65,7 @@ def load_private_key() -> Optional[bytes]:
         return None
 
 
-def load_public_key() -> Optional[bytes]:
+def load_public_key() -> bytes | None:
     """Load the public key PEM, similar to ``load_private_key``.
     """
     env_pem = os.environ.get("MINICONCIERGE_PUBLIC_KEY_PEM") or os.environ.get("MINICONCIERGE_PUBLIC_KEY")

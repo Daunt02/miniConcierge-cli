@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from mini_concierge.cli.exceptions import ConfigError
 from mini_concierge.cli.core.ledger_integrity import verify_ledger_record
+from mini_concierge.cli.exceptions import ConfigError
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 CONFIG_PATH = Path("miniconcierge.toml")
@@ -24,7 +24,7 @@ def adjust_worker_pool(direction: str, count: int) -> int:
     content = ""
 
     if CONFIG_PATH.exists():
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
             content = f.read()
             match = re.search(r'max_workers\s*=\s*(\d+)', content)
             if match:
@@ -72,7 +72,7 @@ def execute_spectral_introspection() -> list[dict[str, str]]:
 
         run_id = filepath.stem
         try:
-            with open(filepath, "r", encoding="utf-8") as f:
+            with open(filepath, encoding="utf-8") as f:
                 data: dict[str, Any] = json.load(f)
                 status = data.get("status", "UNKNOWN")
 

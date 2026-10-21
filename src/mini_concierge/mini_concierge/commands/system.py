@@ -1,10 +1,13 @@
 """System backup, restore, and health checks."""
 from __future__ import annotations
 
+import os
+import pathlib
+import tarfile
+
 import typer
 from rich.console import Console
-import os
-import tarfile
+
 from mini_concierge.utils import get_private_key_path
 
 console = Console()
@@ -17,7 +20,7 @@ def _safe_extract_tar(tar: tarfile.TarFile, destination: pathlib.Path) -> None:
         target = (destination / member.name).resolve()
         if destination != target and destination not in target.parents:
             raise ValueError(f"Unsafe archive member path: {member.name}")
-    tar.extractall(destination)
+    tar.extractall(destination)  # nosec B202 -- members validated above in _safe_extract_tar
 
 @system_app.command("health-alert")
 def health_alert() -> None:
@@ -29,7 +32,7 @@ def health_alert() -> None:
         console.print("[yellow]Warning: miniconcierge.toml not found. Triggering slack/discord webhook alert simulated.[/yellow]")
     else:
         console.print("[green]Configuration file loaded correctly.[/green]")
-        
+
     private_key = get_private_key_path()
     if not private_key.exists():
         console.print("[red]Critical Error: private.pem keypair is missing! System cannot sign capsules.[/red]")
@@ -41,12 +44,12 @@ def backup(path: str = typer.Option("backups/", "--path", help="Directory to sto
     console.print(f"[green]Creating system backup at {path}...[/green]")
     os.makedirs(path, exist_ok=True)
     backup_file = os.path.join(path, "miniconcierge_backup.tar.gz")
-    
+
     with tarfile.open(backup_file, "w:gz") as tar:
         for folder in ["prompt_vault", "miniHDC_vault"]:
             if os.path.exists(folder):
                 tar.add(folder)
-                
+
     console.print(f"[green]Backup created successfully: {backup_file}[/green]")
 
 @system_app.command("restore")
@@ -56,10 +59,10 @@ def restore(snapshot: str = typer.Argument(..., help="Path to snapshot tarball")
     if not os.path.exists(snapshot):
         console.print(f"[red]Error: Snapshot file {snapshot} not found.[/red]")
         raise typer.Exit(code=1)
-        
+
     with tarfile.open(snapshot, "r:gz") as tar:
         _safe_extract_tar(tar, pathlib.Path.cwd())
-        
+
     console.print("[green]System reconstitution complete. All vault states restored.[/green]")
 
 @system_app.command("build-pipeline")

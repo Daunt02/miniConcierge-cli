@@ -16,34 +16,31 @@ Tests verify:
 """
 import json
 from concurrent.futures import ProcessPoolExecutor
-from pathlib import Path
-from typing import Any
 
 import pytest
 
+from mini_concierge.cli.core.event_log_migration import (
+    detect_event_version,
+    migrate_v1_to_v2,
+    validate_migration,
+)
 from mini_concierge.cli.core.event_log_v2 import (
     EVENTLOG_PROTOCOL_VERSION,
     CanonicalEvent,
     EventEnvelope,
     EventLogV2,
-    EventLogV2 as EventLog,
     EventType,
-    ForensicMetadata,
     canonical_serialize,
     canonical_serialize_bytes,
     compute_canonical_hash,
     create_event_envelope,
-)
-from mini_concierge.cli.core.event_log_migration import (
-    detect_event_version,
-    migrate_v1_to_v2,
-    validate_migration,
 )
 
 
 def _compute_canonical_hash_in_subprocess(obj_json: str) -> str:
     """Module-level function for multiprocessing test - must be picklable."""
     import json
+
     from mini_concierge.cli.core.event_log_v2 import compute_canonical_hash
     obj = json.loads(obj_json)
     return compute_canonical_hash(obj)
@@ -535,7 +532,7 @@ class TestJ_InvalidPayloadHashFailsValidation:
     def test_incorrect_payload_hash_detected(self):
         """EventEnvelope should validate payload_hash correctness."""
         payload = {"data": "test"}
-        correct_hash = compute_canonical_hash(payload)
+        _correct_hash = compute_canonical_hash(payload)
         incorrect_hash = "b" * 64
 
         with pytest.raises(ValueError):
@@ -683,7 +680,7 @@ class TestL_CanonicalSerializationStable:
 
     def test_canonical_serialization_multiprocess_stable(self):
         """Canonical serialization should be stable across processes.
-        
+
         This test spawns a subprocess to compute a hash and verifies
         it matches the hash computed in the main process.
         """

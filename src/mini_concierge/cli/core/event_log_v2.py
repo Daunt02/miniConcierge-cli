@@ -43,13 +43,13 @@ import os
 import platform
 import socket
 import uuid
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-
 
 # Protocol version for EventEnvelope schema versioning.
 EVENTLOG_PROTOCOL_VERSION = "v2"
@@ -95,7 +95,7 @@ class CanonicalEvent(BaseModel):
     canonical_payload: dict[str, Any] = Field(..., description="Authoritative payload for replay")
     payload_hash: str = Field(..., pattern=r"^[a-f0-9]{64}$", description="SHA-256 of canonical_payload")
     deterministic: bool = Field(default=True, description="Determinism flag")
-    nondeterminism_reason: Optional[str] = Field(
+    nondeterminism_reason: str | None = Field(
         default=None,
         description="Why this event is non-deterministic (if deterministic=False)"
     )
@@ -110,7 +110,7 @@ class CanonicalEvent(BaseModel):
         return v
 
     @model_validator(mode='after')
-    def _validate_nondeterminism_reason(self) -> "CanonicalEvent":
+    def _validate_nondeterminism_reason(self) -> CanonicalEvent:
         """If deterministic=False, nondeterminism_reason must be present."""
         if not self.deterministic and not self.nondeterminism_reason:
             raise ValueError("nondeterminism_reason required when deterministic=False")
@@ -119,7 +119,7 @@ class CanonicalEvent(BaseModel):
         return self
 
     @model_validator(mode='after')
-    def _validate_payload_hash(self) -> "CanonicalEvent":
+    def _validate_payload_hash(self) -> CanonicalEvent:
         """Validate that payload_hash matches canonical_payload."""
         expected_hash = compute_canonical_hash(self.canonical_payload)
         if self.payload_hash != expected_hash:
@@ -128,7 +128,7 @@ class CanonicalEvent(BaseModel):
 
     def to_canonical_dict(self) -> dict[str, Any]:
         """Serialize to a dict for canonical hashing.
-        
+
         This dict MUST serialize identically across platforms and processes.
         Used as the canonical form for hashing and verification.
         """
@@ -188,7 +188,7 @@ class ForensicMetadata(BaseModel):
         default_factory=lambda: datetime.now(timezone.utc).isoformat(),
         description="ISO-8601 UTC timestamp"
     )
-    trace_id: Optional[str] = Field(default=None, description="Distributed tracing correlation ID")
+    trace_id: str | None = Field(default=None, description="Distributed tracing correlation ID")
     host_info: dict[str, Any] = Field(
         default_factory=_get_host_info,
         description="Machine/environment information"
@@ -297,9 +297,9 @@ def create_event_envelope(
     actor: str,
     canonical_payload: dict[str, Any],
     deterministic: bool = True,
-    nondeterminism_reason: Optional[str] = None,
-    trace_id: Optional[str] = None,
-    diagnostic_metadata: Optional[dict[str, Any]] = None,
+    nondeterminism_reason: str | None = None,
+    trace_id: str | None = None,
+    diagnostic_metadata: dict[str, Any] | None = None,
 ) -> EventEnvelope:
     """Factory to create a new EventEnvelope with computed payload hash.
 
@@ -367,9 +367,9 @@ class EventLogV2:
         actor: str,
         canonical_payload: dict[str, Any],
         deterministic: bool = True,
-        nondeterminism_reason: Optional[str] = None,
-        trace_id: Optional[str] = None,
-        diagnostic_metadata: Optional[dict[str, Any]] = None,
+        nondeterminism_reason: str | None = None,
+        trace_id: str | None = None,
+        diagnostic_metadata: dict[str, Any] | None = None,
     ) -> EventEnvelope:
         """Append a new event, enforcing monotonic ordering.
 
@@ -480,7 +480,7 @@ class EventLogV2:
         return canonical_serialize(doc)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], name: str = "default") -> "EventLogV2":
+    def from_dict(cls, data: dict[str, Any], name: str = "default") -> EventLogV2:
         """Rebuild EventLog from persisted dict, verifying order.
 
         Args:
@@ -516,7 +516,7 @@ class EventLogV2:
         p.write_text(self.to_json(), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path) -> "EventLogV2":
+    def load(cls, path: str | Path) -> EventLogV2:
         """Load EventLog from file.
 
         Args:

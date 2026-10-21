@@ -1,17 +1,17 @@
 """
 Unit tests for the complete ALPOmega Lexer, Parser, AST Evaluator, Governance Gates, and DigestCapsule.
 """
-import pytest
 from mini_concierge.cli.core.alpomega import (
+    ALPOmegaInterpreter,
     ALPOmegaLexer,
     ALPOmegaParser,
-    ALPOmegaInterpreter,
     CheckpointGate,
     DigestCapsule,
+    Hypervector,
     IntentParser,
     LexicalFamily,
-    Hypervector
 )
+
 
 def test_lexer_all_8_families():
     code = """
@@ -20,11 +20,11 @@ def test_lexer_all_8_families():
         ALLOW ⊙ pack_publish
         DENY ⊙ slash
     }
-    
+
     # Resource & Metric
     BIDPOOL pool1 { rate = 100 }
     ∇ stability < 0.05
-    
+
     # HDC operations & Flow
     $v1 = ⟨"doc1"⟩ ⊙ ⟨"doc2"⟩
     $v2 = ⊕ [ $v1, ⟨"doc3"⟩ ]
@@ -97,7 +97,7 @@ def test_digestcapsule_creation():
     intent = "⊙ pack_publish ⊙ ledger_verify"
     dag_nodes = IntentParser().parse_intent(intent)
     report = CheckpointGate.run_gates(dag_nodes)
-    
+
     # Test original create method
     capsule = DigestCapsule.create(intent, dag_nodes, report)
     assert "capsule_id" in capsule

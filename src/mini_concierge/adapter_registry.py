@@ -7,20 +7,18 @@ adding an entry to the ``_registry`` dictionary.
 
 from __future__ import annotations
 
-from typing import Dict, Type
-
 # Import the concrete adapters. Currently only the SQL adapter is required.
 # The package ``mini_concierge.adapters`` is created under ``src``.
 from .adapters.sql_adapter import SqlAdapter
 
 # Registry mapping a short identifier to the adapter class.
-_registry: Dict[str, Type] = {
+_registry: dict[str, type] = {
     "sql_adapter": SqlAdapter,
     # Future adapters can be added here, e.g., "mqtt_adapter": MqttAdapter,
 }
 
 
-def get_adapter(name: str):
+def get_adapter(name: str) -> type:
     """Return the adapter class for *name*.
 
     Args:

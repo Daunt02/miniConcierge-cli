@@ -10,7 +10,7 @@ def build_pipeline(
     no_frontend: bool = typer.Option(False, "--no-frontend", help="Skip frontend builds"),
     no_minibuild: bool = typer.Option(False, "--no-minibuild", help="Skip minibuild compilation"),
     minibuild_all: bool = typer.Option(False, "--minibuild-all", help="Process all target matrices")
-):
+) -> None:
     """Run full system matrix build configuration."""
     console.print("[bold yellow]Initializing repository orchestration build pipeline...[/bold yellow]")
     if not no_backend:

@@ -1,22 +1,22 @@
 """HVM Sandbox execution engine and Abstract Execution Machine (AEM) for miniConcierge."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess  # noqa: HVM_INTERNAL
 import sys
 import time
 import uuid
-import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
-from mini_concierge.cli.exceptions import LedgerError, SandboxError
 from mini_concierge.cli.core.civ_engine import deontic_pre_flight
+from mini_concierge.cli.core.event_log import EventLog, EventType
 from mini_concierge.cli.core.ledger_integrity import seal_ledger_record, verify_ledger_record
 from mini_concierge.cli.core.sanitizer import sanitize_text
-from mini_concierge.cli.core.event_log import EventLog, EventType
+from mini_concierge.cli.exceptions import LedgerError, SandboxError
 
 LEDGER_DIR = Path(".system_generated/ledgers")
 
@@ -39,7 +39,10 @@ def _validate_sandbox_target(target: Path) -> None:
 
     import tempfile
     resolved = target.resolve()
-    in_temp = str(resolved).startswith(tempfile.gettempdir())
+    # Compare fully-resolved paths: on Windows, resolve() yields 8.3 short
+    # paths (C:\Users\RUNNER~1\...) while tempfile.gettempdir() returns the
+    # long form — a raw startswith() never matches there.
+    in_temp = resolved.is_relative_to(Path(tempfile.gettempdir()).resolve())
     in_allowed = any(
         resolved.is_relative_to(root)
         for root in _ALLOWED_SCRIPT_ROOTS
@@ -67,7 +70,7 @@ def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog |
     # Wire EventLog integration (UM-2.36 §1.1)
     if event_log is None:
         event_log = EventLog(name=f"sandbox-{target.name}")
-    
+
     event_log.append(
         EventType.TOOL_CALL,
         actor="Forge",
@@ -83,8 +86,9 @@ def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog |
     start_time = time.time()
 
     # Sentinel state kinematics check
-    from mini_concierge.cli.core.sentinel_core import SentinelCore
     import random
+
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
     sentinel = SentinelCore()
     rng = random.Random(99)
     prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
@@ -94,7 +98,7 @@ def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog |
     try:
         if target.suffix.lower() == ".alp":
             from mini_concierge.cli.core.alpomega import ALPOmegaInterpreter, CheckpointGate
-            with open(target, "r", encoding="utf-8") as f:
+            with open(target, encoding="utf-8") as f:
                 code = f.read()
             interpreter = ALPOmegaInterpreter()
             eval_res = interpreter.evaluate(code)
@@ -167,7 +171,7 @@ def get_forensic_trace(run_id: str) -> dict[str, Any]:
     if not trace_path.exists():
         raise LedgerError(f"Forensic trace for {run_id} not found in the ledger.")
 
-    with open(trace_path, "r", encoding="utf-8") as f:
+    with open(trace_path, encoding="utf-8") as f:
         trace: dict[str, Any] = json.load(f)
 
     if not verify_ledger_record(trace):
@@ -201,7 +205,7 @@ def blake3_hash(data: bytes) -> str:
     """Deterministic hash fallback wrapper."""
     try:
         from blake3 import blake3
-        return blake3(data).hexdigest()
+        return str(blake3(data).hexdigest())
     except ImportError:
         return hashlib.sha256(data).hexdigest()
 
@@ -213,60 +217,60 @@ class Exp:
 
 
 class EVar(Exp):
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         self.name = name
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Var({self.name})"
 
 
 class EVal(Exp):
-    def __init__(self, value: Any):
+    def __init__(self, value: Any) -> None:
         self.value = value
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Val({self.value})"
 
 
 class ELet(Exp):
-    def __init__(self, name: str, val: Exp, body: Exp):
+    def __init__(self, name: str, val: Exp, body: Exp) -> None:
         self.name = name
         self.val = val
         self.body = body
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Let({self.name}, {self.val}, {self.body})"
 
 
 class EApp(Exp):
-    def __init__(self, func: Exp, arg: Exp):
+    def __init__(self, func: Exp, arg: Exp) -> None:
         self.func = func
         self.arg = arg
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"App({self.func}, {self.arg})"
 
 
 class EIntr(Exp):
-    def __init__(self, op: str, args: list[Exp]):
+    def __init__(self, op: str, args: list[Exp]) -> None:
         self.op = op
         self.args = args
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Intr({self.op}, {self.args})"
 
 
 class EMeas(Exp):
-    def __init__(self, expr: Exp):
+    def __init__(self, expr: Exp) -> None:
         self.expr = expr
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Meas({self.expr})"
 
 
 class EPar(Exp):
-    def __init__(self, exprs: list[Exp]):
+    def __init__(self, exprs: list[Exp]) -> None:
         self.exprs = exprs
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"Par({self.exprs})"
 
 
 class EHalt(Exp):
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "Halt"
 
 
@@ -279,13 +283,13 @@ class AbstractExecutionMachine:
       H: history list of state hashes
     """
 
-    def __init__(self, expr: Exp, env: Optional[Dict[str, Any]] = None):
+    def __init__(self, expr: Exp, env: dict[str, Any] | None = None) -> None:
         self.expr = expr
         self.env = env or {}
-        self.history: List[str] = []
+        self.history: list[str] = []
         self._record_history()
 
-    def _record_history(self):
+    def _record_history(self) -> None:
         # Serialize current ⟨E, σ⟩ state to bytes and record hash
         state_str = f"expr:{self.expr}|env:{sorted(self.env.items())}"
         h = blake3_hash(state_str.encode("utf-8"))
@@ -319,7 +323,7 @@ class AbstractExecutionMachine:
             steps += 1
         return self.expr
 
-    def _reduce(self, e: Exp) -> Tuple[Exp, bool]:
+    def _reduce(self, e: Exp) -> tuple[Exp, bool]:
         # E-VAR
         if isinstance(e, EVar):
             if e.name in self.env:
@@ -350,7 +354,7 @@ class AbstractExecutionMachine:
                     new_args.append(arg)
             if stepped_arg:
                 return EIntr(e.op, new_args), True
-                
+
             # Perform intrinsic operation
             arg_vals = [a.value for a in e.args if isinstance(a, EVal)]
             if e.op == "add":
@@ -378,30 +382,30 @@ class AbstractExecutionMachine:
             # Sort sub-expressions by their BLAKE3 representation before reducing
             # to guarantee deterministic parallel execution ordering
             sub_exprs = list(e.exprs)
-            
+
             # Helper to get sorting key
             def get_key(sub_e: Exp) -> str:
                 return blake3_hash(str(sub_e).encode("utf-8"))
-                
+
             # Zip with original indices to reconstruct original ordering after reduction
             indexed_exprs = list(enumerate(sub_exprs))
             # Filter non-reduced ones
             non_vals = [idx_e for idx_e in indexed_exprs if not isinstance(idx_e[1], EVal)]
-            
+
             if not non_vals:
                 # All values, reduce parallel block to list of values
                 return EVal([v.value for v in sub_exprs if isinstance(v, EVal)]), True
-                
+
             # Sort non-vals by hash of expression
             non_vals.sort(key=lambda x: get_key(x[1]))
-            
+
             # Reduce the first one in sorted order
             target_idx, target_expr = non_vals[0]
             reduced_expr, stepped = self._reduce(target_expr)
             if stepped:
                 sub_exprs[target_idx] = reduced_expr
                 return EPar(sub_exprs), True
-                
+
             return e, False
 
         return e, False

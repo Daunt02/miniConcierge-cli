@@ -1,4 +1,4 @@
-use crate::crypto::{generate_keypair, save_keys, compute_fingerprint};
+use crate::crypto::{compute_fingerprint, generate_keypair, save_keys};
 use std::fs;
 use std::path::Path;
 
@@ -44,7 +44,10 @@ pub fn execute(
 
                     fs::write(p_path, content)
                         .map_err(|e| format!("Failed to write updated policy file: {}", e))?;
-                    println!("✔ Updated '{}' with new key fingerprint and rotation date.", pol_path);
+                    println!(
+                        "✔ Updated '{}' with new key fingerprint and rotation date.",
+                        pol_path
+                    );
                 }
             }
         }

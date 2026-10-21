@@ -6,17 +6,15 @@ classes. Currently registers the SQL adapter.
 
 from __future__ import annotations
 
-from typing import Dict, Type
-
 # Import the concrete adapter implementation.
 from .adapters.sql_adapter import SqlAdapter
 
-_registry: Dict[str, Type] = {
+_registry: dict[str, type[SqlAdapter]] = {
     "sql_adapter": SqlAdapter,
 }
 
 
-def get_adapter(name: str):
+def get_adapter(name: str) -> type[SqlAdapter]:
     """Return the adapter class for *name*.
 
     Raises ``KeyError`` if the adapter is not registered.

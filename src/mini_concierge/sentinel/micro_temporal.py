@@ -11,10 +11,9 @@ Features implemented:
 """
 
 import hashlib
-import json
 import math
-from dataclasses import dataclass, asdict
-from typing import List, Dict, Any, Optional
+from dataclasses import asdict, dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -25,7 +24,7 @@ class FrozenEmissionState:
     frame_hash: str
     is_emitted: bool = True
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -33,10 +32,10 @@ class MicroMacroSealer:
     """Binds 20-40ms FLRT frame hashes directly to macro miniConcierge artifacts."""
 
     @staticmethod
-    def compute_merkle_root(frame_hashes: List[str]) -> str:
+    def compute_merkle_root(frame_hashes: list[str]) -> str:
         if not frame_hashes:
             return hashlib.sha256(b"EMPTY_FRAME_STREAM").hexdigest()
-        
+
         current_layer = [h.encode('utf-8') if isinstance(h, str) else h for h in frame_hashes]
         while len(current_layer) > 1:
             if len(current_layer) % 2 != 0:
@@ -46,16 +45,16 @@ class MicroMacroSealer:
                 combined = current_layer[i] + current_layer[i+1]
                 next_layer.append(hashlib.sha256(combined).digest())
             current_layer = next_layer
-        
+
         return current_layer[0].hex() if isinstance(current_layer[0], bytes) else current_layer[0]
 
-    def seal_micro_to_macro(self, frame_hashes: List[str], macro_artifact_bytes: bytes) -> Dict[str, Any]:
+    def seal_micro_to_macro(self, frame_hashes: list[str], macro_artifact_bytes: bytes) -> dict[str, Any]:
         merkle_root = self.compute_merkle_root(frame_hashes)
         macro_hash = hashlib.sha256(macro_artifact_bytes).hexdigest()
-        
-        combined_payload = f"{merkle_root}:{macro_hash}".encode('utf-8')
+
+        combined_payload = f"{merkle_root}:{macro_hash}".encode()
         sealed_hash = hashlib.sha256(combined_payload).hexdigest()
-        
+
         return {
             "micro_merkle_root": merkle_root,
             "macro_artifact_hash": macro_hash,
@@ -69,10 +68,10 @@ class HDCTrajectoryAuditor:
 
     def __init__(self, drift_threshold: float = 0.35):
         self.drift_threshold = drift_threshold
-        self.trajectory_history: List[List[float]] = []
+        self.trajectory_history: list[list[float]] = []
 
     @staticmethod
-    def _cosine_similarity(v1: List[float], v2: List[float]) -> float:
+    def _cosine_similarity(v1: list[float], v2: list[float]) -> float:
         if len(v1) != len(v2) or not v1:
             return 0.0
         dot = sum(a * b for a, b in zip(v1, v2))
@@ -82,7 +81,7 @@ class HDCTrajectoryAuditor:
             return 0.0
         return dot / (norm1 * norm2)
 
-    def audit_frame(self, current_vector: List[float]) -> Dict[str, Any]:
+    def audit_frame(self, current_vector: list[float]) -> dict[str, Any]:
         if not self.trajectory_history:
             self.trajectory_history.append(current_vector)
             return {
@@ -113,7 +112,7 @@ class DeterministicKairosTrigger:
     def __init__(self, threshold: float = 0.75):
         self.threshold = threshold
 
-    def evaluate_kairos(self, delta_t_ms: float, state_delta_magnitude: float) -> Dict[str, Any]:
+    def evaluate_kairos(self, delta_t_ms: float, state_delta_magnitude: float) -> dict[str, Any]:
         # \kappa(t) calculation using deterministic elapsed time inputs rather than wall-clock variance
         if delta_t_ms <= 0:
             kappa = 0.0
@@ -152,7 +151,7 @@ class EDFTScorer:
     def __init__(self, stress_penalty_weight: float = 0.25):
         self.weight = stress_penalty_weight
 
-    def score_candidate(self, raw_score: float, tension_level: float, trajectory_drift: float) -> Dict[str, Any]:
+    def score_candidate(self, raw_score: float, tension_level: float, trajectory_drift: float) -> dict[str, Any]:
         # EDFT stress penalty = weight * (tension_level + trajectory_drift)
         stress_penalty = self.weight * (tension_level + trajectory_drift)
         edft_score = max(0.0, raw_score - stress_penalty)
@@ -168,7 +167,7 @@ class EDFTScorer:
 class TLCInvariantChecker:
     """Continuously validates emission-time receipts against mathematical invariants."""
 
-    def validate_invariants(self, receipt: Dict[str, Any], Kairos_threshold: float = 0.75) -> Dict[str, Any]:
+    def validate_invariants(self, receipt: dict[str, Any], Kairos_threshold: float = 0.75) -> dict[str, Any]:
         violations = []
 
         # Invariant 1: Inv_NoSpeechBelowThreshold

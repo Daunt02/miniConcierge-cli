@@ -1,9 +1,10 @@
 from __future__ import annotations
+
 import hashlib
 import json
-from datetime import datetime, timezone
-from mini_concierge.cli.core.dag_ir import ExecutionDag, DagValidator, DagNode, DagEdge
-from mini_concierge.cli.exceptions import VerificationError
+from typing import Any
+
+from mini_concierge.cli.core.dag_ir import DagValidator, ExecutionDag
 from mini_concierge.cli.core.error import generate_signed_error_receipt
 from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 
@@ -11,14 +12,14 @@ from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 # instead of hard rejections. Pass via run_gate_sequence(dag, partial_ok=True).
 
 class GateResult:
-    def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict | None = None):
+    def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict[str, Any] | None = None) -> None:
         self.stage = stage
         self.allowed = allowed
         self.reason = reason
         self.error_receipt = error_receipt
 
-    def to_dict(self) -> dict:
-        d = {"stage": self.stage, "allowed": self.allowed, "reason": self.reason}
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"stage": self.stage, "allowed": self.allowed, "reason": self.reason}
         if self.error_receipt:
             d["error_receipt"] = self.error_receipt
         return d
@@ -32,7 +33,7 @@ def C0_intake(dag: ExecutionDag) -> GateResult:
             reason = f"Deontic policy violation on node action: {node.action}"
             receipt = generate_signed_error_receipt("C0", reason)
             return GateResult("C0", False, reason, error_receipt=receipt)
-            
+
     # Schema check
     try:
         # Pydantic validates the structure of the model during model_validate
@@ -46,13 +47,13 @@ def C0_intake(dag: ExecutionDag) -> GateResult:
         reason = f"JSON Schema validation failed: {e}"
         receipt = generate_signed_error_receipt("C0", reason)
         return GateResult("C0", False, reason, error_receipt=receipt)
-        
+
     return GateResult("C0", True, "Intake checks passed.")
 
 
 def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
     """Validates structural depth, cyclic constraints and graph invariants.
-    
+
     Args:
         dag: The execution DAG to validate.
         partial_ok: When True, structural violations (depth, fan-out, size) are
@@ -60,7 +61,7 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
     """
     try:
         DagValidator.validate_dag(dag)
-        
+
         # Calculate max depth, fan-out and node constraints
         # Max nodes <= 25
         if len(dag.nodes) > 25:
@@ -68,10 +69,10 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
             if partial_ok:
                 return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
             raise ValueError(msg)
-            
+
         # Max fan-out <= 3
         # Group edges by source
-        out_counts = {}
+        out_counts: dict[str, int] = {}
         for edge in dag.edges:
             out_counts[edge.sourceNodeId] = out_counts.get(edge.sourceNodeId, 0) + 1
             if out_counts[edge.sourceNodeId] > 3:
@@ -79,17 +80,17 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
                 if partial_ok:
                     return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
                 raise ValueError(msg)
-                
+
         # Max depth <= 3
         # Compute longest path (depth) in DAG
         node_ids = [n.nodeId for n in dag.nodes]
-        adj = {nid: [] for nid in node_ids}
+        adj: dict[str, list[str]] = {nid: [] for nid in node_ids}
         in_degree = {nid: 0 for nid in node_ids}
         for edge in dag.edges:
             if edge.sourceNodeId in adj and edge.targetNodeId in adj:
                 adj[edge.sourceNodeId].append(edge.targetNodeId)
                 in_degree[edge.targetNodeId] += 1
-                
+
         # Length of longest path calculation
         depth = {nid: 1 for nid in node_ids}
         # Topological order process
@@ -103,14 +104,14 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
                 in_degree[neighbor] -= 1
                 if in_degree[neighbor] == 0:
                     queue.append(neighbor)
-                    
+
         max_depth = max(depth.values(), default=0)
         if max_depth > 3:
             msg = f"DAG depth of {max_depth} exceeds maximum constraint of 3."
             if partial_ok:
                 return GateResult("C1", True, f"[PARTIAL-OK WARNING] {msg}")
             raise ValueError(msg)
-            
+
         return GateResult("C1", True, "Integrity validation passed.")
     except Exception as e:
         reason = f"Structural validation failed: {e}"
@@ -120,7 +121,7 @@ def C1_integrity(dag: ExecutionDag, partial_ok: bool = False) -> GateResult:
 
 def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: EffectivePolicy | None = None) -> GateResult:
     """Checks resource quotas, maximum depth, and fanout checks.
-    
+
     Args:
         dag: The execution DAG to validate.
         partial_ok: When True, budget violations are downgraded to warnings.
@@ -151,7 +152,7 @@ def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: Eff
             return GateResult("C2", True, f"[PARTIAL-OK WARNING] {msg}")
         receipt = generate_signed_error_receipt("C2", msg)
         return GateResult("C2", False, msg, error_receipt=receipt)
-        
+
     # Check extra budgets
     for node in dag.nodes:
         budget = node.inputs.get("budget", {})
@@ -163,7 +164,7 @@ def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: Eff
                     return GateResult("C2", True, f"[PARTIAL-OK WARNING] {msg}")
                 receipt = generate_signed_error_receipt("C2", msg)
                 return GateResult("C2", False, msg, error_receipt=receipt)
-                
+
     return GateResult("C2", True, "Resource budgets approved.")
 
 
@@ -172,7 +173,7 @@ def C3_execute(dag: ExecutionDag) -> GateResult:
     return GateResult("C3", True, "Sandbox execution ready.")
 
 
-def C4_finalize(capsule: dict) -> GateResult:
+def C4_finalize(capsule: dict[str, Any]) -> GateResult:
     """Verifies final compliance logs and approves digital signatures."""
     if not capsule.get("manifestHash"):
         reason = "Missing manifest geometry hash."
@@ -186,7 +187,7 @@ def run_gate_sequence(
     key_path: str | None = None,
     partial_ok: bool = False,
     effective_policy: EffectivePolicy | None = None,
-) -> tuple[dict | None, list[dict]]:
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     """
     Sequentially processes the C0 through C4 deontic compliance pipeline.
 
@@ -202,14 +203,15 @@ def run_gate_sequence(
             escalation without quorum).
     """
     trace = []
-    
+
     # Initialize Sentinel check
-    from mini_concierge.cli.core.sentinel_core import SentinelCore
     import random
+
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
     sentinel = SentinelCore()
     rng = random.Random(42)
     prev_vector = [rng.gauss(0, 1) for _ in range(100)]
-    
+
     # C0
     current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C0", current_vector, prev_vector)
@@ -248,13 +250,13 @@ def run_gate_sequence(
 
     r3 = C3_execute(dag)
     trace.append(r3.to_dict())
-    
+
     # Simulate Execution Trace Hash
     trace_hash = hashlib.sha256(json.dumps(trace, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
     # Generate Capsule with C4 Approval Token
     c4_token = f"C4-APPROVED-{hashlib.sha256(trace_hash.encode('utf-8')).hexdigest()[:8]}"
-    
+
     from mini_concierge.cli.core.digestcapsule import DigestCapsule
     capsule = DigestCapsule.produce_digest_capsule(
         dag=dag,
@@ -262,7 +264,7 @@ def run_gate_sequence(
         c4_approval_token=c4_token,
         key_path=key_path
     )
-    
+
     # C4
     current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C4", current_vector, prev_vector)
@@ -270,8 +272,8 @@ def run_gate_sequence(
 
     r4 = C4_finalize(capsule)
     trace.append(r4.to_dict())
-    
+
     if not r4.allowed:
         return None, trace
-        
+
     return capsule, trace

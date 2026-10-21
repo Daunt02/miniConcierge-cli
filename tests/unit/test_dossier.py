@@ -1,8 +1,10 @@
 from __future__ import annotations
+
 import pytest
-from pathlib import Path
-from mini_concierge.cli.core.dossier import Dossier
+
 from mini_concierge.cli.core.crypto import generate_keypair
+from mini_concierge.cli.core.dossier import Dossier
+
 
 def test_dossier_initialization():
     dossier = Dossier()
@@ -27,18 +29,18 @@ def test_dossier_update_field():
 
 def test_dossier_sign_and_verify(tmp_path):
     dossier = Dossier()
-    
+
     priv_pem, pub_pem = generate_keypair()
     priv_path = tmp_path / "private.pem"
     pub_path = tmp_path / "public.pem"
     priv_path.write_bytes(priv_pem)
     pub_path.write_bytes(pub_pem)
-    
+
     dossier.sign(key_path=str(priv_path))
     assert dossier.signed == "true"
     assert dossier.signature != ""
     assert dossier.manifest_hash != ""
-    
+
     # Verify signature
     results = dossier.verify(public_key_path=str(pub_path))
     assert results["C0_schema_conformance"] is True

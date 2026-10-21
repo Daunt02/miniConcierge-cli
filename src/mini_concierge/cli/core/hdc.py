@@ -1,14 +1,18 @@
-import json
 import hashlib
-from pathlib import Path
+import json
+import os
+import sys
 from datetime import datetime, timezone
-from typing import List, Dict, Tuple, Optional
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Optional, TextIO
 
-def build_merkle_tree(leaves: List[str]) -> Tuple[str, List[List[str]]]:
+
+def build_merkle_tree(leaves: list[str]) -> tuple[str, list[list[str]]]:
     """Builds a binary Merkle tree from leaf hashes. Returns (root_hash, levels)."""
     if not leaves:
         return "0" * 64, []
-    
+
     current_level = list(leaves)
     levels = [current_level]
     while len(current_level) > 1:
@@ -23,12 +27,12 @@ def build_merkle_tree(leaves: List[str]) -> Tuple[str, List[List[str]]]:
     return current_level[0], levels
 
 
-def get_merkle_proof(leaves: List[str], leaf_index: int) -> List[Dict[str, str]]:
+def get_merkle_proof(leaves: list[str], leaf_index: int) -> list[dict[str, str]]:
     """Generates Merkle inclusion proof for a leaf index."""
     _, levels = build_merkle_tree(leaves)
     if not levels or leaf_index >= len(leaves):
         return []
-    
+
     proof = []
     idx = leaf_index
     for level in levels[:-1]:
@@ -41,16 +45,15 @@ def get_merkle_proof(leaves: List[str], leaf_index: int) -> List[Dict[str, str]]
     return proof
 
 
-import os
-import sys
+
 
 class FileLock:
     """A cross-platform file lock for concurrency control."""
     def __init__(self, file_path: Path):
         self.lock_path = file_path.with_suffix(file_path.suffix + ".lock")
-        self.fd = None
+        self.fd: Optional[TextIO] = None
 
-    def __enter__(self):
+    def __enter__(self) -> "FileLock":
         self.fd = open(self.lock_path, "w")
         if sys.platform == "win32":
             import msvcrt
@@ -66,7 +69,12 @@ class FileLock:
                 pass
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: Optional[type[BaseException]],
+        exc_val: Optional[BaseException],
+        exc_tb: Optional[TracebackType],
+    ) -> None:
         if self.fd:
             if sys.platform == "win32":
                 import msvcrt
@@ -98,18 +106,18 @@ class ChronologicalLedger:
         self.ledger_path = Path(ledger_path)
         self.blocks_dir = self.ledger_path.parent / (self.ledger_path.stem + "_blocks")
         self.manifest_path = self.ledger_path.parent / (self.ledger_path.stem + "_manifest.json")
-        
+
         self.blocks_dir.mkdir(parents=True, exist_ok=True)
-        
+
         from mini_concierge.cli.core.vector_store import HdcVectorStore
         self.vector_store = HdcVectorStore(
             db_path=str(self.ledger_path.parent / (self.ledger_path.stem + "_vector_store.db"))
         )
-        
+
         with FileLock(self.manifest_path):
             # Initialize if neither legacy nor federated exists
             if not any(self.blocks_dir.glob("block_*.json")) and not self.ledger_path.exists():
-                genesis = {
+                genesis: dict[str, Any] = {
                     "block_index": 0,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "event_type": "GENESIS",
@@ -126,14 +134,14 @@ class ChronologicalLedger:
                 # Auto-migrate legacy to federated
                 self._migrate_legacy_to_federated()
 
-    def _append_to_frontier(self, frontier: List[str], leaf_hash: str) -> List[str]:
+    def _append_to_frontier(self, frontier: list[Optional[str]], leaf_hash: str) -> list[Optional[str]]:
         new_frontier = list(frontier)
         carry = leaf_hash
         level = 0
         while level < len(new_frontier):
-            if new_frontier[level] is not None:
-                left = new_frontier[level]
-                combined = (left + carry).encode("utf-8")
+            slot = new_frontier[level]
+            if slot is not None:
+                combined = (slot + carry).encode("utf-8")
                 carry = hashlib.sha256(combined).hexdigest()
                 new_frontier[level] = None
                 level += 1
@@ -143,22 +151,23 @@ class ChronologicalLedger:
         new_frontier.append(carry)
         return new_frontier
 
-    def _compute_frontier_root(self, frontier: List[str]) -> str:
+    def _compute_frontier_root(self, frontier: list[Optional[str]]) -> str:
         active_nodes = [node for node in frontier if node is not None]
         if not active_nodes:
             return "0" * 64
-        current = None
+        current: Optional[str] = None
         for node in active_nodes:
             if current is None:
                 current = node
             else:
                 combined = (node + current).encode("utf-8")
                 current = hashlib.sha256(combined).hexdigest()
+        assert current is not None
         return current
 
-    def _migrate_legacy_to_federated(self):
+    def _migrate_legacy_to_federated(self) -> None:
         try:
-            with open(self.ledger_path, 'r', encoding='utf-8') as f:
+            with open(self.ledger_path, encoding='utf-8') as f:
                 chain = json.load(f)
             # Clear old block files
             for bf in self.blocks_dir.glob("block_*.json"):
@@ -171,54 +180,68 @@ class ChronologicalLedger:
             if chain:
                 last_block = chain[-1]
                 # Reconstruct frontier incrementally
-                frontier = []
+                frontier: list[Optional[str]] = []
                 for b in chain:
                     frontier = self._append_to_frontier(frontier, b["block_hash"])
                 self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
         except Exception:
             pass
 
-    def _read_ledger(self) -> List[Dict]:
-        with FileLock(self.manifest_path):
-            block_files = sorted(self.blocks_dir.glob("block_*.json"))
-            
-            # If legacy ledger exists, verify if it differs from the federated blocks
-            if self.ledger_path.exists():
-                try:
-                    with open(self.ledger_path, 'r', encoding='utf-8') as f:
-                        legacy_chain = json.load(f)
-                    
-                    mismatch = False
-                    if len(legacy_chain) != len(block_files):
-                        mismatch = True
-                    else:
-                        for i, block in enumerate(legacy_chain):
-                            # Load federated block for exact dictionary comparison
-                            with open(block_files[i], 'r', encoding='utf-8') as f_fb:
-                                fb_block = json.load(f_fb)
-                            if block != fb_block:
-                                mismatch = True
-                                break
-                    
-                    if mismatch:
-                        self._migrate_legacy_to_federated()
-                        block_files = sorted(self.blocks_dir.glob("block_*.json"))
-                except Exception:
-                    pass
-                    
-            if not block_files:
-                # Fallback to legacy if present
-                if self.ledger_path.exists():
+    def _read_ledger_unlocked(self) -> list[dict[str, Any]]:
+        """Read the ledger chain. Caller MUST hold FileLock(self.manifest_path).
+
+        Split out by DEADLOCK-FIX-001: record_execution() already holds the
+        manifest lock; re-acquiring it here self-deadlocks (fcntl.flock locks
+        are per open-file-description, so the same process blocks on itself).
+        """
+        block_files = sorted(self.blocks_dir.glob("block_*.json"))
+
+        # If legacy ledger exists, verify if it differs from the federated blocks
+        if self.ledger_path.exists():
+            try:
+                with open(self.ledger_path, encoding='utf-8') as f:
+                    legacy_chain = json.load(f)
+
+                mismatch = False
+                if len(legacy_chain) != len(block_files):
+                    mismatch = True
+                else:
+                    for i, block in enumerate(legacy_chain):
+                        # Load federated block for exact dictionary comparison
+                        with open(block_files[i], encoding='utf-8') as f_fb:
+                            fb_block = json.load(f_fb)
+                        if block != fb_block:
+                            mismatch = True
+                            break
+
+                if mismatch:
                     self._migrate_legacy_to_federated()
                     block_files = sorted(self.blocks_dir.glob("block_*.json"))
-            
-            chain = []
-            for bf in block_files:
-                with open(bf, 'r', encoding='utf-8') as f:
-                    chain.append(json.load(f))
-            return chain
+            except Exception:
+                pass
 
-    def _write_block(self, block: Dict):
+        if not block_files:
+            # Fallback to legacy if present
+            if self.ledger_path.exists():
+                self._migrate_legacy_to_federated()
+                block_files = sorted(self.blocks_dir.glob("block_*.json"))
+
+        chain: list[dict[str, Any]] = []
+        for bf in block_files:
+            with open(bf, encoding='utf-8') as f:
+                chain.append(json.load(f))
+        return chain
+
+
+    def _read_ledger(self) -> list[dict[str, Any]]:
+        """Locked variant for callers that do not hold the manifest lock."""
+        with FileLock(self.manifest_path):
+            return self._read_ledger_unlocked()
+    def list_blocks(self) -> list[dict[str, Any]]:
+        """Return all ledger blocks in chain order (public accessor)."""
+        return self._read_ledger()
+
+    def _write_block(self, block: dict[str, Any]) -> None:
         filename = f"block_{block['block_index']:06d}_{block['block_hash']}.json"
         with open(self.blocks_dir / filename, 'w', encoding='utf-8') as f:
             json.dump(block, f, indent=2)
@@ -227,13 +250,13 @@ class ChronologicalLedger:
         except Exception:
             pass
 
-    def _write_manifest(self, height: int, last_hash: str, merkle_root: str, frontier: Optional[List[str]] = None):
+    def _write_manifest(self, height: int, last_hash: str, merkle_root: str, frontier: Optional[list[Optional[str]]] = None) -> None:
         if frontier is None:
             # Reconstruct from chain
             block_files = sorted(self.blocks_dir.glob("block_*.json"))
             frontier = []
             for bf in block_files:
-                with open(bf, 'r', encoding='utf-8') as f:
+                with open(bf, encoding='utf-8') as f:
                     b = json.load(f)
                 frontier = self._append_to_frontier(frontier, b["block_hash"])
 
@@ -247,17 +270,17 @@ class ChronologicalLedger:
         with open(self.manifest_path, 'w', encoding='utf-8') as f:
             json.dump(manifest, f, indent=2)
 
-    def _write_legacy_json(self, chain: List[Dict]):
+    def _write_legacy_json(self, chain: list[dict[str, Any]]) -> None:
         with open(self.ledger_path, 'w', encoding='utf-8') as f:
             json.dump(chain, f, indent=2)
 
-    def _compute_block_hash(self, block: Dict) -> str:
+    def _compute_block_hash(self, block: dict[str, Any]) -> str:
         # Hash all fields except block_hash and merkle_root
-        block_copy = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
+        block_copy: dict[str, Any] = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
         block_bytes = json.dumps(block_copy, sort_keys=True).encode('utf-8')
         return hashlib.sha256(block_bytes).hexdigest()
 
-    def record_execution(self, tubz_path: str, drifts: Dict[str, str], event_log_hash: str | None = None, drift_points: list | None = None):
+    def record_execution(self, tubz_path: str, drifts: dict[str, str], event_log_hash: Optional[str] = None, drift_points: Optional[list[Any]] = None) -> None:
         """
         Records the intercepted state drifts of an HVM execution into the ledger.
 
@@ -268,11 +291,11 @@ class ChronologicalLedger:
               classification instead of opaque drift records.
         """
         with FileLock(self.manifest_path):
-            chain = self._read_ledger()
+            chain = self._read_ledger_unlocked()
             last_block = chain[-1]
 
             # Only store metadata (sizes and hash), not raw strings, to prevent bloat
-            drift_metadata = {}
+            drift_metadata: dict[str, dict[str, Any]] = {}
             for filepath, content in drifts.items():
                 drift_metadata[filepath] = {
                     "size_bytes": len(content),
@@ -280,7 +303,7 @@ class ChronologicalLedger:
                 }
 
             # Typed drift classification (MC-050) when provided.
-            typed_drifts = []
+            typed_drifts: list[dict[str, Any]] = []
             if drift_points:
                 for dp in drift_points:
                     typed_drifts.append(dp.model_dump(mode="json") if hasattr(dp, "model_dump") else dict(dp))
@@ -303,26 +326,26 @@ class ChronologicalLedger:
                     }
                 }
             }
-            
+
             # Compute block hash
             new_block["block_hash"] = self._compute_block_hash(new_block)
-            
+
             # Read frontier from manifest
-            frontier = []
+            frontier: list[Optional[str]] = []
             if self.manifest_path.exists():
                 try:
-                    with open(self.manifest_path, 'r', encoding='utf-8') as f:
+                    with open(self.manifest_path, encoding='utf-8') as f:
                         m = json.load(f)
                     frontier = m.get("frontier", [])
                 except Exception:
                     pass
-            
+
             # O(log N) Incremental update of the frontier
             new_frontier = self._append_to_frontier(frontier, new_block["block_hash"])
-            
+
             # Compute Merkle Root incrementally from frontier
             root = self._compute_frontier_root(new_frontier)
-            
+
             # Fallback check to ensure 100% cryptographic parity with build_merkle_tree
             block_hashes = [b["block_hash"] for b in chain] + [new_block["block_hash"]]
             full_tree_root, _ = build_merkle_tree(block_hashes)
@@ -330,64 +353,64 @@ class ChronologicalLedger:
                 root = full_tree_root  # Ensure absolute parity
 
             new_block["merkle_root"] = root
-            
+
             # Write to federated blocks and update manifest
             self._write_block(new_block)
             self._write_manifest(len(block_hashes), new_block["block_hash"], root, frontier=new_frontier)
-            
+
             # Sync to legacy JSON
             chain.append(new_block)
             self._write_legacy_json(chain)
-        
+
     def verify_chain(self) -> bool:
         """
         Cryptographically verifies the entire HDC ledger chain including Merkle root.
         """
         chain = self._read_ledger()
-        
+
         block_hashes = []
         for i in range(len(chain)):
             current = chain[i]
             block_hashes.append(current["block_hash"])
-            
+
             # Verify self hash
             if current["block_hash"] != self._compute_block_hash(current):
                 raise PermissionError(f"HDC INTEGRITY FAULT: Block {current['block_index']} hash is invalid!")
-                
+
             if i > 0:
                 prev = chain[i-1]
                 if current["prev_hash"] != prev["block_hash"]:
                     raise PermissionError(f"HDC INTEGRITY FAULT: Block {current['block_index']} prev_hash mismatch!")
-                    
+
         # Verify Merkle Root
         root, _ = build_merkle_tree(block_hashes)
         if chain[-1].get("merkle_root") and chain[-1]["merkle_root"] != root:
              raise PermissionError("HDC INTEGRITY FAULT: Merkle Root mismatch!")
-             
+
         return True
 
-    def get_proof(self, target_id: str) -> Optional[Tuple[str, List[Dict[str, str]]]]:
+    def get_proof(self, target_id: str) -> Optional[tuple[str, list[dict[str, str]]]]:
         """Generates Merkle proof for target block index or source name."""
         chain = self._read_ledger()
         block_hashes = [b["block_hash"] for b in chain]
-        
+
         target_idx = None
         # Try to find by block index
         if target_id.isdigit():
             idx = int(target_id)
             if idx < len(chain):
                 target_idx = idx
-        
+
         if target_idx is None:
             # Try to find by tubz_source name or block hash
             for i, b in enumerate(chain):
                 if b["block_hash"] == target_id or b.get("metadata", {}).get("tubz_source") == target_id:
                     target_idx = i
                     break
-                    
+
         if target_idx is None:
             return None
-            
+
         root, _ = build_merkle_tree(block_hashes)
         proof = get_merkle_proof(block_hashes, target_idx)
         return root, proof

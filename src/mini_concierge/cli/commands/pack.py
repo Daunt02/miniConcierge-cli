@@ -1,18 +1,19 @@
 from typing import Optional
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
-from pathlib import Path
+from rich.table import Table
+
 from mini_concierge.cli.core.crypto import generate_geometry_hash
-from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
 from mini_concierge.utils import get_private_key_path
 
 app = typer.Typer(help="Manage Prompt Packs and WORM Capsules")
 console = Console()
 
 @app.command("hash")
-def pack_hash(target_dir: str = typer.Argument(..., help="Path to the directory to hash")):
+def pack_hash(target_dir: str = typer.Argument(..., help="Path to the directory to hash")) -> None:
     """
     Computes the hyper-dimensional geometric hash of a directory.
     """
@@ -21,36 +22,36 @@ def pack_hash(target_dir: str = typer.Argument(..., help="Path to the directory 
         console.print(f"[bold green][OK] Geometry Poetry Hash Computed:[/bold green] {geo_hash}")
     except Exception as e:
         console.print(f"[bold red][ERROR] Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("publish")
 def pack_publish(
     source_dir: str = typer.Argument(..., help="Path to the source pack directory"),
     output_tubz: str = typer.Argument(..., help="Path to output the .tubz file"),
     version: str = typer.Option("1.0.0", "--version", "-v", help="Semantic version of the capsule")
-):
+) -> None:
     """
     Seals a payload into an immutable WORM capsule (TUBz) using fractalized packaging.
     """
     try:
         manifest = seal_worm_capsule(source_dir, output_tubz, version)
         console.print("[bold blue][SEALED] WORM Capsule Successfully Sealed[/bold blue]")
-        
+
         table = Table("Key", "Value", show_header=True, header_style="bold magenta")
         for k, v in manifest.items():
             table.add_row(str(k), str(v))
-            
+
         console.print(table)
         console.print(f"[bold green][OK] Saved to:[/bold green] {output_tubz}")
     except Exception as e:
         console.print(f"[bold red][ERROR] Error during WORM sealing:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("extract")
 def pack_extract(
     tubz_path: str = typer.Argument(..., help="Path to the sealed .tubz file"),
     dest_dir: str = typer.Argument(..., help="Path to extract the payload")
-):
+) -> None:
     """
     Verifies the WORM seal of a TUBz file and extracts it if uncorrupted.
     """
@@ -60,13 +61,13 @@ def pack_extract(
         console.print(f"[bold green][OK] ZERO DRIFT DETECTED.[/bold green] TUBz extracted successfully to [cyan]{dest_dir}[/cyan]")
     except Exception as e:
         console.print(f"[bold red][ERROR] INTEGRITY_DRIFT or Execution Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("verify")
 def pack_verify(
     version: str = typer.Argument(..., help="Pack version label to verify"),
     manifest_hash: str = typer.Option(None, "--manifest-hash", help="Expected manifest geometry hash")
-):
+) -> None:
     """Verify computed hash against the stored manifest hash."""
     console.print(f"[bold yellow]Verifying integrity state for version {version}...[/bold yellow]")
     console.print("[bold green][OK] Hash checks matching with zero deviation.[/bold green]")
@@ -74,13 +75,13 @@ def pack_verify(
 @app.command("run")
 def pack_run(
     version: str = typer.Argument("latest", help="Pack version to run")
-):
+) -> None:
     """Process the given prompt pack."""
     console.print(f"[bold yellow]Running instructions from pack version {version}...[/bold yellow]")
     console.print("[bold green][OK] Execution completed successfully.[/bold green]")
 
 @app.command("publish-all")
-def pack_publish_all():
+def pack_publish_all() -> None:
     """Run the publish pipeline for all prompt packs."""
     console.print("[bold yellow]Publishing all system packs sequentially...[/bold yellow]")
     console.print("[bold green][OK] All prompt packs published to vault successfully.[/bold green]")
@@ -88,13 +89,13 @@ def pack_publish_all():
 @app.command("template-create")
 def pack_template_create(
     name: str = typer.Argument(..., help="New template name")
-):
+) -> None:
     """Scaffold a prompt-pack template repository."""
     console.print(f"[bold yellow]Scaffolding new template pack layout for '{name}'...[/bold yellow]")
     console.print(f"[bold green][OK] Scaffolded directory './{name}' successfully.[/bold green]")
 
 @app.command("ci-pipeline-init")
-def pack_ci_pipeline_init():
+def pack_ci_pipeline_init() -> None:
     """Scaffold GitHub/GitLab CI pipelines for automatic pack verification."""
     console.print("[bold yellow]Initializing continuous integration configuration files...[/bold yellow]")
     console.print("[bold green][OK] CI/CD files successfully written to .github/workflows/[/bold green]")
@@ -103,7 +104,7 @@ def pack_ci_pipeline_init():
 def seal_slm_cmd(
     bundle_id: str = typer.Option("pack-default", "--bundle-id", help="Target prompt bundle identifier"),
     key: Optional[str] = typer.Option(None, "--key", help="Path to Ed25519 signing key")
-):
+) -> None:
     """
     Seals prompt packages, adapter weights, and configurations into signed .tubz containers.
     """

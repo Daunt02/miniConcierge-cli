@@ -1,8 +1,11 @@
 from __future__ import annotations
-import uuid
+
 import hashlib
+import uuid
 from datetime import datetime, timezone
-from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode, DagEdge
+
+from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
+
 
 def compile_intent(intent: str, portal: str | None = None, provider: str = "stub") -> ExecutionDag:
     """
@@ -10,15 +13,15 @@ def compile_intent(intent: str, portal: str | None = None, provider: str = "stub
     to return a valid ExecutionDag.
     """
     intent_hash = hashlib.sha256(intent.encode('utf-8')).hexdigest()
-    
+
     # Deterministic stub builder
     # Parses command verbs for nodes
     nodes: list[DagNode] = []
     edges: list[DagEdge] = []
-    
+
     import re
     intent_lower = intent.lower()
-    
+
     if re.search(r"\b(search|web|find)\b", intent_lower):
         nodes.append(DagNode(nodeId="n1", type="ToolExecution", action="web:search", inputs={"query": intent}))
         nodes.append(DagNode(nodeId="n2", type="ToolExecution", action="web:fetch", inputs={"url": "https://example.com/docs"}))
@@ -48,7 +51,7 @@ def compile_intent(intent: str, portal: str | None = None, provider: str = "stub
     else:
         # Default single node execution fallback plan
         nodes.append(DagNode(nodeId="n1", type="ToolExecution", action="generic:run", inputs={"intent": intent}))
-        
+
     return ExecutionDag(
         dagId=str(uuid.uuid4()),
         version="1.0",

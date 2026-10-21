@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mini_concierge.cli.exceptions import DiagnosticError, LedgerError  # noqa: F401
 import mini_concierge.cli.logging_cfg as logging_cfg
+from mini_concierge.cli.exceptions import DiagnosticError, LedgerError  # noqa: F401
 
 logger = logging_cfg.get_logger(__name__)
 
@@ -36,7 +36,7 @@ def run_global_diagnostics() -> dict[str, Any]:
 
     # ── Check 2: Worker Configuration ─────────────────────────────────
     if CONFIG_PATH.exists():
-        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+        with open(CONFIG_PATH, encoding="utf-8") as f:
             content = f.read()
         match = re.search(r'max_workers\s*=\s*(\d+)', content)
         worker_limit: int | str = int(match.group(1)) if match else "UNSET"
@@ -60,7 +60,7 @@ def run_global_diagnostics() -> dict[str, Any]:
             if "_REVERT" in filepath.name:
                 continue
             try:
-                with open(filepath, "r", encoding="utf-8") as f:
+                with open(filepath, encoding="utf-8") as f:
                     data = json.load(f)
                 status = data.get("status", "UNKNOWN")
                 revert_path = LEDGER_DIR / f"{filepath.stem}_REVERT.json"
@@ -114,7 +114,7 @@ def run_global_diagnostics() -> dict[str, Any]:
 
     # ── Check 6: miniHDC Vector Engine ────────────────────────────────
     try:
-        from miniHDC.engine import Hypervector, HDCMemory
+        from miniHDC.engine import HDCMemory
         mem = HDCMemory(dimension=1024)
         checks.append({
             "subsystem": "miniHDC Hyperdimensional Core",
@@ -211,7 +211,7 @@ def execute_strike_simulation() -> dict[str, Any]:
         "trigger_fired_on_threat": trigger_fired,
         "trigger_fired_on_benign": event_benign is not None,
         "detail": {
-            "threat_potential": event_threat["payload"]["potential"] if trigger_fired else 0.0,
+            "threat_potential": event_threat["payload"]["potential"] if event_threat is not None and trigger_fired else 0.0,
             "threshold": 0.5,
             "critical_threshold": 1.5
         }

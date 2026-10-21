@@ -58,7 +58,8 @@ fn default_max_wall() -> u64 {
 
 impl PolicyConfig {
     pub fn load_from_file<P: AsRef<Path>>(path: P) -> Result<Self, String> {
-        let content = fs::read_to_string(path).map_err(|e| format!("Failed to read policy file: {}", e))?;
+        let content =
+            fs::read_to_string(path).map_err(|e| format!("Failed to read policy file: {}", e))?;
         toml::from_str(&content).map_err(|e| format!("Failed to parse policy TOML: {}", e))
     }
 
@@ -67,21 +68,54 @@ impl PolicyConfig {
         println!(" miniConcierge C0-C4 Gate and Sandbox Policies              ");
         println!("============================================================");
         println!("Gates:");
-        println!("  C0 Intake Threshold      : {:.2} (Min score for ingestion)", self.gates.c0_threshold);
-        println!("  C1 Integrity Threshold   : {:.2} (Max structural schema deviation)", self.gates.c1_threshold);
-        println!("  C2 Budget Threshold      : {:.2} (Max projected resource usage fraction)", self.gates.c2_threshold);
-        println!("  C3 Execute Threshold     : {:.2} (Min confidence score for sandbox run)", self.gates.c3_threshold);
-        println!("  C4 Finalize Threshold    : {:.2} (Signature integrity verification margin)", self.gates.c4_threshold);
+        println!(
+            "  C0 Intake Threshold      : {:.2} (Min score for ingestion)",
+            self.gates.c0_threshold
+        );
+        println!(
+            "  C1 Integrity Threshold   : {:.2} (Max structural schema deviation)",
+            self.gates.c1_threshold
+        );
+        println!(
+            "  C2 Budget Threshold      : {:.2} (Max projected resource usage fraction)",
+            self.gates.c2_threshold
+        );
+        println!(
+            "  C3 Execute Threshold     : {:.2} (Min confidence score for sandbox run)",
+            self.gates.c3_threshold
+        );
+        println!(
+            "  C4 Finalize Threshold    : {:.2} (Signature integrity verification margin)",
+            self.gates.c4_threshold
+        );
         println!();
         println!("Signing Policy:");
-        println!("  Key Rotation Interval    : {} days", self.signing.key_rotation_days);
-        println!("  Current Key Fingerprint  : '{}'", self.signing.current_key_fingerprint);
-        println!("  Last Rotation Date       : '{}'", self.signing.last_rotation_date);
+        println!(
+            "  Key Rotation Interval    : {} days",
+            self.signing.key_rotation_days
+        );
+        println!(
+            "  Current Key Fingerprint  : '{}'",
+            self.signing.current_key_fingerprint
+        );
+        println!(
+            "  Last Rotation Date       : '{}'",
+            self.signing.last_rotation_date
+        );
         println!();
         println!("Tool Sandbox Policy:");
-        println!("  Max CPU Execution Time   : {} ms", self.sandbox.max_cpu_ms);
-        println!("  Max Memory Allocation    : {} MB", self.sandbox.max_memory_mb);
-        println!("  Max Wall-clock Timeout   : {} sec", self.sandbox.max_wall_time_sec);
+        println!(
+            "  Max CPU Execution Time   : {} ms",
+            self.sandbox.max_cpu_ms
+        );
+        println!(
+            "  Max Memory Allocation    : {} MB",
+            self.sandbox.max_memory_mb
+        );
+        println!(
+            "  Max Wall-clock Timeout   : {} sec",
+            self.sandbox.max_wall_time_sec
+        );
         println!("============================================================");
     }
 }

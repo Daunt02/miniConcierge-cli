@@ -9,8 +9,7 @@ Features implemented:
 """
 
 import hashlib
-import json
-from typing import Dict, Any, List, Optional
+from typing import Any, Optional
 
 
 class MiniSLMVetoAuthority:
@@ -19,7 +18,7 @@ class MiniSLMVetoAuthority:
     def __init__(self, temperature: float = 0.0):
         self.temperature = temperature
 
-    def evaluate_candidates(self, candidates: List[Dict[str, Any]], context: Dict[str, Any]) -> Dict[str, Any]:
+    def evaluate_candidates(self, candidates: list[dict[str, Any]], context: dict[str, Any]) -> dict[str, Any]:
         """Evaluates candidate micro-actions deterministically."""
         scored_candidates = []
         vetoed = []
@@ -61,13 +60,13 @@ class MiniSLMVetoAuthority:
 class SchemaBoundExtractor:
     """Restricts WebAllowed outputs to pre-declared schemas, explicitly logging missing fields."""
 
-    def extract_evidence(self, raw_data: Dict[str, Any], schema_definition: Dict[str, Any]) -> Dict[str, Any]:
+    def extract_evidence(self, raw_data: dict[str, Any], schema_definition: dict[str, Any]) -> dict[str, Any]:
         extracted_fields = {}
         missing_fields = []
 
         required_schema = schema_definition.get("properties", {})
 
-        for field_name, spec in required_schema.items():
+        for field_name, _spec in required_schema.items():
             if field_name in raw_data and raw_data[field_name] is not None:
                 extracted_fields[field_name] = raw_data[field_name]
             else:
@@ -85,11 +84,11 @@ class SnapshotCitationAnchor:
     """Forces macro-level claims to bind cryptographically to specific, immutable WebAllowed artifact snapshots."""
 
     @staticmethod
-    def bind_claim(claim_text: str, snapshot_bytes: bytes, snapshot_id: str) -> Dict[str, Any]:
+    def bind_claim(claim_text: str, snapshot_bytes: bytes, snapshot_id: str) -> dict[str, Any]:
         snapshot_hash = hashlib.sha256(snapshot_bytes).hexdigest()
         claim_hash = hashlib.sha256(claim_text.encode('utf-8')).hexdigest()
 
-        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode('utf-8')).hexdigest()
+        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode()).hexdigest()
 
         return {
             "claim_text": claim_text,
@@ -104,9 +103,9 @@ class SnapshotCitationAnchor:
 class ArtifactLineageGraph:
     """Maintains a continuous, unbreakable graph from seed URL -> snapshot -> extracted table -> final macro claim."""
 
-    def __init__(self):
-        self.nodes: Dict[str, Dict[str, Any]] = {}
-        self.edges: List[Dict[str, str]] = []
+    def __init__(self) -> None:
+        self.nodes: dict[str, dict[str, Any]] = {}
+        self.edges: list[dict[str, str]] = []
 
     def add_artifact(self, artifact_id: str, artifact_type: str, payload_hash: str, parent_id: Optional[str] = None) -> str:
         node_data = {
@@ -122,9 +121,9 @@ class ArtifactLineageGraph:
 
         return artifact_id
 
-    def trace_lineage(self, target_artifact_id: str) -> List[Dict[str, Any]]:
+    def trace_lineage(self, target_artifact_id: str) -> list[dict[str, Any]]:
         path = []
-        curr_id = target_artifact_id
+        curr_id: Optional[str] = target_artifact_id
         visited = set()
 
         while curr_id and curr_id in self.nodes and curr_id not in visited:

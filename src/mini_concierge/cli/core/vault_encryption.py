@@ -5,9 +5,11 @@ import base64
 import json
 import os
 from pathlib import Path
+
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
 from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
 
 DEFAULT_VAULT_PATH = Path("miniconcierge.vault")
@@ -43,7 +45,7 @@ def get_tpm_dek(sealed_path: Path = DEFAULT_SEALED_DEK_PATH) -> bytes:
     dek = os.urandom(32)
     sealed_data = tpm.seal_dek(dek)
     sealed_path.write_bytes(sealed_data)
-    
+
     # Add to gitignore if not present
     gitignore = Path(".gitignore")
     if gitignore.exists():
@@ -54,7 +56,7 @@ def get_tpm_dek(sealed_path: Path = DEFAULT_SEALED_DEK_PATH) -> bytes:
                     f.write(f"\n{sealed_path.name}\n")
         except Exception:
             pass
-            
+
     return dek
 
 
@@ -148,9 +150,10 @@ def load_vault(vault_path: Path = DEFAULT_VAULT_PATH, key: bytes | None = None) 
     try:
         encrypted_bytes = vault_path.read_bytes()
         decrypted_bytes = decrypt_data(encrypted_bytes, decryption_key)
-        return json.loads(decrypted_bytes.decode('utf-8'))
+        data: dict[str, str] = json.loads(decrypted_bytes.decode('utf-8'))
+        return data
     except Exception as e:
-        raise ValueError(f"Vault decryption failed: {e}")
+        raise ValueError(f"Vault decryption failed: {e}") from e
 
 
 def save_vault(data: dict[str, str], vault_path: Path = DEFAULT_VAULT_PATH, key: bytes | None = None) -> None:

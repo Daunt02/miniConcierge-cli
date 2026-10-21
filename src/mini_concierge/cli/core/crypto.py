@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
+import json
 import logging
+import os
 import platform
 import re
-import os
-import stat
 from pathlib import Path
+
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519
+
 from mini_concierge.cli.core.exceptions import IntegrityError
-import json
 
 _log = logging.getLogger(__name__)
 
@@ -127,7 +127,9 @@ def register_keypair(key_id: str, private_pem: bytes, public_pem: bytes, base_di
         f.write(public_pem)
 
     data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    data['keys'][key_id] = {
+    # The registry file may be shared with key_lifecycle's versioned schema
+    # (see tests/conftest.py::setup_keystore); tolerate a missing 'keys' section.
+    data.setdefault('keys', {})[key_id] = {
         'private': str(priv_path.as_posix()),
         'public': str(pub_path.as_posix())
     }
@@ -138,7 +140,7 @@ def register_keypair(key_id: str, private_pem: bytes, public_pem: bytes, base_di
 def set_current_key(key_id: str) -> None:
     _ensure_keystore()
     data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    if key_id not in data['keys']:
+    if key_id not in data.setdefault('keys', {}):
         raise FileNotFoundError(f"Key id {key_id} not found in keystore")
     data['current'] = key_id
     KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
@@ -150,32 +152,36 @@ def get_current_key_id() -> str | None:
 
 
 def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
-    from mini_concierge.cli.core.key_lifecycle import get_current_key_paths, get_version_paths, get_current_version_id, load_registry
-    
+    from mini_concierge.cli.core.key_lifecycle import (
+        get_current_key_paths,
+        get_version_paths,
+        load_registry,
+    )
+
     if key_id is None:
         return get_current_key_paths()
-    
+
     # If key_id is provided, find the active version for that key_id
     registry = load_registry()
     versions = registry.get_versions_for_key_id(key_id)
     if not versions:
         return None, None
-    
+
     # Find the ACTIVE version
     for v in reversed(versions):
         if v.state.value == "ACTIVE":
             return get_version_paths(v.version_id)
-    
+
     # Fallback to latest version
     return get_version_paths(versions[-1].version_id)
 
 
-def get_all_keys() -> dict:
+def get_all_keys() -> dict[str, dict[str, str]]:
     """Return the keystore keys mapping (key_id -> {private, public})."""
-    from mini_concierge.cli.core.key_lifecycle import load_registry, get_version_paths
-    
+    from mini_concierge.cli.core.key_lifecycle import get_version_paths, load_registry
+
     registry = load_registry()
-    result = {}
+    result: dict[str, dict[str, str]] = {}
     for key_id, versions in registry.key_families.items():
         # Get the active version
         for v in reversed(versions):
@@ -330,10 +336,10 @@ def sign_payload_with_version(
     key_path: str | None = None,
 ) -> dict[str, str]:
     """Sign a payload and return signature record with version information.
-    
+
     This is the P0-5 versioned signature function that records which key
     version was used. Enables historical signature verification after rotation.
-    
+
     Returns a dict with:
     {
         "signature": "hex_signature",
@@ -344,11 +350,12 @@ def sign_payload_with_version(
     }
     """
     from datetime import datetime, timezone
+
     from mini_concierge.cli.core.key_lifecycle import (
         get_current_version_id,
         get_version_paths,
     )
-    
+
     # Determine which key version to use
     if not version_id:
         version_id = get_current_version_id()
@@ -357,18 +364,18 @@ def sign_payload_with_version(
                 "No active key version. Generate a keypair first with "
                 "`python -m cli.main keygen generate --key-id <id>`."
             )
-    
+
     # Get the private key for this version
     priv_path, _pub_path = get_version_paths(version_id)
     if not priv_path:
         raise FileNotFoundError(f"Key version {version_id} not found")
-    
+
     # Sign the payload
     signature_hex = sign_payload(payload_bytes, secret=secret, key_path=str(priv_path))
-    
+
     # Compute content hash
     content_hash = hashlib.sha256(payload_bytes).hexdigest()
-    
+
     # Return versioned signature record
     return {
         "signature": signature_hex,
@@ -387,31 +394,31 @@ def verify_payload_with_version(
     secret: str | None = None,
 ) -> bool:
     """Verify a signature using a specific key version.
-    
+
     This enables historical signature verification. You can verify a signature
     made with production-v1 even after rotating to production-v2 and beyond.
-    
+
     Args:
         payload_bytes: The original payload
         signature_hex: The signature in hex format
         key_version: The specific version to verify against (e.g. 'production-v1')
         public_key_path: Optional override path (if not using registry)
         secret: Optional secret (for backward compatibility)
-    
+
     Returns:
         True if signature is valid, False otherwise
     """
     from mini_concierge.cli.core.key_lifecycle import get_version_paths
-    
+
     # First try to resolve from registry
     if not public_key_path:
         _priv_path, pub_path = get_version_paths(key_version)
         public_key_path = str(pub_path) if pub_path else None
-    
+
     if not public_key_path:
         _log.warning(f"Key version {key_version} not found in registry")
         return False
-    
+
     return verify_payload(
         payload_bytes,
         signature_hex,

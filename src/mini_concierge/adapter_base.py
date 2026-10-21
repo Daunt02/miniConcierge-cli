@@ -8,8 +8,8 @@ metadata attributes listed in the design document. The class provides a helper
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
-from typing import Any, Dict, Protocol
+from dataclasses import asdict, dataclass
+from typing import Any, Protocol
 
 
 class AdapterExecuteProtocol(Protocol):
@@ -21,7 +21,7 @@ class AdapterExecuteProtocol(Protocol):
     ``output_schema``.
     """
 
-    def __call__(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]: ...
+    def __call__(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True)
@@ -37,8 +37,8 @@ class AdapterMetadata:
     version: str
     provider: str
     capabilities: list[str]
-    input_schemas: Dict[str, Any]
-    output_schemas: Dict[str, Any]
+    input_schemas: dict[str, Any]
+    output_schemas: dict[str, Any]
     effect_types: list[str]
     risk_classes: list[str]
     required_permissions: list[str]
@@ -46,7 +46,7 @@ class AdapterMetadata:
     simulation_support: bool
     verification_method: str
 
-    def as_dict(self) -> Dict[str, Any]:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -66,7 +66,7 @@ class AdapterBase:
             raise AttributeError("Adapter subclass must define _metadata")
         return self._metadata
 
-    def execute(self, capability_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def execute(self, capability_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """Execute a capability.
 
         Concrete adapters must override this method.

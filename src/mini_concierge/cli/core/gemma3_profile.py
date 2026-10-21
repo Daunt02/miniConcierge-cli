@@ -9,11 +9,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
 
 # Known Gemma3 model variants and their native context windows.
 # Keyed by canonical model identifier (as reported by the loader).
-GEMMA3_CONTEXT_WINDOWS: Dict[str, int] = {
+GEMMA3_CONTEXT_WINDOWS: dict[str, int] = {
     "gemma-3-1b-it": 8192,
     "gemma-3-4b-it": 8192,
     "gemma-3-12b-it": 8192,
@@ -46,7 +45,7 @@ class Gemma3Profile:
     def is_gemma3(self) -> bool:
         return self.runtime == "gemma3"
 
-    def to_dict(self) -> Dict[str, object]:
+    def to_dict(self) -> dict[str, object]:
         return {
             "runtime": self.runtime,
             "model_id": self.model_id,
@@ -55,7 +54,7 @@ class Gemma3Profile:
         }
 
 
-def _match_model_id(model_id: str) -> Optional[str]:
+def _match_model_id(model_id: str) -> str | None:
     """Return the canonical Gemma3 id if ``model_id`` references a Gemma3 model."""
     norm = model_id.strip().lower()
     for canonical in GEMMA3_CONTEXT_WINDOWS:
@@ -66,7 +65,7 @@ def _match_model_id(model_id: str) -> Optional[str]:
 
 def detect_gemma3_profile(
     model_id: str = "gemma3-1b",
-    model_file: Optional[str] = None,
+    model_file: str | None = None,
 ) -> Gemma3Profile:
     """Detect the Gemma3 runtime profile from a model id and optional file path.
 

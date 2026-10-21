@@ -1,6 +1,8 @@
 import math
+
 import pytest
-from miniHDC.engine import Hypervector, HDCMemory
+
+from miniHDC.engine import HDCMemory, Hypervector
 
 
 def test_hypervector_creation_and_normalization():

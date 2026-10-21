@@ -100,7 +100,7 @@ class SLMAdapter:
         else:
             log.debug("miniSLM: vocabulary hash verified OK (%s)", self.vocab_hash)
 
-    def _load_memory(self):
+    def _load_memory(self) -> None:
         if self.persistence_path.exists():
             try:
                 with open(self.persistence_path, "r", encoding="utf-8") as f:
@@ -111,7 +111,7 @@ class SLMAdapter:
             except Exception:
                 pass
 
-    def _save_memory(self):
+    def _save_memory(self) -> None:
         try:
             self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
             serializable = {}
@@ -157,14 +157,13 @@ class SLMAdapter:
         Idempotent upsert operation.
         """
         start = time.perf_counter()
-        if vector is None and prompt is None:
-            raise ValueError("Either vector or prompt must be provided to insert.")
-
         if vector is not None:
             hv = Hypervector(vector)
-        else:
+        elif prompt is not None:
             raw_bytes = self.encoder.encode(prompt, seed=seed)
             hv = Hypervector(raw_bytes)
+        else:
+            raise ValueError("Either vector or prompt must be provided to insert.")
 
         meta = metadata or {}
         if prompt is not None:
@@ -201,14 +200,13 @@ class SLMAdapter:
         Query(vector/prompt, k, threshold) -> {items, meta}
         """
         start = time.perf_counter()
-        if query_vector is None and prompt is None:
-            raise ValueError("Either query_vector or prompt must be provided to query.")
-
         if query_vector is not None:
             hv = Hypervector(query_vector)
-        else:
+        elif prompt is not None:
             raw_bytes = self.encoder.encode(prompt, seed=seed)
             hv = Hypervector(raw_bytes)
+        else:
+            raise ValueError("Either query_vector or prompt must be provided to query.")
 
 
         candidates = self.memory.query(hv, k=k*2, threshold=threshold)

@@ -9,7 +9,7 @@ This module provides functions to:
 Migration Strategy:
   - Old v1 LogEvent: All fields mixed together (forensics + canonical)
   - New v2 EventEnvelope: Formal boundary (canonical_event + forensic_metadata)
-  
+
   The `extra` field in v1 is NON-AUTHORITATIVE. Any authoritative data stored in
   `extra` MUST be promoted to canonical_payload in migration.
 
@@ -21,7 +21,7 @@ Version Contract:
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from mini_concierge.cli.core.event_log_v2 import (
     EVENTLOG_PROTOCOL_VERSION,
@@ -95,7 +95,7 @@ def migrate_v1_to_v2(raw_v1_event: dict[str, Any]) -> EventEnvelope:
     seq = raw_v1_event.get("seq")
     event_type = raw_v1_event.get("event_type")
     actor = raw_v1_event.get("actor", "Forge")
-    v1_payload_hash = raw_v1_event.get("payload_hash", "")
+    _v1_payload_hash = raw_v1_event.get("payload_hash", "")
     deterministic = raw_v1_event.get("deterministic", True)
     nondeterminism_reason = raw_v1_event.get("nondeterminism_reason")
     event_id = raw_v1_event.get("event_id")

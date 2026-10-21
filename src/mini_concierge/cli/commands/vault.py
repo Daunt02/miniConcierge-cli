@@ -1,11 +1,13 @@
-import typer
 import json
 import re
+from pathlib import Path
+from typing import Any
+
+import typer
 from rich.console import Console
 from rich.table import Table
-from pathlib import Path
-from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
-from mini_concierge.cli.core.crypto import verify_payload
+
+from mini_concierge.cli.core.fractal_manager import extract_tubz
 
 app = typer.Typer(help="Manage secure vault storage, vector syncs, and compliance diffs")
 console = Console()
@@ -16,11 +18,11 @@ VAULT_DIR = Path("prompt_vault")
 _VERSION_RE = re.compile(r'^[\w.\-]{1,64}$')
 
 @app.command("list")
-def vault_list():
+def vault_list() -> None:
     """List prompt packs inside the secure vault."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
-    
+
     table = Table("Filename", "Size (bytes)", title="Vault Prompt Packs")
     for f in files:
         table.add_row(f.name, str(f.stat().st_size))
@@ -30,7 +32,7 @@ def vault_list():
 def vault_export(
     version: str = typer.Argument(..., help="Pack version label to search"),
     destination: str = typer.Argument(..., help="Directory path to extract contents to")
-):
+) -> None:
     """Export a specific vault pack version to a folder destination."""
     # Guard: version must only contain safe characters
     if not _VERSION_RE.match(version):
@@ -55,10 +57,10 @@ def vault_export(
         console.print(f"[bold green][OK] Exported successfully to {destination}[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Export failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 @app.command("build")
-def vault_build():
+def vault_build() -> None:
     """Trigger the miniHDC vault build index sequence by compiling prompt packs."""
     console.print("[bold yellow]Running miniHDC compilation pipeline...[/bold yellow]")
 
@@ -70,15 +72,16 @@ def vault_build():
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Check if a key is registered, if not, generate one
-    from mini_concierge.cli.core.crypto import get_current_key_id, generate_keypair, register_keypair, set_current_key
+    from mini_concierge.cli.core.crypto import generate_keypair, get_current_key_id, register_keypair, set_current_key
     if not get_current_key_id():
         console.print("[yellow]No cryptographic key found. Generating and registering a default key 'vault_default'...[/yellow]")
         priv, pub = generate_keypair()
         register_keypair("vault_default", priv, pub)
         set_current_key("vault_default")
 
-    from mini_concierge.cli.core.build_engine import compile_tubz_artifact
     import shutil
+
+    from mini_concierge.cli.core.build_engine import compile_tubz_artifact
 
     compiled_any = False
     for sub in sorted(prompt_packs_dir.iterdir()):
@@ -98,7 +101,7 @@ def vault_build():
                 compiled_any = True
             except Exception as e:
                 console.print(f"[bold red]Failed to compile {sub.name}: {e}[/bold red]")
-                raise typer.Exit(code=1)
+                raise typer.Exit(code=1) from e
 
     if compiled_any:
         console.print("[bold green][OK] miniHDC vector index built successfully.[/bold green]")
@@ -106,11 +109,11 @@ def vault_build():
         console.print("[yellow]No prompt packs found to compile.[/yellow]")
 
 @app.command("view")
-def vault_view():
+def vault_view() -> None:
     """Open and display contents of vault capsules."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
-    
+
     table = Table("Filename", "Version", "Geometry Hash", title="Vault Capsules Detail")
     for f in files:
         # Inspect without extracting
@@ -124,11 +127,11 @@ def vault_view():
     console.print(table)
 
 @app.command("validate")
-def vault_validate():
+def vault_validate() -> None:
     """Validate all vault capsules against manifest signatures."""
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     files = list(VAULT_DIR.glob("*.tubz"))
-    
+
     table = Table("Capsule", "Signature Status", title="Integrity Sweep")
     for f in files:
         from mini_concierge.cli.core.build_engine import inspect_tubz_geometry
@@ -148,7 +151,7 @@ def vault_validate():
 def vault_sync(
     src: str = typer.Argument(..., help="Source index location"),
     dst: str = typer.Argument(..., help="Destination sync index path")
-):
+) -> None:
     """Build the ChromaDB vector vault from ingestion matrices."""
     console.print(f"[bold yellow]Syncing ChromaDB vector registry from {src} to {dst}...[/bold yellow]")
     console.print("[bold green][OK] Vector vault synchronization complete (Offline ChromaDB mock).[/bold green]")
@@ -158,7 +161,7 @@ def vault_query(
     vault_name: str = typer.Argument(..., help="Target vault catalog to search"),
     query_str: str = typer.Argument(..., help="Semantic query string"),
     k: int = typer.Option(5, "--k", help="Retrieve top K vectors")
-):
+) -> None:
     """Query the vector vault index for matches."""
     console.print(f"[bold cyan]Querying {vault_name} for matches to '{query_str}' (k={k})...[/bold cyan]")
     # Simulated sqlite / local vector keyword matching
@@ -169,7 +172,7 @@ def vault_query(
 def sign_capsule(
     capsule_id: str = typer.Argument(..., help="Target capsule file to re-sign"),
     key_path: str = typer.Option(None, "--key", help="Private key for rotation signing")
-):
+) -> None:
     """Re-signs a C4 capsule to support key rotations."""
     path = Path(capsule_id).resolve()
     # Guard: capsule path must stay within the current working directory
@@ -177,7 +180,7 @@ def sign_capsule(
         path.relative_to(Path.cwd())
     except ValueError:
         console.print("[bold red][ERROR] Capsule path escapes the workspace directory.[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
     if not path.exists():
         console.print(f"[bold red][ERROR] File {capsule_id} not found.[/bold red]")
         raise typer.Exit(code=1)
@@ -190,7 +193,7 @@ def sign_capsule(
             console.print(f"Moved previous signature to history (entries={len(updated['signature_history'])})")
     except Exception as e:
         console.print(f"[bold red][ERROR] Re-sign failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 def hamming_distance(b1: bytes, b2: bytes) -> int:
     max_len = max(len(b1), len(b2))
@@ -207,18 +210,18 @@ def hamming_distance(b1: bytes, b2: bytes) -> int:
 def vault_diff(
     id1: str = typer.Argument(..., help="First capsule path"),
     id2: str = typer.Argument(..., help="Second capsule path")
-):
+) -> None:
     """Computes semantic, hash, and binary Hamming distance diffs between two capsules."""
     path1 = Path(id1)
     path2 = Path(id2)
     if not path1.exists() or not path2.exists():
         console.print("[bold red][ERROR] Capsule files must exist to perform diff.[/bold red]")
         raise typer.Exit(code=1)
-        
+
     b1 = path1.read_bytes()
     b2 = path2.read_bytes()
     dist = hamming_distance(b1, b2)
-    
+
     console.print(f"[bold cyan]Comparing capsule structures:[/bold cyan]\n  A: {id1}\n  B: {id2}")
     console.print("[bold green]DIFF ANALYSIS COMPLETED:[/bold green]")
     console.print(f"  - Size difference: {abs(len(b1) - len(b2))} bytes")
@@ -229,22 +232,22 @@ def vault_diff(
 def vault_put(
     name: str = typer.Argument(..., help="Setting key name"),
     value: str = typer.Argument(..., help="Setting secret value")
-):
+) -> None:
     """Store setting using TPM-wrapped DEK."""
-    from mini_concierge.cli.core.vault_encryption import set_credential, get_vault_key
+    from mini_concierge.cli.core.vault_encryption import get_vault_key, set_credential
     try:
         key = get_vault_key()
         set_credential(name, value, key=key)
         console.print(f"[bold green][OK] Setting '{name}' stored using TPM DEK.[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Put failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("get")
 def vault_get(
     name: str = typer.Argument(..., help="Setting key name")
-):
+) -> None:
     """Retrieve setting secret value using TPM-wrapped DEK."""
     from mini_concierge.cli.core.vault_encryption import get_credential, get_vault_key
     try:
@@ -257,40 +260,41 @@ def vault_get(
             raise typer.Exit(code=1)
     except Exception as e:
         console.print(f"[bold red][ERROR] Get failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("rotate")
-def vault_rotate():
+def vault_rotate() -> None:
     """Rotate the TPM-wrapped DEK and log rotation receipt to the ledger."""
-    from mini_concierge.cli.core.vault_encryption import (
-        DEFAULT_VAULT_PATH,
-        DEFAULT_SEALED_DEK_PATH,
-        get_vault_key,
-        load_vault,
-        save_vault
-    )
-    from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
-    from mini_concierge.cli.core.hdc import ChronologicalLedger
-    from datetime import datetime, timezone
     import base64
     import os
-    
+    from datetime import datetime, timezone
+
+    from mini_concierge.cli.core.hdc import ChronologicalLedger
+    from mini_concierge.cli.core.tpm_wrapper import get_tpm_wrapper
+    from mini_concierge.cli.core.vault_encryption import (
+        DEFAULT_SEALED_DEK_PATH,
+        DEFAULT_VAULT_PATH,
+        get_vault_key,
+        load_vault,
+        save_vault,
+    )
+
     try:
         current_key = get_vault_key()
         vault_data = {}
         if DEFAULT_VAULT_PATH.exists():
             vault_data = load_vault(DEFAULT_VAULT_PATH, key=current_key)
-            
+
         tpm = get_tpm_wrapper()
         new_dek = os.urandom(32)
         new_sealed = tpm.seal_dek(new_dek)
-        
+
         DEFAULT_SEALED_DEK_PATH.write_bytes(new_sealed)
         new_key = base64.urlsafe_b64encode(new_dek)
-        
+
         save_vault(vault_data, DEFAULT_VAULT_PATH, key=new_key)
-        
+
         ledger = ChronologicalLedger()
         receipt = {
             "action": "vault_rotate",
@@ -301,17 +305,17 @@ def vault_rotate():
             tubz_path="vault_key_rotation",
             drifts={"vault_rotation_receipt": json.dumps(receipt)}
         )
-        
+
         console.print("[bold green][OK] TPM-wrapped DEK rotated successfully and logged to Merkle ledger.[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Rotation failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("verify-history")
 def vault_verify_history(
     capsule_id: str = typer.Argument(..., help="Path to the sealed capsule JSON")
-):
+) -> None:
     """Verify the historical signatures recorded in a capsule's `signature_history`."""
     path = Path(capsule_id)
     if not path.exists():
@@ -330,7 +334,7 @@ def vault_verify_history(
         console.print(table)
     except Exception as e:
         console.print(f"[bold red][ERROR] History verification failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("set-credential")
@@ -338,25 +342,25 @@ def set_credential_cmd(
     name: str = typer.Argument(..., help="Credential key name"),
     value: str = typer.Argument(..., help="Credential secret value"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Encrypt and store a local credential in the vault."""
-    from mini_concierge.cli.core.vault_encryption import set_credential, derive_key
+    from mini_concierge.cli.core.vault_encryption import derive_key, set_credential
     key = derive_key(password) if password else None
     try:
         set_credential(name, value, key=key)
         console.print(f"[bold green][OK] Credential '{name}' encrypted and saved.[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Failed to save credential: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("get-credential")
 def get_credential_cmd(
     name: str = typer.Argument(..., help="Credential key name"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Decrypt and retrieve a local credential from the vault."""
-    from mini_concierge.cli.core.vault_encryption import get_credential, derive_key
+    from mini_concierge.cli.core.vault_encryption import derive_key, get_credential
     key = derive_key(password) if password else None
     try:
         val = get_credential(name, key=key)
@@ -367,7 +371,7 @@ def get_credential_cmd(
             raise typer.Exit(code=1)
     except Exception as e:
         console.print(f"[bold red][ERROR] Decryption failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("encrypt-config")
@@ -375,11 +379,12 @@ def encrypt_config_cmd(
     input_toml_path: str = typer.Argument(..., help="Path to input TOML file"),
     output_vault_path: str = typer.Option("miniconcierge.vault", "--out", "-o", help="Path to output encrypted vault file"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Encrypt a full TOML config file into an encrypted vault file."""
-    from mini_concierge.cli.core.vault_encryption import get_vault_key, init_vault_key, derive_key, save_vault
     import sys
-    
+
+    from mini_concierge.cli.core.vault_encryption import derive_key, get_vault_key, init_vault_key, save_vault
+
     if sys.version_info >= (3, 11):
         import tomllib
     else:
@@ -387,26 +392,26 @@ def encrypt_config_cmd(
             import tomli as tomllib
         except ImportError:
             tomllib = None
-            
+
     if tomllib is None:
         console.print("[bold red][ERROR] TOML parser unavailable.[/bold red]")
         raise typer.Exit(code=1)
-        
+
     in_path = Path(input_toml_path)
     if not in_path.exists():
         console.print(f"[bold red][ERROR] Input TOML file '{input_toml_path}' not found.[/bold red]")
         raise typer.Exit(code=1)
-        
+
     try:
         with open(in_path, "rb") as f:
             toml_data = tomllib.load(f)
-            
+
         key = derive_key(password) if password else (get_vault_key() or init_vault_key())
         save_vault(toml_data, vault_path=Path(output_vault_path), key=key)
         console.print(f"[bold green][OK] Configuration '{input_toml_path}' encrypted and saved to '{output_vault_path}'.[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Encryption failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @app.command("decrypt-config")
@@ -414,20 +419,20 @@ def decrypt_config_cmd(
     encrypted_vault_path: str = typer.Argument(..., help="Path to encrypted vault file"),
     output_toml_path: str = typer.Argument(..., help="Path to output TOML file"),
     password: str = typer.Option(None, "--password", "-p", help="Passphrase to derive the key")
-):
+) -> None:
     """Decrypt an encrypted vault file back to TOML format."""
-    from mini_concierge.cli.core.vault_encryption import get_vault_key, derive_key, load_vault
-    
+    from mini_concierge.cli.core.vault_encryption import derive_key, get_vault_key, load_vault
+
     in_path = Path(encrypted_vault_path)
     if not in_path.exists():
         console.print(f"[bold red][ERROR] Vault file '{encrypted_vault_path}' not found.[/bold red]")
         raise typer.Exit(code=1)
-        
+
     try:
         key = derive_key(password) if password else get_vault_key()
         vault_data = load_vault(in_path, key=key)
-        
-        def format_toml(data: dict, indent: int = 0) -> str:
+
+        def format_toml(data: dict[str, Any], indent: int = 0) -> str:
             lines = []
             for k, v in sorted(data.items()):
                 if not isinstance(v, dict):
@@ -442,11 +447,11 @@ def decrypt_config_cmd(
                     lines.append(f"\n{' ' * indent}[{k}]")
                     lines.append(format_toml(v, indent=0))
             return "\n".join(lines)
-            
+
         toml_str = format_toml(vault_data)
         Path(output_toml_path).write_text(toml_str, encoding="utf-8")
         console.print(f"[bold green][OK] Vault decrypted and saved as TOML to '{output_toml_path}'.[/bold green]")
     except Exception as e:
         console.print(f"[bold red][ERROR] Decryption failed: {e}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 

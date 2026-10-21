@@ -6,10 +6,11 @@ Uses the standard library `tomllib` (Python 3.11+) and Pydantic for validation
 from __future__ import annotations
 
 import pathlib
-import tomllib
-from typing import Any, Dict
+from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+import tomllib
+from pydantic import BaseModel, Field
+
 
 # ----------------------------------------------------------------------
 # Configuration model – extend as needed
@@ -27,7 +28,7 @@ class GlobalConfig(BaseModel):
         description="Path to the WORM ledger file.",
     )
     # Example of a nested table – you can add more sections later
-    governance: Dict[str, Any] = Field(
+    governance: dict[str, Any] = Field(
         default_factory=dict,
         description="Arbitrary key‑value store for FSIS / EDFT / FLRT policies.",
     )

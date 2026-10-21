@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any
 
 CONFIDENCE_TOLERANCE = 0.02
 
@@ -29,7 +29,7 @@ class Citation:
     source: str
     confidence: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {"source": self.source, "confidence": self.confidence}
 
 
@@ -62,9 +62,9 @@ def embed_fact(
     return f"{text} {tag}"
 
 
-def extract_facts(text: str) -> list[Dict[str, Any]]:
+def extract_facts(text: str) -> list[dict[str, Any]]:
     """Parse all ``<fact .../>`` tags from a rendered artifact."""
-    facts: list[Dict[str, Any]] = []
+    facts: list[dict[str, Any]] = []
     for m in _FACT_TAG_RE.finditer(text):
         try:
             conf = float(m.group("confidence"))
@@ -97,7 +97,7 @@ def verify_confidence(
     )
 
 
-def extract_confidence_prefix(text: str) -> Optional[float]:
+def extract_confidence_prefix(text: str) -> float | None:
     """Extract the leading ``【c=0.84】`` confidence-prefix value, if present."""
     m = re.match(r"\s*【c=([0-9.]+)】", text)
     if not m:

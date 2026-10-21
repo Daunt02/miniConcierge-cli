@@ -10,7 +10,7 @@ Features implemented:
 import hashlib
 import json
 import os
-from typing import Dict, Any, List, Optional, Callable
+from typing import Any, Callable
 
 
 class AppendOnlyVaultLedger:
@@ -20,36 +20,36 @@ class AppendOnlyVaultLedger:
         self.ledger_file_path = ledger_file_path
         self._ensure_file()
 
-    def _ensure_file(self):
+    def _ensure_file(self) -> None:
         if not os.path.exists(self.ledger_file_path):
-            with open(self.ledger_file_path, "w", encoding="utf-8") as f:
+            with open(self.ledger_file_path, "w", encoding="utf-8") :
                 pass
 
     def get_last_hash(self) -> str:
         if not os.path.exists(self.ledger_file_path) or os.path.getsize(self.ledger_file_path) == 0:
             return "0000000000000000000000000000000000000000000000000000000000000000"
-        
+
         last_line = ""
-        with open(self.ledger_file_path, "r", encoding="utf-8") as f:
+        with open(self.ledger_file_path, encoding="utf-8") as f:
             for line in f:
                 if line.strip():
                     last_line = line.strip()
-        
+
         if not last_line:
             return "0000000000000000000000000000000000000000000000000000000000000000"
-        
+
         try:
             data = json.loads(last_line)
-            return data.get("record_hash", "")
+            return str(data.get("record_hash", ""))
         except Exception:
             return hashlib.sha256(last_line.encode('utf-8')).hexdigest()
 
-    def append_receipt(self, receipt_data: Dict[str, Any]) -> Dict[str, Any]:
+    def append_receipt(self, receipt_data: dict[str, Any]) -> dict[str, Any]:
         prev_hash = self.get_last_hash()
         payload_bytes = json.dumps(receipt_data, sort_keys=True).encode('utf-8')
         payload_hash = hashlib.sha256(payload_bytes).hexdigest()
 
-        chain_input = f"{prev_hash}:{payload_hash}".encode('utf-8')
+        chain_input = f"{prev_hash}:{payload_hash}".encode()
         record_hash = hashlib.sha256(chain_input).hexdigest()
 
         entry = {
@@ -64,14 +64,14 @@ class AppendOnlyVaultLedger:
 
         return entry
 
-    def verify_ledger_integrity(self) -> Dict[str, Any]:
+    def verify_ledger_integrity(self) -> dict[str, Any]:
         if not os.path.exists(self.ledger_file_path):
             return {"valid": True, "count": 0}
 
         count = 0
         expected_prev = "0000000000000000000000000000000000000000000000000000000000000000"
 
-        with open(self.ledger_file_path, "r", encoding="utf-8") as f:
+        with open(self.ledger_file_path, encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue
@@ -93,10 +93,10 @@ class ReplayInvarianceProver:
 
     def prove_invariance(
         self,
-        execution_func: Callable[[Dict[str, Any]], Dict[str, Any]],
-        recorded_inputs: Dict[str, Any],
-        original_outputs: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        execution_func: Callable[[dict[str, Any]], dict[str, Any]],
+        recorded_inputs: dict[str, Any],
+        original_outputs: dict[str, Any]
+    ) -> dict[str, Any]:
         replayed_outputs = execution_func(recorded_inputs)
 
         original_hash = hashlib.sha256(json.dumps(original_outputs, sort_keys=True).encode('utf-8')).hexdigest()
@@ -122,11 +122,11 @@ class CannedReplayEngine:
 
     def run_canned_replay(
         self,
-        test_seed_data: Dict[str, Any],
-        handler: Callable[[Dict[str, Any], float], Dict[str, Any]],
+        test_seed_data: dict[str, Any],
+        handler: Callable[[dict[str, Any], float], dict[str, Any]],
         mock_clock_start: float = 1700000000.0,
         clock_step_sec: float = 0.04
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         results = []
         current_clock = mock_clock_start
 

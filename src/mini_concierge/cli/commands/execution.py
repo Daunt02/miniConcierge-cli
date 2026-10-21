@@ -1,7 +1,8 @@
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
+
 from mini_concierge.cli.core.hvm_engine import execute_sandboxed, get_forensic_trace
 
 app = typer.Typer(
@@ -14,7 +15,7 @@ console = Console()
 def sandbox(
     target: str = typer.Argument(..., help="Path to the ALPOmega script to execute"),
     timeout: int = typer.Option(10, "--timeout", "-t", help="Timeout in seconds")
-):
+) -> None:
     """
     Execute a target script securely within the HVM Sandbox.
     """
@@ -29,32 +30,32 @@ def sandbox(
 @app.command("audit-trail")
 def audit_trail(
     run_id: str = typer.Argument(..., help="The Run ID to inspect")
-):
+) -> None:
     """
     Retrieve and format the forensic trace from the system ledger.
     """
     try:
         trace = get_forensic_trace(run_id)
-        
+
         status = trace.get("status", "UNKNOWN")
         status_color = "green" if status == "COMPLETED" else "red" if status in ("FAILED", "ERROR") else "yellow"
-        
+
         table = Table(title=f"Forensic Trace: {run_id}", show_header=True, header_style="bold magenta")
         table.add_column("Metric")
         table.add_column("Value")
-        
+
         table.add_row("Timestamp", str(trace.get("timestamp")))
         table.add_row("Target", str(trace.get("target")))
         table.add_row("Status", f"[{status_color}]{status}[/{status_color}]")
         table.add_row("Exit Code", str(trace.get("exit_code")))
         table.add_row("Duration", f"{trace.get('duration_sec')}s")
-        
+
         console.print(table)
-        
+
         if trace.get("stdout"):
             console.print(Panel(trace["stdout"], title="STDOUT", border_style="cyan"))
         if trace.get("stderr"):
             console.print(Panel(trace["stderr"], title="STDERR", border_style="red"))
-            
+
     except Exception as e:
         console.print(f"[bold red]Audit Fault:[/bold red] {str(e)}")

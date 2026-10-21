@@ -1,5 +1,6 @@
 """Config loader with env-var overlay and multi-profile support."""
 from __future__ import annotations
+
 import os
 import re
 import sys
@@ -17,7 +18,7 @@ else:
         import tomli as tomllib
     except ImportError:
         # Fallback to a mock/simple parser or standard library representation
-        tomllib = None  # type: ignore
+        tomllib = None
 
 DEFAULT_CONFIG_PATH = Path("miniconcierge.toml")
 
@@ -43,7 +44,7 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
     """Load TOML config and apply env-var overlays. Returns a dict."""
     path = config_path or DEFAULT_CONFIG_PATH
     config: dict[str, Any] = {}
-    
+
     if path.exists() and tomllib is not None:
         try:
             with open(path, "rb") as f:
@@ -71,7 +72,7 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
         config["vault"] = {}
 
     # Load encrypted vault overlay
-    from mini_concierge.cli.core.vault_encryption import load_vault, DEFAULT_VAULT_PATH
+    from mini_concierge.cli.core.vault_encryption import DEFAULT_VAULT_PATH, load_vault
     try:
         vault_data = load_vault(DEFAULT_VAULT_PATH)
         if vault_data:
@@ -106,9 +107,9 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
         if env_var in os.environ:
             val = os.environ[env_var]
         else:
-            legacy_var = _LEGACY_ENV_VAR_MAP.get(key)
-            if legacy_var and legacy_var in os.environ:
-                val = os.environ[legacy_var]
+            legacy_env = _LEGACY_ENV_VAR_MAP.get(key)
+            if legacy_env and legacy_env in os.environ:
+                val = os.environ[legacy_env]
 
         if val is not None:
             if key == "max_workers":

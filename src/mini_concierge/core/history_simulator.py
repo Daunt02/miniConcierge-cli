@@ -14,23 +14,32 @@ can stop it cleanly with Ctrl‑C.
 """
 
 import json
-import time
 import signal
-from pathlib import Path
+import time
 from datetime import datetime, timezone
+from pathlib import Path
+from types import FrameType
+from typing import Any, Optional
+
 import click
 
 from ..utils import data_root
+
+
+# Minimal fallback adapter that returns a placeholder string
+class _FallbackAdapter:
+    def run(self, prompt: str) -> str:
+        return f"[fallback] simulated response for prompt: {prompt}"  # noqa: E501
+
+
 # Attempt to import miniSLM adapter; provide fallback if unavailable
+_SLMAdapterImpl: Any = None
 try:
-    from miniSLM.adapter import SLMAdapter
+    from miniSLM.adapter import SLMAdapter as _RealSLMAdapter
+    _SLMAdapterImpl = _RealSLMAdapter
 except ImportError:  # pragma: no cover
-    SLMAdapter = None  # type: ignore[assignment]
-    # Minimal fallback adapter that returns a placeholder string
-    class _FallbackAdapter:
-        def run(self, prompt: str) -> str:
-            return f"[fallback] simulated response for prompt: {prompt}"  # noqa: E501
-    SLMAdapter = _FallbackAdapter
+    _SLMAdapterImpl = _FallbackAdapter
+SLMAdapter = _SLMAdapterImpl
 
 
 class HistorySimulator:
@@ -48,7 +57,7 @@ class HistorySimulator:
         """
         stop_requested = False
 
-        def _handle_sig(sig, frame):
+        def _handle_sig(sig: int, frame: Optional[FrameType]) -> None:
             nonlocal stop_requested
             stop_requested = True
             click.echo("\n🛑 Received stop signal – exiting simulation loop…")
@@ -90,7 +99,7 @@ class HistorySimulator:
         try:
             return int(path.stem.split("_")[2])
         except (IndexError, ValueError):
-            raise RuntimeError(f"Unable to parse block index from {path.name}")
+            raise RuntimeError(f"Unable to parse block index from {path.name}") from None
 
     def _walk_chain(self, start_path: Path, depth: int) -> list[Path]:
         """Return list of block paths up to ``depth`` ancestors (including start)."""
@@ -133,11 +142,11 @@ class HistorySimulator:
             return payload
         return ""
 
-    def _simulate_one(self, prompt: str, block_index: int) -> dict:
+    def _simulate_one(self, prompt: str, block_index: int) -> dict[str, Any]:
         try:
             generated = self.adapter.run(prompt)
         except Exception as exc:
-            generated = f"❌ miniSLM error: {exc}"  # type: ignore[assignment]
+            generated = f"❌ miniSLM error: {exc}"
         now_iso = datetime.utcnow().replace(tzinfo=timezone.utc).isoformat()
         return {
             "timestamp": now_iso,
@@ -146,7 +155,7 @@ class HistorySimulator:
             "generated_code": generated,
         }
 
-    def _store_result(self, result: dict) -> None:
+    def _store_result(self, result: dict[str, Any]) -> None:
         ts_safe = result["timestamp"].replace(":", "-")
         fname = f"sim_{result['block_index']}_{ts_safe}.json"
         out_path = self.output_dir / fname

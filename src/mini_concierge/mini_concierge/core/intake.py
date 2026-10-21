@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict
+from typing import Any
+
 
 class IntakeV2:
     """Normalizes raw input into schema-valid execution plans (C0-C1)."""
-    
+
     def __init__(self, portal_name: str, intent: str):
         self.portal_name = portal_name
         self.intent = intent
-        self.config: Dict[str, Any] = {}
+        self.config: dict[str, Any] = {}
         self.parse_flags()
 
     def parse_flags(self) -> None:
@@ -40,15 +41,15 @@ class IntakeV2:
             if re.search(pattern, self.intent, re.IGNORECASE):
                 raise ValueError("C0 Security Error: Prompt Injection detected.")
 
-    def build_plan_graph(self) -> Dict[str, Any]:
+    def build_plan_graph(self) -> dict[str, Any]:
         """C1 Check: Build acyclic PlanGraph DAG based on intent."""
         # C0 Ingress Heuristic Check
         self.check_prompt_injection()
-        
+
         # Check C0 configuration before allowing scrape
         if "scrape" in self.intent.lower():
             self.assert_scrape_allowed()
-            
+
         nodes = []
         if self.config.get("ScrapeAllowed"):
             nodes.append({
@@ -66,7 +67,7 @@ class IntakeV2:
                 "task": "scrape:seal",
                 "depends_on": ["n2"]
             })
-            
+
         # Hard limits check
         if len(nodes) > 25:
             raise ValueError("C1 Policy Error: MaxNodes limit (25) exceeded.")
@@ -79,7 +80,7 @@ class IntakeV2:
             "nodes": nodes,
             "topology": "acyclic"
         }
-        
+
         # Emit Config and DAG Hashes
         config_hash = hashlib.sha256(json.dumps(self.config, sort_keys=True).encode()).hexdigest()
         dag_hash = hashlib.sha256(json.dumps(nodes, sort_keys=True).encode()).hexdigest()
@@ -87,14 +88,14 @@ class IntakeV2:
         plan["dag_hash"] = dag_hash
         return plan
 
-    def _validate_dag_structure(self, nodes: list) -> None:
+    def _validate_dag_structure(self, nodes: list[dict[str, Any]]) -> None:
         """Validates acyclicity, max depth <= 3, and max fanout <= 3."""
         if not nodes:
             return
 
-        adj: Dict[str, list] = {n["id"]: [] for n in nodes}
-        in_degree: Dict[str, int] = {n["id"]: 0 for n in nodes}
-        node_lookup = {n["id"]: n for n in nodes}
+        adj: dict[str, list[str]] = {n["id"]: [] for n in nodes}
+        in_degree: dict[str, int] = {n["id"]: 0 for n in nodes}
+        _node_lookup = {n["id"]: n for n in nodes}
 
         for n in nodes:
             for dep in n.get("depends_on", []):
@@ -110,13 +111,13 @@ class IntakeV2:
 
         # Kahn's algorithm / Topological sort & Depth calculation
         queue = [n_id for n_id, deg in in_degree.items() if deg == 0]
-        depth: Dict[str, int] = {n_id: 1 for n_id in in_degree}
+        depth: dict[str, int] = {n_id: 1 for n_id in in_degree}
         visited_count = 0
 
         while queue:
             curr = queue.pop(0)
             visited_count += 1
-            
+
             curr_depth = depth[curr]
             if curr_depth > 3:
                 raise ValueError(f"C1 Policy Error: MaxDepth limit (3) exceeded at node {curr}.")

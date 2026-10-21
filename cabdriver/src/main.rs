@@ -1,17 +1,21 @@
 use clap::{Parser, Subcommand};
 use std::process;
 
-mod manifest;
-mod executor;
-mod receipt;
-mod crypto;
 mod capsule;
-mod policy;
-mod diff;
 mod commands;
+mod crypto;
+mod diff;
+mod executor;
+mod manifest;
+mod policy;
+mod receipt;
 
 #[derive(Parser, Debug)]
-#[command(name = "cabdriver", version = "0.1.0", about = "miniConcierge execution engine and deterministic seal CLI")]
+#[command(
+    name = "cabdriver",
+    version = "0.1.0",
+    about = "miniConcierge execution engine and deterministic seal CLI"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -97,27 +101,30 @@ fn main() {
     let cli = Cli::parse();
 
     let result = match cli.command {
-        Commands::Lint { manifest } => {
-            commands::lint::execute(&manifest)
-        }
-        Commands::Run { manifest, output, key, correlation_id } => {
-            commands::run::execute(&manifest, &output, &key, correlation_id)
-        }
-        Commands::Seal { manifest, receipt, output, pubkey } => {
-            commands::seal::execute(&manifest, &receipt, &output, &pubkey)
-        }
-        Commands::Replay { capsule, pubkey } => {
-            commands::replay::execute(&capsule, &pubkey)
-        }
-        Commands::Diff { capsule_a, capsule_b } => {
-            commands::diff::execute(&capsule_a, &capsule_b)
-        }
-        Commands::Policy { policy_file } => {
-            commands::policy::execute(&policy_file)
-        }
-        Commands::Keygen { private, public, update_policy } => {
-            commands::keygen::execute(&private, &public, update_policy)
-        }
+        Commands::Lint { manifest } => commands::lint::execute(&manifest),
+        Commands::Run {
+            manifest,
+            output,
+            key,
+            correlation_id,
+        } => commands::run::execute(&manifest, &output, &key, correlation_id),
+        Commands::Seal {
+            manifest,
+            receipt,
+            output,
+            pubkey,
+        } => commands::seal::execute(&manifest, &receipt, &output, &pubkey),
+        Commands::Replay { capsule, pubkey } => commands::replay::execute(&capsule, &pubkey),
+        Commands::Diff {
+            capsule_a,
+            capsule_b,
+        } => commands::diff::execute(&capsule_a, &capsule_b),
+        Commands::Policy { policy_file } => commands::policy::execute(&policy_file),
+        Commands::Keygen {
+            private,
+            public,
+            update_policy,
+        } => commands::keygen::execute(&private, &public, update_policy),
     };
 
     if let Err(err) = result {

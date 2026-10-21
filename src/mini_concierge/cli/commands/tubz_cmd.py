@@ -5,23 +5,32 @@ Exposes load-tubz, tubz-lookup, list-tubz, and seal-tubz subcommands.
 
 from __future__ import annotations
 
-import json
 import base64
+import json
 import os
 import uuid
-from typing import Optional
+from typing import Any
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from miniHDC.tubz import write_tubz, read_tubz, MiniHDCStore, TubzHeader
+from miniHDC.tubz import MiniHDCStore, read_tubz, write_tubz
 
 app = typer.Typer(
     help="CabDriver Binary TUBz Asset Management (v2.36)",
     rich_markup_mode="rich",
 )
 console = Console()
+
+
+def _safe_relpath(path: str) -> str:
+    """Return a relative path, falling back to absolute on cross-drive Windows paths."""
+    try:
+        return os.path.relpath(path)
+    except ValueError:
+        # Windows: path and cwd on different drives — relpath is undefined.
+        return os.path.abspath(path)
 
 
 def _format_error(stage: str, code: str, message: str, location: str) -> str:
@@ -53,7 +62,7 @@ def load_tubz(
     # Resolve UUID alias via index file if applicable
     if not os.path.exists(target_path) and os.path.exists(index_file):
         try:
-            with open(index_file, "r") as f:
+            with open(index_file) as f:
                 index_map = json.load(f)
                 if path_or_uuid in index_map:
                     target_path = index_map[path_or_uuid]
@@ -91,7 +100,7 @@ def load_tubz(
     except Exception as e:
         err = _format_error("LOAD_TUBZ", "C5_TUBZ_INTEGRITY_VIOLATION", str(e), target_path)
         console.print(err if json_output else f"[bold red]{err}[/bold red]")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from e
 
 
 @app.command("tubz-lookup")
@@ -135,15 +144,15 @@ def tubz_lookup(
     except KeyError:
         err = _format_error("TUBZ_LOOKUP", "TUBZ_NOT_LOADED", f"Bundle UUID {bundle_uuid} is not loaded", "tubz-lookup")
         console.print(err if json_output else f"[bold red]{err}[/bold red]")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
     except IndexError as ie:
         err = _format_error("TUBZ_LOOKUP", "INDEX_OUT_OF_BOUNDS", str(ie), "tubz-lookup")
         console.print(err if json_output else f"[bold red]{err}[/bold red]")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from ie
     except Exception as e:
         err = _format_error("TUBZ_LOOKUP", "LOOKUP_ERROR", str(e), "tubz-lookup")
         console.print(err if json_output else f"[bold red]{err}[/bold red]")
-        raise typer.Exit(code=3)
+        raise typer.Exit(code=3) from e
 
 
 @app.command("list-tubz")
@@ -185,8 +194,8 @@ def list_tubz(
 def seal_tubz(
     out_path: str = typer.Option(..., "--out", "-o", help="Output path for .tubz file"),
     tick: int = typer.Option(1, "--tick", help="Logical clock tick"),
-    bundle_uuid: Optional[str] = typer.Option(None, "--uuid", help="Custom UUID (default auto-gen)"),
-    envelope_file: Optional[str] = typer.Option(None, "--envelope", help="Envelope JSON path to update tubz_refs"),
+    bundle_uuid: str | None = typer.Option(None, "--uuid", help="Custom UUID (default auto-gen)"),
+    envelope_file: str | None = typer.Option(None, "--envelope", help="Envelope JSON path to update tubz_refs"),
     json_output: bool = typer.Option(False, "--json", help="Emit raw JSON output"),
 ) -> None:
     """
@@ -208,9 +217,12 @@ def seal_tubz(
         store = MiniHDCStore.get_instance()
         store.add_bundle(str(b_uuid), handle)
 
-        ref_entry = {
+        ref_entry: dict[str, Any] = {
             "uuid": str(b_uuid),
-            "relative_path": os.path.relpath(written_path),
+            # relpath raises ValueError on Windows when the tubz file and the
+            # working directory are on different drives (e.g. tmp on C:, repo
+            # on D:); fall back to the absolute path in that case.
+            "relative_path": _safe_relpath(written_path),
             "payload_sha256": handle.header.payload_hash.hex(),
             "signature_fingerprint": handle.header.signature.hex() if handle.header.signature else None,
         }
@@ -235,4 +247,4 @@ def seal_tubz(
     except Exception as e:
         err = _format_error("SEAL_TUBZ", "SEAL_FAILED", str(e), out_path)
         console.print(err if json_output else f"[bold red]{err}[/bold red]")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from e

@@ -1,15 +1,15 @@
 """Continuous Build Engine for sealed TUBz Execution Matrices."""
 from __future__ import annotations
 
-import os
 import json
+import os
 import time
 import zipfile
 from pathlib import Path
 from typing import Any
 
-from mini_concierge.cli.exceptions import SandboxError
 from mini_concierge.cli.core.fractal_manager import seal_worm_capsule
+from mini_concierge.cli.exceptions import SandboxError
 
 DAEMON_PID_FILE = "minibuild_daemon.pid"
 DAEMON_STATE_FILE = ".miniconcierge/minibuild_daemon.json"
@@ -121,7 +121,7 @@ def stop_daemon() -> dict[str, Any]:
     state_info = {"status": "STOPPED", "pid": stopped_pid}
     if state_path.exists():
         try:
-            with open(state_path, "r", encoding="utf-8") as f:
+            with open(state_path, encoding="utf-8") as f:
                 state_info = json.load(f)
             state_info["status"] = "STOPPED"
             state_info["stopped_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -144,7 +144,8 @@ def get_daemon_status() -> dict[str, Any]:
         return {"status": "INACTIVE", "pid": None}
 
     try:
-        with open(state_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        with open(state_path, encoding="utf-8") as f:
+            status: dict[str, Any] = json.load(f)
+            return status
     except Exception:
         return {"status": "ERROR", "pid": pid_path.read_text().strip()}

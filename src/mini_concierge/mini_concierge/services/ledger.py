@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import pathlib
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any
 
-from mini_concierge.utils import console, log_event
+from mini_concierge.mini_concierge.utils import console
 
 
 class Ledger:

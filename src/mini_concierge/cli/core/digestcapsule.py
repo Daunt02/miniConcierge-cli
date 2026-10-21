@@ -1,9 +1,13 @@
 from __future__ import annotations
-import json
+
 import hashlib
+import json
 from datetime import datetime, timezone
-from mini_concierge.cli.core.dag_ir import ExecutionDag
+from typing import Any
+
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
+from mini_concierge.cli.core.dag_ir import ExecutionDag
+
 
 class DigestCapsule:
     @staticmethod
@@ -15,11 +19,11 @@ class DigestCapsule:
         signer_id: str = "default_signer",
         adapter_manifest: dict[str, Any] | None = None,
         environment_fingerprint: dict[str, Any] | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         """
         Formats the terminal immutable DIGESTCAPSULE following system constraints.
         """
-        payload = {
+        payload: dict[str, Any] = {
             "version": "1.0",
             "protocol": "ALPOmega",
             "provenance": ["E", "I", "H"],
@@ -40,21 +44,21 @@ class DigestCapsule:
         # Manifest hash captures the core identity of the execution run
         serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         manifest_hash = hashlib.sha256(serialized.encode('utf-8')).hexdigest()
-        
+
         payload["manifestHash"] = manifest_hash
-        
+
         # Cryptographic seal
         final_serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["signature"] = sign_payload(final_serialized.encode('utf-8'), key_path=key_path)
-        
+
         return payload
 
     @staticmethod
-    def verify_digest_capsule(capsule: dict, public_key_path: str | None = None) -> bool:
+    def verify_digest_capsule(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
         """Verifies the integrity of a sealed Digest Capsule."""
         payload_to_verify = capsule.copy()
         sig = payload_to_verify.pop("signature", "")
-        
+
         serialized = json.dumps(payload_to_verify, sort_keys=True, separators=(',', ':'))
         return verify_payload(serialized.encode('utf-8'), sig, public_key_path=public_key_path)
 
@@ -72,7 +76,7 @@ class ShortDigestCapsule:
         c4_approval_token: str | None = None,
         timestamp: str | None = None,
         signature: str | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         return {
             "capsule_id": f"CAP-SHORT-{hashlib.sha256((dag_id + intent_hash).encode('utf-8')).hexdigest()[:8].upper()}",
             "dagId": dag_id,
@@ -97,10 +101,10 @@ class DossierCapsule:
         c4_approval_token: str | None = None,
         key_path: str | None = None,
         signer_id: str = "default_signer",
-        governance_report: dict | None = None,
+        governance_report: dict[str, Any] | None = None,
         adapter_manifest: dict[str, Any] | None = None,
         environment_fingerprint: dict[str, Any] | None = None
-    ) -> dict:
+    ) -> dict[str, Any]:
         # Standard capsule payload
         payload = DigestCapsule.produce_digest_capsule(
             dag=dag,
@@ -127,18 +131,18 @@ class DossierCapsule:
                 "nodes": [node.dict() if hasattr(node, "dict") else (node.model_dump() if hasattr(node, "model_dump") else (node.to_dict() if hasattr(node, "to_dict") else node)) for node in dag.nodes] if hasattr(dag, "nodes") else []
             }
         })
-        
+
         # Update manifest hash & signature with the full payload
         serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["manifestHash"] = hashlib.sha256(serialized.encode('utf-8')).hexdigest()
-        
+
         # Cryptographic seal
         final_serialized = json.dumps(payload, sort_keys=True, separators=(',', ':'))
         payload["signature"] = sign_payload(final_serialized.encode('utf-8'), key_path=key_path)
         return payload
 
     @staticmethod
-    def verify(capsule: dict, public_key_path: str | None = None) -> bool:
+    def verify(capsule: dict[str, Any], public_key_path: str | None = None) -> bool:
         """Verifies the integrity of a sealed DossierCapsule."""
         return DigestCapsule.verify_digest_capsule(capsule, public_key_path=public_key_path)
 

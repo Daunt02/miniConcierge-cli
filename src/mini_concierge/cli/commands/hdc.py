@@ -2,11 +2,12 @@
 CLI namespace commands for miniHDC (Hyperdimensional Core) operations.
 """
 
+
 import typer
-import json
 from rich.console import Console
 from rich.panel import Panel
-from miniHDC.engine import Hypervector, HDCMemory
+
+from miniHDC.engine import HDCMemory, Hypervector
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -19,7 +20,7 @@ def encode_cmd(
     text: str = typer.Argument(..., help="Text prompt to generate hypervector for"),
     dimension: int = typer.Option(1024, "--dim", "-d", help="Hypervector dimension"),
     seed: int = typer.Option(42, "--seed", "-s", help="Random seed for reproducibility")
-):
+) -> None:
     """
     Generates a normalized hypervector for input text.
     """
@@ -33,7 +34,7 @@ def capacity_cmd(
     items: int = typer.Option(100, "--items", "-n", help="Number of stored records"),
     dimension: int = typer.Option(1024, "--dim", "-d", help="Vector dimension"),
     threshold: float = typer.Option(0.3, "--threshold", "-t", help="Similarity threshold")
-):
+) -> None:
     """
     Calculates upper bound on collision risk per Theorem 1 concentration bounds.
     """
@@ -56,7 +57,7 @@ def capacity_cmd(
 def prime_slm_cmd(
     vector_dim: int = typer.Option(10000, "--vector-dim", help="Hypervector dimension for projection mapping"),
     seed: int = typer.Option(42, "--seed", help="Random seed for deterministic mapping matrix generation")
-):
+) -> None:
     """
     Projects a high-dimensional hypervector into miniSLM continuous embedding space.
     """

@@ -1,13 +1,11 @@
 from pathlib import Path
-import json
 
 from mini_concierge.cli.core.crypto import generate_keypair, sign_payload, verify_payload
 from mini_concierge.cli.core.key_lifecycle import (
-    register_versioned_keypair,
-    set_active_key_version,
     get_current_key_id,
     get_current_key_paths,
-    KEYSTORE_REGISTRY_FILE,
+    register_versioned_keypair,
+    set_active_key_version,
 )
 
 
@@ -15,7 +13,7 @@ def test_key_rotation_and_sign_verify(tmp_path: Path, monkeypatch):
     # Use isolated keystore
     keystore = tmp_path / "keystore_test.json"
     monkeypatch.setattr("mini_concierge.cli.core.key_lifecycle.KEYSTORE_REGISTRY_FILE", keystore)
-    
+
     # Generate a keypair and register using new versioned API
     priv, pub = generate_keypair()
     key_id = "testkey1"

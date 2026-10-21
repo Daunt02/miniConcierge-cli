@@ -5,8 +5,8 @@ for topological DAG plan node dispatch.
 from __future__ import annotations
 
 import threading
-from typing import Any, List, Optional
-from mini_concierge.cli.core.dag_ir import DagNode
+from typing import Any
+
 
 class BusDriverCircularQueue:
     """
@@ -14,7 +14,7 @@ class BusDriverCircularQueue:
     """
     def __init__(self, capacity: int = 1024):
         self.capacity = capacity
-        self.buffer: List[Optional[Any]] = [None] * capacity
+        self.buffer: list[Any | None] = [None] * capacity
         self.head = 0
         self.tail = 0
         self.count = 0
@@ -22,7 +22,7 @@ class BusDriverCircularQueue:
         self.not_empty = threading.Condition(self.lock)
         self.not_full = threading.Condition(self.lock)
 
-    def enqueue(self, item: Any, timeout: Optional[float] = None) -> bool:
+    def enqueue(self, item: Any, timeout: float | None = None) -> bool:
         """
         Enqueues an item into the circular buffer. Blocks if full.
         """
@@ -36,7 +36,7 @@ class BusDriverCircularQueue:
             self.not_empty.notify()
             return True
 
-    def dequeue(self, timeout: Optional[float] = None) -> Optional[Any]:
+    def dequeue(self, timeout: float | None = None) -> Any | None:
         """
         Dequeues an item from the circular buffer. Blocks if empty.
         """

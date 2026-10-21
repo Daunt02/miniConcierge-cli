@@ -11,7 +11,7 @@ Safety-net fix (GBUF Quick-Start):
 from __future__ import annotations
 
 import os
-from typing import Any, Dict
+from typing import Any
 
 from mini_concierge.cli.core.citation import embed_fact
 
@@ -34,7 +34,7 @@ class MiniSLMTranslator:
 
     @staticmethod
     def translate(
-        event: Dict[str, Any],
+        event: dict[str, Any],
         payload_type: str,
         confidence: float = 0.84,
         embed_citation: bool = True,

@@ -5,7 +5,6 @@ Validates the layout hierarchy, panels, and integration with the diagnostics/led
 """
 from __future__ import annotations
 
-import pytest
 from rich.layout import Layout
 
 from mini_concierge.cli.core.dashboard_engine import generate_dashboard_layout
