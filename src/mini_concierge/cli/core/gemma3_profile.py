@@ -67,20 +67,25 @@ def _match_model_id(model_id: str) -> Optional[str]:
 def detect_gemma3_profile(
     model_id: str = "gemma3-1b",
     model_file: Optional[str] = None,
+    loaded: bool = False,
 ) -> Gemma3Profile:
     """Detect the Gemma3 runtime profile from a model id and optional file path.
 
     Args:
         model_id: Model identifier reported by the SLM loader.
         model_file: Optional path to the model file for hash computation.
+        loaded: Whether a model backend is actually loaded. ``runtime="gemma3"``
+            is reported only when ``loaded`` is True; otherwise the profile
+            honestly reports ``runtime="unknown"`` (the id string alone never
+            establishes a loaded runtime).
 
     Returns:
-        A :class:`Gemma3Profile`. If the model is Gemma3, ``runtime`` is
-        ``gemma3`` and ``context_window`` is the native window; otherwise the
-        profile reports ``runtime=unknown`` with the default window.
+        A :class:`Gemma3Profile`. If the model is Gemma3 and loaded,
+        ``runtime`` is ``gemma3`` and ``context_window`` is the native window;
+        otherwise the profile reports ``runtime=unknown``.
     """
     canonical = _match_model_id(model_id)
-    if canonical is None:
+    if canonical is None or not loaded:
         return Gemma3Profile(runtime="unknown", model_id=model_id)
 
     file_hash = ""

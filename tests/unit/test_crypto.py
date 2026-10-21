@@ -71,9 +71,11 @@ def _write_temp_keypair(tmp_path: Path) -> tuple[Path, Path]:
     from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key
 
     private_pem, public_pem = generate_keypair()
-    key_dir = register_keypair("testkey1", private_pem, public_pem, base_dir=tmp_path)
+    # Register into the fixture-provided keystore (no base_dir) so the key
+    # lands in the same versioned registry that sign_payload reads.
+    version_dir = register_keypair("testkey1", private_pem, public_pem)
     set_current_key("testkey1")
-    return key_dir / "private.pem", key_dir / "public.pem"
+    return version_dir / "private.pem", version_dir / "public.pem"
 
 
 def test_sign_payload_returns_hex_string(tmp_path: Path):
@@ -158,3 +160,51 @@ def test_env_based_signing_and_verification(monkeypatch):
     assert verify_signature(payload, sig) is True
     assert verify_signature(b"different payload", sig) is False
 
+
+
+def test_register_keypair_base_dir_redirect_is_thread_safe(tmp_path):
+    """register_keypair(..., base_dir=...) must not leak its env redirect.
+
+    The override window is held under a reentrant guard: concurrent
+    readers either see the outer override or the redirected base, never a
+    torn state, and the previous value is always restored.
+    """
+    import threading
+    from mini_concierge.cli.core import crypto
+    from mini_concierge.cli.core import key_lifecycle as kl
+    from mini_concierge.cli.core.crypto import generate_keypair, register_keypair
+
+    other_base = tmp_path / "other"
+    other_base.mkdir()
+    private_pem, public_pem = generate_keypair()
+    errors: list = []
+
+    def reader():
+        try:
+            for _ in range(100):
+                base = kl.resolve_keystore_base()
+                assert str(base).endswith("other") or "tmp" in str(base) or ".miniconcierge" in str(base)
+        except AssertionError as e:  # pragma: no cover
+            errors.append(e)
+
+    def writer():
+        try:
+            for _ in range(10):
+                register_keypair("conckey", private_pem, public_pem, base_dir=other_base)
+        except Exception as e:  # pragma: no cover
+            errors.append(e)
+
+    import os as _os
+    _os.environ["MINICONCIERGE_KEYSTORE"] = "/tmp/ks-outer-guard-test"
+    try:
+        threads = [threading.Thread(target=reader) for _ in range(3)]
+        threads.append(threading.Thread(target=writer))
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=60)
+    finally:
+        _os.environ.pop("MINICONCIERGE_KEYSTORE", None)
+
+    assert not errors
+    assert "MINICONCIERGE_KEYSTORE" not in _os.environ

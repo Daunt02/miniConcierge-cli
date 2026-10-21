@@ -38,11 +38,25 @@ class BoundaryIsolationEnforcer:
     def validate_action(action_type: str, boundary: BoundaryType) -> Dict[str, Any]:
         web_epistemic_actions = {"FETCH_URL", "EXTRACT_TABLE", "SCRAPE_TEXT", "SEARCH_WEB", "PARSE_HTML"}
         tools_causal_actions = {"WRITE_FILE", "EXEC_COMMAND", "MUTATE_DB", "TRANSACT_FUNDS", "SEND_API"}
+        known_actions = web_epistemic_actions | tools_causal_actions
+
+        # Deny-by-default: unknown action types are never allowed.
+        if action_type not in known_actions:
+            return {
+                "allowed": False,
+                "reason": f"Denied: unknown action type '{action_type}' (deny-by-default)."
+            }
 
         if boundary == BoundaryType.WEB_ALLOWED and action_type in tools_causal_actions:
             return {
                 "allowed": False,
                 "reason": f"Violation: Causal action '{action_type}' prohibited in WebAllowed epistemic boundary."
+            }
+
+        if boundary == BoundaryType.WEB_ALLOWED and action_type in web_epistemic_actions:
+            return {
+                "allowed": True,
+                "reason": f"Epistemic action '{action_type}' within WebAllowed boundary."
             }
 
         if boundary == BoundaryType.TOOLS_ALLOWED and action_type in web_epistemic_actions:
@@ -52,9 +66,29 @@ class BoundaryIsolationEnforcer:
                 "reason": f"Epistemic action '{action_type}' within ToolsAllowed domain."
             }
 
+        if boundary == BoundaryType.TOOLS_ALLOWED and action_type in tools_causal_actions:
+            return {
+                "allowed": True,
+                "reason": f"Causal action '{action_type}' within ToolsAllowed domain."
+            }
+
+        if boundary == BoundaryType.READ_ONLY:
+            # Read-only boundary: epistemic reads allowed, all causal denied.
+            if action_type in tools_causal_actions:
+                return {
+                    "allowed": False,
+                    "reason": f"Violation: Causal action '{action_type}' prohibited in ReadOnly boundary."
+                }
+            return {
+                "allowed": True,
+                "reason": f"Epistemic action '{action_type}' within ReadOnly boundary."
+            }
+
+        # BoundaryType.NONE and anything else: deny everything. A boundary of
+        # NONE grants no authority; fail closed.
         return {
-            "allowed": True,
-            "reason": f"Action '{action_type}' complies with boundary '{boundary.value}'."
+            "allowed": False,
+            "reason": f"Denied: action '{action_type}' not permitted under boundary '{boundary.value}'."
         }
 
 
@@ -89,39 +123,68 @@ class S0ContractEnforcer:
 
 
 class PortalHandleActuator:
-    """Treats intake strings like FLRT.Kairos.SalesAssist... as executable contracts setting governance ceilings."""
+    """Parses intake handle strings like FLRT.Kairos.SalesAssist... into structural
+    metadata. Parsed ceilings/boundaries from an UNAUTHENTICATED string are capped
+    at C2_SIMULATION / READ_ONLY and labeled simulation-only: a caller-supplied
+    string can never self-grant real authority. Higher ceilings require an explicit
+    authenticated authority attestation (authority=...).
+    """
 
-    def parse_handle(self, handle_string: str) -> Dict[str, Any]:
+    # Ceilings this actuator may grant without authenticated attestation.
+    _UNAUTHENTICATED_MAX_CEILING = GovernanceCeiling.C2_SIMULATION
+    _UNAUTHENTICATED_BOUNDARY = BoundaryType.READ_ONLY
+
+    def parse_handle(
+        self,
+        handle_string: str,
+        authority: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
         parts = handle_string.split(".")
-        if len(parts) < 2:
+        domain = parts[0].upper() if parts else "DEFAULT"
+        mode = parts[1].upper() if len(parts) >= 2 else "STANDARD"
+
+        if authority is not None:
+            ceiling = self._coerce_ceiling(authority.get("ceiling"))
+            boundary = self._coerce_boundary(authority.get("boundary"))
+            attested_by = authority.get("attested_by", "unknown")
             return {
                 "handle": handle_string,
-                "domain": "default",
-                "mode": "standard",
-                "max_ceiling": GovernanceCeiling.C2_SIMULATION,
-                "boundary": BoundaryType.WEB_ALLOWED
+                "domain": domain,
+                "mode": mode,
+                "max_ceiling": ceiling,
+                "boundary": boundary,
+                "authority": f"authenticated:{attested_by}",
+                "simulation_only": False,
             }
 
-        domain = parts[0].upper()
-        mode = parts[1].upper()
-
-        if "ADMIN" in mode or "TRANSACT" in mode or "EXEC" in mode:
-            ceiling = GovernanceCeiling.C4_SEALED
-            boundary = BoundaryType.TOOLS_ALLOWED
-        elif "SALES" in mode or "KAIROS" in mode:
-            ceiling = GovernanceCeiling.C3_EPISTEMIC
-            boundary = BoundaryType.WEB_ALLOWED
-        else:
-            ceiling = GovernanceCeiling.C2_SIMULATION
-            boundary = BoundaryType.READ_ONLY
-
+        # Unauthenticated: structural parse only, capped, labeled simulation-only.
         return {
             "handle": handle_string,
             "domain": domain,
             "mode": mode,
-            "max_ceiling": ceiling,
-            "boundary": boundary
+            "max_ceiling": self._UNAUTHENTICATED_MAX_CEILING,
+            "boundary": self._UNAUTHENTICATED_BOUNDARY,
+            "authority": "unauthenticated",
+            "simulation_only": True,
         }
+
+    @staticmethod
+    def _coerce_ceiling(value: Any) -> GovernanceCeiling:
+        if isinstance(value, GovernanceCeiling):
+            return value
+        try:
+            return GovernanceCeiling(str(value))
+        except ValueError:
+            return GovernanceCeiling.C2_SIMULATION
+
+    @staticmethod
+    def _coerce_boundary(value: Any) -> BoundaryType:
+        if isinstance(value, BoundaryType):
+            return value
+        try:
+            return BoundaryType(str(value))
+        except ValueError:
+            return BoundaryType.READ_ONLY
 
 
 class IdempotencyRollbackManager:

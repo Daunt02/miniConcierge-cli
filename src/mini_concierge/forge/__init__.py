@@ -6,10 +6,10 @@ from .adapter_contract import ForgeAdapter, AdapterCapabilityRegistry, validate_
 from .planner import ForgePlanner
 from .deliverable import DeliverableCompiler
 from .materializers import (
-    CsvAdapter, TsvAdapter, JsonAdapter, JsonlAdapter, YamlAdapter, XmlAdapter, SqlAdapterForge,
+    CsvAdapter, TsvAdapter, JsonAdapter, JsonlAdapter, YamlAdapter, XmlAdapter, SqlAdapterForge, SqliteAdapter,
     MarkdownAdapter, HtmlAdapter, XlsxAdapter, PdfAdapter, DocxAdapter, PptxAdapter,
-    SvgAdapter, PngAdapter, JpegAdapter, WebpAdapter,
-    WavAdapter, Mp4Adapter, WebmAdapter,
+    SvgAdapter, PngAdapter, JpegAdapter, WebpAdapter, TiffAdapter,
+    WavAdapter, Mp3Adapter, Mp4Adapter, WebmAdapter,
     GltfAdapter, GlbAdapter, ObjAdapter, StlAdapter,
     StepAdapter, DxfAdapter, UnrealAdapter, UnityAdapter, BlenderAdapter,
 )
@@ -18,10 +18,10 @@ from .hash_utils import canonical_hash as _ch
 def create_default_forge():
     reg = AdapterCapabilityRegistry()
     adapters = [
-        CsvAdapter(), TsvAdapter(), JsonAdapter(), JsonlAdapter(), YamlAdapter(), XmlAdapter(), SqlAdapterForge(),
+        CsvAdapter(), TsvAdapter(), JsonAdapter(), JsonlAdapter(), YamlAdapter(), XmlAdapter(), SqlAdapterForge(), SqliteAdapter(),
         MarkdownAdapter(), HtmlAdapter(), XlsxAdapter(), PdfAdapter(), DocxAdapter(), PptxAdapter(),
-        SvgAdapter(), PngAdapter(), JpegAdapter(), WebpAdapter(),
-        WavAdapter(), Mp4Adapter(), WebmAdapter(),
+        SvgAdapter(), PngAdapter(), JpegAdapter(), WebpAdapter(), TiffAdapter(),
+        WavAdapter(), Mp3Adapter(), Mp4Adapter(), WebmAdapter(),
         GltfAdapter(), GlbAdapter(), ObjAdapter(), StlAdapter(),
         StepAdapter(), DxfAdapter(),
         UnrealAdapter(), UnityAdapter(), BlenderAdapter(),

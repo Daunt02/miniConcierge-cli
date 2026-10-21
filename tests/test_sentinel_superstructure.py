@@ -143,13 +143,33 @@ def test_s0_contract_enforcer():
 
 def test_portal_handle_actuator():
     actuator = PortalHandleActuator()
+
+    # Unauthenticated handle strings can never self-grant authority: capped at
+    # C2_SIMULATION / READ_ONLY and labeled simulation-only, even for strings
+    # that claim ADMIN/TRANSACT modes.
     res1 = actuator.parse_handle("FLRT.Kairos.SalesAssist@1.0")
-    assert res1["boundary"] == BoundaryType.WEB_ALLOWED
-    assert res1["max_ceiling"] == GovernanceCeiling.C3_EPISTEMIC
+    assert res1["boundary"] == BoundaryType.READ_ONLY
+    assert res1["max_ceiling"] == GovernanceCeiling.C2_SIMULATION
+    assert res1["simulation_only"] is True
+    assert res1["authority"] == "unauthenticated"
 
     res2 = actuator.parse_handle("FLRT.Admin.TRANSACT@1.0")
-    assert res2["boundary"] == BoundaryType.TOOLS_ALLOWED
-    assert res2["max_ceiling"] == GovernanceCeiling.C4_SEALED
+    assert res2["boundary"] == BoundaryType.READ_ONLY
+    assert res2["max_ceiling"] == GovernanceCeiling.C2_SIMULATION
+    assert res2["simulation_only"] is True
+
+    # Authenticated attestation is the only path to a real ceiling/boundary.
+    res3 = actuator.parse_handle(
+        "FLRT.Admin.TRANSACT@1.0",
+        authority={
+            "ceiling": GovernanceCeiling.C4_SEALED,
+            "boundary": BoundaryType.TOOLS_ALLOWED,
+            "attested_by": "test-policy",
+        },
+    )
+    assert res3["boundary"] == BoundaryType.TOOLS_ALLOWED
+    assert res3["max_ceiling"] == GovernanceCeiling.C4_SEALED
+    assert res3["simulation_only"] is False
 
 
 def test_idempotency_rollback_manager():
@@ -221,10 +241,32 @@ def test_schema_bound_extractor():
 def test_snapshot_citation_anchor():
     claim = "Revenue increased by 20% in Q3."
     snapshot = b"<html>Q3 Financials Table...</html>"
-    res = SnapshotCitationAnchor.bind_claim(claim, snapshot, "snap_q3_001")
 
-    assert res["is_cryptographically_bound"]
-    assert "citation_signature" in res
+    # Unsigned binding: integrity hash only, honestly NOT cryptographically bound.
+    res = SnapshotCitationAnchor.bind_claim(claim, snapshot, "snap_q3_001")
+    assert not res["is_cryptographically_bound"]
+    assert res["signature"] is None
+    assert "binding_hash" in res
+
+    # Signed binding: real Ed25519 signature over the binding input.
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization
+    priv = Ed25519PrivateKey.generate()
+    priv_pem = priv.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    pub_pem = priv.public_key().public_bytes(
+        serialization.Encoding.PEM,
+        serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    signed = SnapshotCitationAnchor.bind_claim(claim, snapshot, "snap_q3_001", private_key_pem=priv_pem)
+    assert signed["is_cryptographically_bound"]
+    assert signed["signature_algorithm"] == "Ed25519"
+    pub = serialization.load_pem_public_key(pub_pem)
+    binding_input = f"{signed['claim_hash']}:{signed['snapshot_hash']}".encode("utf-8")
+    pub.verify(bytes.fromhex(signed["signature"]), binding_input)  # raises if invalid
 
 
 def test_artifact_lineage_graph():
@@ -296,7 +338,8 @@ def test_sentinel_superstructure_engine():
     try:
         engine = SentinelSuperstructureEngine(vault_path=vault_path)
 
-        # 1. Epistemic Action Test
+        # 1. Epistemic Action Test (unauthenticated handle: ceiling capped at C2,
+        # boundary READ_ONLY — epistemic reads still allowed, nothing self-granted)
         res1 = engine.process_governed_action(
             portal_handle="FLRT.Kairos.SalesAssist@1.0",
             action_type="SEARCH_WEB",
@@ -304,7 +347,7 @@ def test_sentinel_superstructure_engine():
             frame_hashes=["f1", "f2"]
         )
         assert res1["success"]
-        assert res1["gate"] == "C3"
+        assert res1["gate"] == "C2"
 
         # 2. Blocked Action Test (attempting WRITE in WebAllowed)
         res2 = engine.process_governed_action(

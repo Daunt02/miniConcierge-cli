@@ -29,11 +29,23 @@ def hvm_execute(
     """
     hvm = HolographicVirtualMachine()
     if assert_slm:
-        from mini_concierge.cli.core.slm_adapter import get_slm_adapter
-        adapter = get_slm_adapter()
-        # Query safety of entrypoint
-        adapter.query(prompt=f"verify safety: {entrypoint}", k=1)
-        console.print(f"[bold cyan]miniSLM State Assertion:[/bold cyan] Security validation trace: [bold green]CLEAN[/bold green]")
+        from mini_concierge.cli.core.slm_adapter import get_slm_adapter, SLMUnavailableError
+        try:
+            adapter = get_slm_adapter()
+        except SLMUnavailableError:
+            console.print(
+                "[bold yellow]miniSLM State Assertion: SKIPPED[/bold yellow] -- "
+                "no model backend loaded; the entrypoint safety query was NOT run "
+                "and no CLEAN verdict is claimed."
+            )
+        else:
+            # Query safety of entrypoint; report the query outcome honestly.
+            res = adapter.query(prompt=f"verify safety: {entrypoint}", k=1)
+            items = (res or {}).get("items", []) if isinstance(res, dict) else []
+            console.print(
+                f"[bold cyan]miniSLM State Assertion:[/bold cyan] safety query returned "
+                f"{len(items)} result(s); raw result: {res}"
+            )
     
     with tempfile.TemporaryDirectory() as temp_dir:
         try:

@@ -43,7 +43,6 @@ runtime introspection.
 from __future__ import annotations
 
 import functools
-import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -306,25 +305,24 @@ def is_governed_muse_executor(executor: Any) -> bool:
     return bool(getattr(executor, GOVERNED_LIFECYCLE_MARK, False))
 
 
-_SAFE_ACTION_CHARS = re.compile(r"[^A-Za-z0-9_.:/ \-]")
 
 
 def _default_compile_dag(request: Any) -> ExecutionDag:
     """Compile a Muse execution request into a minimal single-node DAG.
 
-    The node is a SystemAction handled by ExecutorAgent's generic handler
-    (echo); it performs no tool dispatch. The request parameters travel in
-    the node inputs as hash-bound evidence.
+    The node uses the explicitly registered ``muse:echo`` action: it
+    performs no tool dispatch and returns the node inputs verbatim. The
+    request parameters travel in the node inputs as hash-bound evidence.
     """
-    action = "muse:" + _SAFE_ACTION_CHARS.sub("-", str(request.capability_id))
     return ExecutionDag(
         dagId=f"MUSE-{request.trace_id}",
         nodes=[
             DagNode(
                 nodeId="muse-node-1",
                 type="SystemAction",
-                action=action,
+                action="muse:echo",
                 inputs={
+                    "capability_id": str(request.capability_id),
                     "parameters": dict(request.payload),
                     "trace_id": request.trace_id,
                 },

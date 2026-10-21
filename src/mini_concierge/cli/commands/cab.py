@@ -52,6 +52,7 @@ def _parse_portal(portal_name: str) -> PortalConfig:
 
 
 def _flags_str(config: PortalConfig) -> str:
+    """Granted flags (effective authority)."""
     flags = []
     if config.chat_only:     flags.append("ChatOnly")
     if config.web_allowed:   flags.append("WebAllowed")
@@ -60,14 +61,32 @@ def _flags_str(config: PortalConfig) -> str:
     return ", ".join(flags) if flags else "—"
 
 
+def _requested_flags_str(config: PortalConfig) -> str:
+    """Requested flags parsed from the portal name (declaration, not grant)."""
+    flags = []
+    if config.requested_chat_only:     flags.append("ChatOnly")
+    if config.requested_web_allowed:   flags.append("WebAllowed")
+    if config.requested_tools_allowed: flags.append("ToolsAllowed")
+    if config.requested_scrape_allowed: flags.append("ScrapeAllowed")
+    return ", ".join(flags) if flags else "—"
+
+
+def _requested_adapters_str(config: PortalConfig) -> str:
+    return ", ".join(config.requested_adapters) if config.requested_adapters else "—"
+
+
 def _adapters_str(config: PortalConfig) -> str:
     return ", ".join(config.allowed_adapters) if config.allowed_adapters else "—"
 
 
 def _route_intent(intent: str, config: PortalConfig) -> str:
     """
-    Derive the CabDriver gate path from the config flags and intent content.
-    Mirrors the logic that CabDriver.route() would implement.
+    Derive the CabDriver gate path from the GRANTED config flags and intent
+    content. Mirrors the logic that CabDriver.route() would implement.
+
+    Routing uses granted authority only: a portal name's requested flags
+    never elevate the route. With no governance grant mechanism in this
+    build, routes collapse to ChatOnly.
     """
     lowered = intent.lower()
     # SandboxExec: requires tools/scrape adapters AND dangerous operation keywords
@@ -82,15 +101,25 @@ def _route_intent(intent: str, config: PortalConfig) -> str:
     return "ChatOnly"
 
 
-def _ledger_block_count() -> int:
-    """Attempt to read live ledger block count; return 0 on any failure."""
+def _ledger_block_count() -> int | None:
+    """Attempt to read live ledger block count; return None on any failure.
+
+    None (unknown) is distinct from 0: a ledger that cannot be read must
+    not be displayed as a healthy "0 blocks sealed".
+    """
     try:
         from mini_concierge.cli.core.hdc import ChronologicalLedger
         ledger = ChronologicalLedger()
         blocks = ledger.list_blocks()
         return len(blocks)
     except Exception:
-        return 0
+        return None
+
+
+def _format_block_count(count: int | None) -> str:
+    if count is None:
+        return "[bold yellow]unknown (ledger unreadable)[/bold yellow]"
+    return f"[bold green]{count}[/bold green]"
 
 
 # ---------------------------------------------------------------------------
@@ -118,9 +147,13 @@ def cab_status(
 
     table.add_row("Portal Name",    config.name)
     table.add_row("Version",        config.version)
-    table.add_row("Effect Ceiling", f"[magenta]{config.effect_ceiling}[/magenta]")
-    table.add_row("Flags",          _flags_str(config))
-    table.add_row("Adapters",       _adapters_str(config))
+    table.add_row("Effect Ceiling (granted)", f"[magenta]{config.effect_ceiling}[/magenta]")
+    table.add_row("Requested Ceiling (name)", f"[yellow]{config.requested_effect_ceiling}[/yellow]")
+    table.add_row("Flags (granted)",          _flags_str(config))
+    table.add_row("Flags (requested)",        _requested_flags_str(config))
+    table.add_row("Adapters (granted)",       _adapters_str(config))
+    table.add_row("Adapters (requested)",     _requested_adapters_str(config))
+    table.add_row("Authority Basis",          config.authority_basis)
     table.add_row("Config SHA-256", f"[dim]{config.get_config_hash()[:40]}…[/dim]")
 
     # Route table (derived)
@@ -133,7 +166,7 @@ def cab_status(
     block_count = _ledger_block_count()
     console.print(
         f"\n[dim]Ledger blocks sealed:[/dim] "
-        f"[bold green]{block_count}[/bold green]"
+        f"{_format_block_count(block_count)}"
     )
 
 
@@ -386,7 +419,7 @@ def cab_explain(
     history = report.get("convergence_history", [])
     if history:
         conv_table = Table(
-            title="ΩΣ-CIV Convergence Trace",
+            title="Intent-Coherence Heuristic Trace (deterministic; not a safety proof)",
             show_header=True,
             header_style="bold #D0A9F5",
         )
@@ -396,21 +429,21 @@ def cab_explain(
             conv_table.add_row(str(t + 1), f"{delta:.8f}")
         console.print(conv_table)
 
-    coherence = report.get("final_coherence", 0.0)
+    coherence = report.get("intent_coherence_heuristic", report.get("final_coherence", 0.0))
     overall   = report.get("overall_status", "UNKNOWN")
     color = "green" if overall == "APPROVED" else "red"
     console.print(
-        f"\nFinal coherence: [bold {color}]{coherence:.4f}[/bold {color}]  "
+        f"\nHeuristic coherence: [bold {color}]{coherence:.4f}[/bold {color}]  "
         f"Status: [bold {color}]{overall}[/bold {color}]"
     )
 
-    slm_note = MiniSLMTranslator.translate(
-        {"component": "cab_explain", "operation": intent[:80],
-         "potential": coherence, "threshold": 0.55},
-        "kairos",
-    )
+    # Plain note: the heuristic is a hash-derived similarity, not an observed
+    # system transition -- do not render it through the kairos translator,
+    # which would falsely claim a threshold was exceeded.
     console.print(Panel(
-        f"[bold]miniSLM analysis:[/bold] {slm_note}",
+        "[bold]miniSLM analysis:[/bold] The coherence value above is a deterministic "
+        "intent-coherence heuristic over action-name vectors. It is not an observed "
+        "system transition and no safety threshold was evaluated.",
         title="[CabDriver-ED] Plain English",
         border_style="dim",
         expand=False,
@@ -434,9 +467,13 @@ def cab_inspect(
     console.print(Panel(
         f"[bold cyan]Name:[/bold cyan]            {config.name}\n"
         f"[bold cyan]Version:[/bold cyan]         {config.version}\n"
-        f"[bold cyan]Effect Ceiling:[/bold cyan]  [magenta]{config.effect_ceiling}[/magenta]\n"
-        f"[bold cyan]Flags:[/bold cyan]           {_flags_str(config)}\n"
-        f"[bold cyan]Adapters:[/bold cyan]        {_adapters_str(config)}\n"
+        f"[bold cyan]Effect Ceiling (granted):[/bold cyan]  [magenta]{config.effect_ceiling}[/magenta]\n"
+        f"[bold cyan]Requested Ceiling:[/bold cyan]         [yellow]{config.requested_effect_ceiling}[/yellow] (not granted)\n"
+        f"[bold cyan]Flags (granted):[/bold cyan]           {_flags_str(config)}\n"
+        f"[bold cyan]Flags (requested):[/bold cyan]         {_requested_flags_str(config)}\n"
+        f"[bold cyan]Adapters (granted):[/bold cyan]        {_adapters_str(config)}\n"
+        f"[bold cyan]Adapters (requested):[/bold cyan]      {_requested_adapters_str(config)}\n"
+        f"[bold cyan]Authority Basis:[/bold cyan]          {config.authority_basis}\n"
         f"[bold cyan]SHA-256:[/bold cyan]         [dim]{config.get_config_hash()}[/dim]",
         title="[CabDriver-INSPECT] PortalConfig",
         border_style="#D0A9F5",
@@ -461,9 +498,13 @@ def cab_educate(
     console.print(educator.generate_guidance_panel(intent or "CLI onboarding"))
 
     block_count = _ledger_block_count()
+    if block_count is None:
+        integrity_line = "[bold yellow]unknown (ledger unreadable)[/bold yellow]"
+    else:
+        integrity_line = f"[bold green]{block_count} block(s)[/bold green] sealed."
     console.print(
         f"\n[dim]Ledger integrity:[/dim] "
-        f"[bold green]{block_count} block(s)[/bold green] sealed.\n\n"
+        f"{integrity_line}\n\n"
         "[bold]Next steps:[/bold]\n"
         "  • [bold cyan]cab help[/bold cyan]          — topic-by-topic guidance\n"
         "  • [bold cyan]cab create[/bold cyan]        — configure your portal boundary\n"

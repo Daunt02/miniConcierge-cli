@@ -40,8 +40,8 @@ class VaultSealer:
 
     def seal_evidence(self, artifact_id: str, title: str, content: bytes, origin_adapter: str = "SCRAPE_ALLOWED_V1.1", current_state: Any = None) -> Dict[str, Any]:
         """Calculates checksum and writes to the Vault. Enforces Invariant I4 (Item 8)."""
-        from mini_concierge.core.state_guard import State
-        from mini_concierge.core.sandbox import SecurityViolationException
+        from mini_concierge.mini_concierge.core.state_guard import State
+        from mini_concierge.mini_concierge.core.sandbox import SecurityViolationException
         
         if current_state is not None:
             if current_state in {State.IntentReceived, State.CompilingDAG, State.DAGCompiled, State.ExecutionStarted, State.NodeExecuting}:

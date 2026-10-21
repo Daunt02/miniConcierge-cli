@@ -80,10 +80,17 @@ def test_c2_budget():
 
 
 def test_c3_execute():
-    """C3_execute approves dispatch."""
+    """C3_execute denies without external authority; allows with it."""
     nodes = [DagNode(nodeId="n1", type="ToolExecution", action="act")]
     dag = ExecutionDag(dagId="d1", nodes=nodes, edges=[])
-    assert C3_execute(dag).allowed is True
+
+    denied = C3_execute(dag)
+    assert denied.allowed is False
+    assert "external execution authority" in denied.reason
+    assert denied.error_receipt is not None
+
+    allowed = C3_execute(dag, human_approval=True)
+    assert allowed.allowed is True
 
 
 def test_c4_finalize():
@@ -93,7 +100,7 @@ def test_c4_finalize():
 
 
 def test_run_gate_sequence_success():
-    """run_gate_sequence completes fully on clean input."""
+    """run_gate_sequence completes fully on clean input with external authority."""
     nodes = [
         DagNode(nodeId="n1", type="ToolExecution", action="act1"),
         DagNode(nodeId="n2", type="ToolExecution", action="act2"),
@@ -101,11 +108,25 @@ def test_run_gate_sequence_success():
     edges = [DagEdge(sourceNodeId="n1", targetNodeId="n2")]
     dag = ExecutionDag(dagId="d1", nodes=nodes, edges=edges)
 
-    capsule, trace = run_gate_sequence(dag)
+    capsule, trace = run_gate_sequence(dag, human_approval=True)
     assert capsule is not None
     assert capsule["c4ApprovalToken"].startswith("C4-APPROVED-")
     assert len(trace) == 5  # C0, C1, C2, C3, C4
     assert all(t["allowed"] for t in trace)
+
+
+def test_run_gate_sequence_c3_denies_without_authority():
+    """run_gate_sequence halts at C3 when no external authority is granted."""
+    nodes = [DagNode(nodeId="n1", type="ToolExecution", action="act1")]
+    dag = ExecutionDag(dagId="d1", nodes=nodes, edges=[])
+
+    capsule, trace = run_gate_sequence(dag, human_approval=False)
+    assert capsule is None
+    stages = [t["stage"] for t in trace]
+    assert "C3" in stages
+    c3 = next(t for t in trace if t["stage"] == "C3")
+    assert c3["allowed"] is False
+    assert "error_receipt" in c3
 
 
 def test_run_gate_sequence_failure():

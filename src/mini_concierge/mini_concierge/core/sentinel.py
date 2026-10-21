@@ -12,11 +12,19 @@ class SentinelPolicyException(Exception):
     pass
 
 class SentinelC3:
-    """Governs scraping rates and emits audit receipts."""
-    
-    def __init__(self, max_requests: int = 5, cooldown_sec: float = 2.0):
+    """Governs scraping rates and emits audit receipts.
+
+    Rate-limit state (request_count, last_request_time) is PER-SESSION and
+    in-memory by design: constructing a new SentinelC3 starts a fresh budget.
+    Cross-process rate limiting is not implemented; do not rely on this class
+    for distributed enforcement.
+    """
+
+    def __init__(self, max_requests: int = 5, cooldown_sec: float = 2.0,
+                 ledger_path: str = LEDGER_PATH):
         self.max_requests = max_requests
         self.cooldown_sec = cooldown_sec
+        self.ledger_path = ledger_path
         self.request_count = 0
         self.last_request_time = 0.0
 
@@ -57,5 +65,5 @@ class SentinelC3:
         if reason:
             receipt["reason"] = reason
 
-        with open(LEDGER_PATH, "a") as f:
+        with open(self.ledger_path, "a") as f:
             f.write(json.dumps(receipt) + "\n")

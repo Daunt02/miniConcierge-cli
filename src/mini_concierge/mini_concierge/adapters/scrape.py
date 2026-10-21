@@ -5,8 +5,8 @@ import urllib.request
 import urllib.error
 from typing import Dict, Any
 
-from mini_concierge.core.sentinel import SentinelC3, SentinelPolicyException
-from mini_concierge.core.sealer import VaultSealer
+from mini_concierge.mini_concierge.core.sentinel import SentinelC3, SentinelPolicyException
+from mini_concierge.mini_concierge.core.sealer import VaultSealer
 
 class ScrapeAdapter:
     """Executes scraping tasks governed by C3 and sealed by C4."""

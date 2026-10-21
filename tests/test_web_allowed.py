@@ -6,11 +6,11 @@ from mini_concierge.cli.core.dag_ir import DagNode
 from mini_concierge.cli.core.memory_guard import ExecutionStateGuard, ExecutionState
 
 def test_web_search_adapter():
-    results = WebSearchAdapter.search("test query")
-    assert len(results) > 0
-    assert "url" in results[0]
-    assert "title" in results[0]
-    assert "snippet" in results[0]
+    # With no search provider configured, the adapter reports UNAVAILABLE
+    # instead of fabricating results.
+    from mini_concierge.cli.core.web_adapter import ProviderUnavailableError
+    with pytest.raises(ProviderUnavailableError, match="UNAVAILABLE"):
+        WebSearchAdapter.search("test query")
 
 def test_web_fetch_adapter_mock():
     # Attempting to fetch a valid web URL or checking scheme validation
@@ -42,18 +42,11 @@ def test_web_extract_pii_redaction():
 
 def test_workflow_orchestrator_web_execution():
     orchestrator = BoundedAgentOrchestrator()
-    # "search python news" should compile to web:search -> web:fetch -> web:extract
-    res = orchestrator.run_workflow("search python news")
-    
-    assert "dag" in res
-    assert "execution_log" in res
-    assert "verification" in res
-    assert res["verification"]["is_verified"] is True
-    assert len(res["execution_log"]) == 3
-    
-    # Check sequence
-    actions = [log["action"] for log in res["execution_log"]]
-    assert actions == ["web:search", "web:fetch", "web:extract"]
+    # "search python news" compiles to web:search -> web:fetch -> web:extract,
+    # but with no search provider the workflow fails closed -- no fabricated
+    # results are ever returned.
+    with pytest.raises(RuntimeError, match="UNAVAILABLE"):
+        orchestrator.run_workflow("search python news")
 
 def test_sentinel_c3_gate_fetch_limit():
     orchestrator = BoundedAgentOrchestrator()

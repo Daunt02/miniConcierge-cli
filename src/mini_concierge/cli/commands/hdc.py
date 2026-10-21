@@ -59,15 +59,15 @@ def prime_slm_cmd(
 ):
     """
     Projects a high-dimensional hypervector into miniSLM continuous embedding space.
+
+    UNAVAILABLE: no priming API exists in the recovered miniSLM adapter
+    contract (encode/insert/query only). This command refuses to claim a
+    PRIMED verdict it cannot produce -- with or without a loaded backend.
+    Nothing was primed.
     """
-    import math
-    # Mock projection calculation
-    projection_norm = math.sqrt(vector_dim) * 0.123
-    console.print(Panel(
-        f"Target Vector Dim: [yellow]{vector_dim}[/yellow]\n"
-        f"Projection Matrix Seed: [yellow]{seed}[/yellow]\n"
-        f"Calculated Projection Norm: [bold green]{projection_norm:.6f}[/bold green]\n"
-        f"Status: [bold green]PRIMED (Zero-Copy Unified NPU Buffer Mapped)[/bold green]",
-        title="miniHDC Prime SLM Context",
-        border_style="cyan"
-    ))
+    console.print(
+        f"[bold red]UNAVAILABLE:[/bold red] prime-slm has no priming API in the "
+        f"recovered miniSLM adapter contract (dim={vector_dim}, seed={seed} "
+        f"were not applied to any model). Nothing was primed."
+    )
+    raise typer.Exit(code=2)

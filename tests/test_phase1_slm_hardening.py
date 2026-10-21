@@ -62,9 +62,15 @@ def test_canonical_config_hash_equivalent():
 # Epic 1 — Gemma3 profile (A1)
 # ---------------------------------------------------------------------------
 def test_gemma3_profile_detection():
-    p = detect_gemma3_profile("gemma-3-1b-it")
+    p = detect_gemma3_profile("gemma-3-1b-it", loaded=True)
     assert p.runtime == "gemma3"
     assert p.context_window == 8192
+
+
+def test_gemma3_profile_id_alone_grants_nothing():
+    # The id string alone never establishes a loaded runtime.
+    p = detect_gemma3_profile("gemma-3-1b-it")
+    assert p.runtime == "unknown"
 
 
 def test_gemma3_profile_unknown():

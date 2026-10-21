@@ -102,7 +102,7 @@ FORMAT_ENTRIES: List[FormatRegistryEntry] = [
     FormatRegistryEntry(format="yaml", category="data", mimeType=_mime("yaml"), extension=".yaml", status="implemented", adapterId="forge.data.yaml", version="1.0.0", inputTypes=["Dataset","DAG","ExecutionPlan"], outputFormats=["yaml"], runtimeDependencies=[], platformConstraints=[], verificationMethod="yaml-parse+hash"),
     FormatRegistryEntry(format="xml", category="data", mimeType=_mime("xml"), extension=".xml", status="implemented", adapterId="forge.data.xml", version="1.0.0", inputTypes=["Dataset","Table"], outputFormats=["xml"], runtimeDependencies=[], platformConstraints=[], verificationMethod="xml-parse+hash"),
     FormatRegistryEntry(format="sql", category="data", mimeType=_mime("sql"), extension=".sql", status="implemented", adapterId="forge.data.sql", version="1.0.0", inputTypes=["Dataset","Table","Database"], outputFormats=["sql"], runtimeDependencies=[], platformConstraints=[], verificationMethod="sql-parse+hash"),
-    FormatRegistryEntry(format="sqlite", category="data", mimeType=_mime("sqlite"), extension=".sqlite", status="adapter-ready", adapterId="forge.data.sqlite", version="1.0.0", inputTypes=["Dataset","Database"], outputFormats=["sqlite"], runtimeDependencies=["sqlite3"], platformConstraints=[], verificationMethod="integrity-check"),
+    FormatRegistryEntry(format="sqlite", category="data", mimeType=_mime("sqlite"), extension=".sqlite", status="implemented", adapterId="forge.data.sqlite", version="1.0.0", inputTypes=["Dataset","Database"], outputFormats=["sqlite"], runtimeDependencies=[], platformConstraints=[], verificationMethod="integrity-check"),
     FormatRegistryEntry(format="parquet", category="data", mimeType="application/parquet", extension=".parquet", status="planned", adapterId=None, version=None, inputTypes=["Dataset","Table"], outputFormats=["parquet"], runtimeDependencies=["parquet-tools"], platformConstraints=[], verificationMethod="parquet-verify"),
     FormatRegistryEntry(format="xlsx", category="document", mimeType=_mime("xlsx"), extension=".xlsx", status="implemented", adapterId="forge.doc.xlsx", version="1.0.0", inputTypes=["Table","Spreadsheet","BOM"], outputFormats=["xlsx"], runtimeDependencies=[], platformConstraints=[], verificationMethod="zip-structure+hash"),
     FormatRegistryEntry(format="pdf", category="document", mimeType=_mime("pdf"), extension=".pdf", status="implemented", adapterId="forge.doc.pdf", version="1.0.0", inputTypes=["Report","Book","Drawing","ManufacturingPackage"], outputFormats=["pdf"], runtimeDependencies=[], platformConstraints=[], verificationMethod="pdf-header+hash"),
@@ -112,19 +112,19 @@ FORMAT_ENTRIES: List[FormatRegistryEntry] = [
     FormatRegistryEntry(format="md", category="document", mimeType=_mime("md"), extension=".md", status="implemented", adapterId="forge.doc.md", version="1.0.0", inputTypes=["Report","WebDocument","Book"], outputFormats=["md"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash"),
     FormatRegistryEntry(format="svg", category="vector", mimeType=_mime("svg"), extension=".svg", status="implemented", adapterId="forge.graphics.svg", version="1.0.0", inputTypes=["VectorScene","Illustration","Diagram","Drawing"], outputFormats=["svg"], runtimeDependencies=[], platformConstraints=[], verificationMethod="svg-validator"),
     FormatRegistryEntry(format="png", category="raster", mimeType=_mime("png"), extension=".png", status="implemented", adapterId="forge.graphics.png", version="1.0.0", inputTypes=["RasterImage","VectorScene","Texture"], outputFormats=["png"], runtimeDependencies=[], platformConstraints=[], verificationMethod="png-signature+hash"),
-    FormatRegistryEntry(format="jpeg", category="raster", mimeType=_mime("jpeg"), extension=".jpeg", status="implemented", adapterId="forge.graphics.jpeg", version="1.0.0", inputTypes=["RasterImage","Texture"], outputFormats=["jpeg"], runtimeDependencies=[], platformConstraints=[], verificationMethod="jpeg-soi+hash"),
-    FormatRegistryEntry(format="webp", category="raster", mimeType=_mime("webp"), extension=".webp", status="implemented", adapterId="forge.graphics.webp", version="1.0.0", inputTypes=["RasterImage"], outputFormats=["webp"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash"),
-    FormatRegistryEntry(format="tiff", category="raster", mimeType="image/tiff", extension=".tiff", status="adapter-ready", adapterId="forge.graphics.tiff", version="1.0.0", inputTypes=["RasterImage"], outputFormats=["tiff"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash"),
+    FormatRegistryEntry(format="jpeg", category="raster", mimeType=_mime("jpeg"), extension=".jpeg", status="implemented", adapterId="forge.graphics.jpeg", version="1.0.0", inputTypes=["RasterImage","Texture"], outputFormats=["jpeg"], runtimeDependencies=["pillow"], platformConstraints=[], verificationMethod="jpeg-soi+hash"),
+    FormatRegistryEntry(format="webp", category="raster", mimeType=_mime("webp"), extension=".webp", status="implemented", adapterId="forge.graphics.webp", version="1.0.0", inputTypes=["RasterImage"], outputFormats=["webp"], runtimeDependencies=["pillow"], platformConstraints=[], verificationMethod="webp-container+hash"),
+    FormatRegistryEntry(format="tiff", category="raster", mimeType="image/tiff", extension=".tiff", status="implemented", adapterId="forge.graphics.tiff", version="1.0.0", inputTypes=["RasterImage"], outputFormats=["tiff"], runtimeDependencies=["pillow"], platformConstraints=[], verificationMethod="tiff-header+hash"),
     FormatRegistryEntry(format="wav", category="audio", mimeType=_mime("wav"), extension=".wav", status="implemented", adapterId="forge.media.wav", version="1.0.0", inputTypes=["Audio"], outputFormats=["wav"], runtimeDependencies=[], platformConstraints=[], verificationMethod="wav-header+hash"),
-    FormatRegistryEntry(format="mp3", category="audio", mimeType=_mime("mp3"), extension=".mp3", status="adapter-ready", adapterId="forge.media.mp3", version="1.0.0", inputTypes=["Audio"], outputFormats=["mp3"], runtimeDependencies=["ffmpeg"], platformConstraints=[], verificationMethod="media-metadata"),
-    FormatRegistryEntry(format="mp4", category="video", mimeType=_mime("mp4"), extension=".mp4", status="implemented", adapterId="forge.media.mp4", version="1.0.0", inputTypes=["Video","MediaBundle","Timeline","FrameSequence"], outputFormats=["mp4"], runtimeDependencies=[], platformConstraints=[], verificationMethod="mp4-ftyp+hash"),
-    FormatRegistryEntry(format="webm", category="video", mimeType=_mime("webm"), extension=".webm", status="implemented", adapterId="forge.media.webm", version="1.0.0", inputTypes=["Video","MediaBundle"], outputFormats=["webm"], runtimeDependencies=[], platformConstraints=[], verificationMethod="hash"),
+    FormatRegistryEntry(format="mp3", category="audio", mimeType=_mime("mp3"), extension=".mp3", status="implemented", adapterId="forge.media.mp3", version="1.0.0", inputTypes=["Audio"], outputFormats=["mp3"], runtimeDependencies=["ffmpeg"], platformConstraints=[], verificationMethod="mp3-frame-sync+hash"),
+    FormatRegistryEntry(format="mp4", category="video", mimeType=_mime("mp4"), extension=".mp4", status="implemented", adapterId="forge.media.mp4", version="1.0.0", inputTypes=["Video","MediaBundle","Timeline","FrameSequence"], outputFormats=["mp4"], runtimeDependencies=["ffmpeg"], platformConstraints=[], verificationMethod="mp4-ftyp+hash"),
+    FormatRegistryEntry(format="webm", category="video", mimeType=_mime("webm"), extension=".webm", status="implemented", adapterId="forge.media.webm", version="1.0.0", inputTypes=["Video","MediaBundle"], outputFormats=["webm"], runtimeDependencies=["ffmpeg"], platformConstraints=[], verificationMethod="webm-ebml+hash"),
     FormatRegistryEntry(format="obj", category="three_d", mimeType=_mime("obj"), extension=".obj", status="implemented", adapterId="forge.scene.obj", version="1.0.0", inputTypes=["Mesh","Scene","Part"], outputFormats=["obj"], runtimeDependencies=[], platformConstraints=[], verificationMethod="obj-parse+hash"),
-    FormatRegistryEntry(format="fbx", category="three_d", mimeType=_mime("fbx"), extension=".fbx", status="adapter-ready", adapterId="forge.scene.fbx", version="1.0.0", inputTypes=["Mesh","Scene","Animation"], outputFormats=["fbx"], runtimeDependencies=["fbx-sdk"], platformConstraints=[], verificationMethod="hash"),
+    FormatRegistryEntry(format="fbx", category="three_d", mimeType=_mime("fbx"), extension=".fbx", status="specified", adapterId=None, version=None, inputTypes=["Mesh","Scene","Animation"], outputFormats=["fbx"], runtimeDependencies=["fbx-sdk"], platformConstraints=[], verificationMethod="hash"),
     FormatRegistryEntry(format="gltf", category="three_d", mimeType=_mime("gltf"), extension=".gltf", status="implemented", adapterId="forge.scene.gltf", version="1.0.0", inputTypes=["Mesh","Scene","Animation","Material"], outputFormats=["gltf"], runtimeDependencies=[], platformConstraints=[], verificationMethod="gltf-schema+hash"),
     FormatRegistryEntry(format="glb", category="three_d", mimeType=_mime("glb"), extension=".glb", status="implemented", adapterId="forge.scene.glb", version="1.0.0", inputTypes=["Mesh","Scene","Animation"], outputFormats=["glb"], runtimeDependencies=[], platformConstraints=[], verificationMethod="glb-magic+hash"),
-    FormatRegistryEntry(format="usd", category="three_d", mimeType=_mime("usd"), extension=".usd", status="specified", adapterId="forge.scene.usd", version="1.0.0", inputTypes=["Scene","Mesh"], outputFormats=["usd"], runtimeDependencies=["usd-core"], platformConstraints=[], verificationMethod="usd-header+hash"),
-    FormatRegistryEntry(format="usda", category="three_d", mimeType="model/vnd.usd+ascii", extension=".usda", status="specified", adapterId="forge.scene.usda", version="1.0.0", inputTypes=["Scene","Mesh"], outputFormats=["usda"], runtimeDependencies=["usd-core"], platformConstraints=[], verificationMethod="hash"),
+    FormatRegistryEntry(format="usd", category="three_d", mimeType=_mime("usd"), extension=".usd", status="specified", adapterId=None, version=None, inputTypes=["Scene","Mesh"], outputFormats=["usd"], runtimeDependencies=["usd-core"], platformConstraints=[], verificationMethod="usd-header+hash"),
+    FormatRegistryEntry(format="usda", category="three_d", mimeType="model/vnd.usd+ascii", extension=".usda", status="specified", adapterId=None, version=None, inputTypes=["Scene","Mesh"], outputFormats=["usda"], runtimeDependencies=["usd-core"], platformConstraints=[], verificationMethod="hash"),
     FormatRegistryEntry(format="stl", category="three_d", mimeType=_mime("stl"), extension=".stl", status="implemented", adapterId="forge.scene.stl", version="1.0.0", inputTypes=["Mesh","Part"], outputFormats=["stl"], runtimeDependencies=[], platformConstraints=[], verificationMethod="stl-header+hash"),
     FormatRegistryEntry(format="step", category="cad", mimeType=_mime("step"), extension=".step", status="implemented", adapterId="forge.cad.step", version="1.0.0", inputTypes=["Part","Assembly"], outputFormats=["step"], runtimeDependencies=[], platformConstraints=[], verificationMethod="step-header+hash"),
     FormatRegistryEntry(format="dxf", category="cad", mimeType=_mime("dxf"), extension=".dxf", status="implemented", adapterId="forge.cad.dxf", version="1.0.0", inputTypes=["Drawing"], outputFormats=["dxf"], runtimeDependencies=[], platformConstraints=[], verificationMethod="dxf-header+hash"),
@@ -153,3 +153,46 @@ class FormatRegistry:
 
 artifact_registry = ArtifactRegistry()
 format_registry = FormatRegistry()
+
+
+def format_readiness(fmt: str, adapters=None, mode: str | None = None) -> dict:
+    """Decide whether a format is genuinely buildable right now.
+
+    Readiness requires ALL of:
+      1. the format id is known (unknown ids raise KeyError -- never synthesized);
+      2. the registry status is a production status ("implemented"/"verified"),
+         not "adapter-ready"/"specified"/"planned";
+      3. a matching adapter is actually registered;
+      4. the adapter's runtime dependencies for the requested execution mode
+         (default "portable") are satisfiable in this environment.
+
+    Returns a dict with ready/reason/missingDependencies; never claims
+    readiness that was not probed.
+    """
+    from .adapter_contract import missing_dependencies as _missing
+    entry = format_registry.get_or_throw(fmt)  # KeyError on unknown ids
+    mode = mode or "portable"
+    base = {
+        "format": fmt,
+        "mode": mode,
+        "status": entry.status,
+        "adapterId": entry.adapterId,
+        "ready": False,
+        "reason": "",
+        "missingDependencies": list(entry.runtimeDependencies),
+    }
+    if entry.status not in ("implemented", "verified"):
+        base["reason"] = f"status={entry.status}: no production implementation"
+        return base
+    adapter = adapters.get(entry.adapterId) if (adapters is not None and entry.adapterId) else None
+    if adapter is None:
+        base["reason"] = f"no registered adapter for {entry.adapterId or fmt}"
+        return base
+    missing = _missing(adapter.capability, mode)
+    base["missingDependencies"] = missing
+    if missing:
+        base["reason"] = f"unsatisfiable runtime dependencies for mode '{mode}': {', '.join(missing)}"
+        return base
+    base["ready"] = True
+    base["reason"] = "adapter registered, status implemented, dependencies satisfied"
+    return base

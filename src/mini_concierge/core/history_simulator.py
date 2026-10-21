@@ -21,16 +21,16 @@ from datetime import datetime, timezone
 import click
 
 from ..utils import data_root
-# Attempt to import miniSLM adapter; provide fallback if unavailable
+# Attempt to import miniSLM adapter; fail closed if unavailable -- never
+# fabricate simulation artefacts from a canned fallback response.
 try:
     from miniSLM.adapter import SLMAdapter
 except ImportError:  # pragma: no cover
     SLMAdapter = None  # type: ignore[assignment]
-    # Minimal fallback adapter that returns a placeholder string
-    class _FallbackAdapter:
-        def run(self, prompt: str) -> str:
-            return f"[fallback] simulated response for prompt: {prompt}"  # noqa: E501
-    SLMAdapter = _FallbackAdapter
+
+
+class _MissingSLMError(RuntimeError):
+    """Raised when HistorySimulator is constructed without an SLM backend."""
 
 
 class HistorySimulator:
@@ -39,6 +39,11 @@ class HistorySimulator:
     def __init__(self, c_level: int, output_dir: Path) -> None:
         self.c_level = c_level
         self.output_dir = output_dir
+        if SLMAdapter is None:
+            raise _MissingSLMError(
+                "HistorySimulator requires the miniSLM backend; "
+                "it is not installed and simulation artefacts cannot be produced."
+            )
         self.adapter = SLMAdapter()
         self.ledger_root = data_root() / "hdc_ledger_blocks"
 

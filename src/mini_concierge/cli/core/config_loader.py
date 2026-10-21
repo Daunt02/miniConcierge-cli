@@ -16,7 +16,9 @@ else:
     try:
         import tomli as tomllib
     except ImportError:
-        # Fallback to a mock/simple parser or standard library representation
+        # Fallback when neither stdlib tomllib nor the tomli package is importable.
+    # load_config warns (rather than silently ignoring the file) when a
+    # config file exists but cannot be parsed.
         tomllib = None  # type: ignore
 
 DEFAULT_CONFIG_PATH = Path("miniconcierge.toml")
@@ -57,6 +59,14 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
             # In strict mode, raise instead of silently using defaults
             if os.environ.get("MINICONCIERGE_STRICT_CONFIG", "").lower() in ("1", "true"):
                 raise ConfigError(f"TOML parse error in {path}: {exc}") from exc
+    elif path.exists():
+        # No TOML parser available: do NOT silently ignore a present config file.
+        warnings.warn(
+            f"Config file {path} exists but no TOML parser is available "
+            "(Python < 3.11 and tomli not installed). Falling back to defaults.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
     # Ensure sections exist
     if "worker_pool" not in config:

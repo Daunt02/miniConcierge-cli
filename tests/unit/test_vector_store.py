@@ -34,51 +34,32 @@ def test_sqlite_fallback_indexing_and_search(tmp_path):
         assert len(results_by_file) >= 1
         assert results_by_file[0]["block_index"] == 1
 
-@patch("mini_concierge.cli.core.vector_store.QDRANT_AVAILABLE", True)
-def test_qdrant_indexing_and_search(tmp_path):
-    mock_client = MagicMock()
-    # Mock collection list call to simulate successful connection
-    mock_client.get_collections.return_value = MagicMock()
-
+def test_vector_search_is_sqlite_fts_no_fabricated_scores(tmp_path):
+    """Truthfulness contract: with no embedding provider, search is SQLite
+    FTS keyword search. ``qdrant_url`` is accepted for interface compatibility
+    but ignored -- no vector client is created and no fabricated similarity
+    scores are ever returned."""
     db_file = tmp_path / "test_vector.db"
 
-    with patch("mini_concierge.cli.core.vector_store.QdrantClient", return_value=mock_client), \
-         patch("mini_concierge.cli.core.vector_store.VectorParams", MagicMock()), \
-         patch("mini_concierge.cli.core.vector_store.Distance", MagicMock()), \
-         patch("mini_concierge.cli.core.vector_store.PointStruct", MagicMock()):
-        with HdcVectorStore(db_path=str(db_file), qdrant_url="http://mockhost:6333") as store:
-            # Verify qdrant recreation of collection was invoked
-            assert store.qdrant_client is not None
-            mock_client.recreate_collection.assert_called_once()
-            
-            block = {
-                "block_index": 2,
-                "block_hash": "1234567890abcdef" * 4,
-                "timestamp": "2026-08-07T01:00:00Z",
-                "event_type": "HVM_EXECUTION",
-                "metadata": {
-                    "tubz_source": "qdrant_pack.tubz",
-                    "drifts": {}
-                }
-            }
-            
-            # Test upsert
-            store.upsert_block(block)
-            mock_client.upsert.assert_called_once()
-            
-            # Test mock search
-            mock_hit = MagicMock()
-            mock_hit.score = 0.95
-            mock_hit.payload = {
-                "block_index": 2,
-                "block_hash": block["block_hash"],
-                "event_type": "HVM_EXECUTION",
-                "tubz_source": "qdrant_pack.tubz"
-            }
-            mock_client.search.return_value = [mock_hit]
-            
-            results = store.search("qdrant search query")
-            assert len(results) == 1
-            assert results[0]["block_index"] == 2
-            assert results[0]["score"] == 0.95
-            assert results[0]["engine"] == "qdrant"
+    block = {
+        "block_index": 2,
+        "block_hash": "1234567890abcdef" * 4,
+        "timestamp": "2026-08-07T01:00:00Z",
+        "event_type": "HVM_EXECUTION",
+        "metadata": {
+            "tubz_source": "qdrant_pack.tubz",
+            "drifts": {}
+        }
+    }
+
+    with HdcVectorStore(db_path=str(db_file), qdrant_url="http://mockhost:6333") as store:
+        assert not hasattr(store, "qdrant_client"), "no vector client may exist"
+        store.upsert_block(block)
+
+        results = store.search("HVM_EXECUTION")
+        assert len(results) == 1
+        assert results[0]["block_index"] == 2
+        assert results[0]["engine"] == "sqlite_local"
+
+        # A query matching nothing returns no rows -- never fabricated neighbours.
+        assert store.search("zzz_no_such_term_xyz") == []

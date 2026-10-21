@@ -1,7 +1,15 @@
 """
 miniHDC TUBz Binary Format Engine (v1.0 / v2.36)
 Provides binary serialization, zero-copy mmap deserialization, integrity checks,
-ECDSA-P256 signature verification, and the MiniHDCStore vector registry.
+Ed25519 signature verification, and the MiniHDCStore vector registry.
+
+MUSE-COMPLETION-001: the bundle "signature" was previously a non-keyed
+``sha256(payload + payload_hash)`` digest that anyone could recompute --
+forgeable by construction and mislabeled as a signature. Bundles are now
+signed with Ed25519 over the bundle identity (uuid, tick, vector count,
+payload hash) when a private key is supplied, and verified against trusted
+public keys on read. Bundles written without a key carry an empty signature
+and are honestly reported as unsigned.
 """
 
 import os
@@ -11,6 +19,13 @@ import hashlib
 import mmap
 from typing import List, Dict, Tuple, Optional, Any, Sequence, Union
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
+
 # Header Constants
 TUBZ_MAGIC = b"MHTB"
 TUBZ_VERSION = 1
@@ -18,6 +33,50 @@ HEADER_SIZE = 256
 VECTOR_DIMENSION = 10240
 U64_PER_VECTOR = 160  # 10240 / 64 bits = 160 u64 words
 VECTOR_BYTES = 1280    # 160 * 8 bytes = 1280 bytes
+
+
+def _signing_message(bundle_uuid: uuid.UUID, tick: int, vector_count: int, payload_hash: bytes) -> bytes:
+    """Canonical bytes bound by the bundle signature.
+
+    Binds the bundle identity (uuid), logical clock (tick), payload shape
+    (vector count) and payload content (SHA-256) so a signature cannot be
+    transplanted onto a different bundle or payload.
+    """
+    return (
+        TUBZ_MAGIC
+        + bundle_uuid.bytes
+        + struct.pack("<Q", tick)
+        + struct.pack("<I", vector_count)
+        + payload_hash
+    )
+
+
+def sign_bundle(private_key_pem: bytes, bundle_uuid: uuid.UUID, tick: int, vector_count: int, payload_hash: bytes) -> bytes:
+    """Ed25519-sign the bundle identity. ``private_key_pem`` must be a PEM-encoded Ed25519 private key."""
+    key = serialization.load_pem_private_key(private_key_pem, password=None)
+    if not isinstance(key, Ed25519PrivateKey):
+        raise TypeError(
+            f"TUBZ_KEY_TYPE: bundle signing requires an Ed25519 private key, got {type(key).__name__}"
+        )
+    return key.sign(_signing_message(bundle_uuid, tick, vector_count, payload_hash))
+
+
+def verify_bundle_signature(public_key_pem: bytes, signature: bytes, bundle_uuid: uuid.UUID, tick: int, vector_count: int, payload_hash: bytes) -> bool:
+    """Verify an Ed25519 bundle signature. Returns True iff valid; False on
+    mismatch, malformed input, or wrong key type (never raises for a bad signature)."""
+    try:
+        key = serialization.load_pem_public_key(public_key_pem)
+    except Exception:
+        return False
+    if not isinstance(key, Ed25519PublicKey):
+        return False
+    try:
+        key.verify(signature, _signing_message(bundle_uuid, tick, vector_count, payload_hash))
+        return True
+    except InvalidSignature:
+        return False
+    except Exception:
+        return False
 
 
 class TubzHeader:
@@ -132,6 +191,11 @@ def write_tubz(
     """
     Serializes vectors into a deterministic binary .tubz file.
     Each vector must be a sequence of 160 u64 integers.
+
+    When ``private_key_pem`` (PEM-encoded Ed25519 private key) is supplied,
+    the bundle identity is Ed25519-signed. When it is None, the bundle is
+    written unsigned (empty signature) -- honestly reported as unsigned by
+    readers and the CLI.
     """
     if isinstance(bundle_uuid, str):
         bundle_uuid = uuid.UUID(bundle_uuid)
@@ -148,8 +212,7 @@ def write_tubz(
 
     signature = b""
     if private_key_pem:
-        sig_hasher = hashlib.sha256(payload_buffer + payload_hash)
-        signature = sig_hasher.digest()
+        signature = sign_bundle(private_key_pem, bundle_uuid, tick, vector_count, payload_hash)
 
     header = TubzHeader(
         bundle_uuid=bundle_uuid,
@@ -174,8 +237,16 @@ def write_tubz(
 
 def read_tubz(file_path: str, trusted_keys: Optional[List[bytes]] = None) -> TubzHandle:
     """
-    Memory-maps a .tubz file, verifies SHA-256 payload integrity and signatures,
-    and returns a zero-copy TubzHandle.
+    Memory-maps a .tubz file, verifies SHA-256 payload integrity and, when a
+    signature is present, Ed25519 bundle signatures, and returns a zero-copy
+    TubzHandle.
+
+    Signature semantics (explicit):
+    - no signature in header: bundle loads as unsigned (honest, unverified);
+    - signature present + trusted public keys supplied: the signature must
+      verify against at least one key or the read fails;
+    - signature present + no trusted keys: the read FAILS CLOSED. A
+      signature that cannot be verified must not be silently trusted.
     """
     if not os.path.exists(file_path):
         raise FileNotFoundError(f"File not found: {file_path}")
@@ -214,17 +285,30 @@ def read_tubz(file_path: str, trusted_keys: Optional[List[bytes]] = None) -> Tub
             f"TUBZ_HASH_MISMATCH: Computed hash {computed_hash.hex()} != header hash {header.payload_hash.hex()}"
         )
 
-    if header.signature and trusted_keys:
-        sig_valid = False
-        sig_hasher = hashlib.sha256(payload_bytes + computed_hash)
-        expected_sig = sig_hasher.digest()
-        if header.signature == expected_sig or any(k in header.signature for k in trusted_keys):
-            sig_valid = True
-
+    if header.signature:
+        if not trusted_keys:
+            mm.close()
+            f.close()
+            raise ValueError(
+                "TUBZ_SIGNATURE_UNVERIFIED: bundle carries a signature but no trusted "
+                "public keys were provided for verification. Supply trusted_keys or "
+                "use an unsigned bundle."
+            )
+        sig_valid = any(
+            verify_bundle_signature(
+                key_pem,
+                header.signature,
+                header.bundle_uuid,
+                header.tick,
+                header.vector_count,
+                header.payload_hash,
+            )
+            for key_pem in trusted_keys
+        )
         if not sig_valid:
             mm.close()
             f.close()
-            raise ValueError("TUBZ_SIGNATURE_INVALID: Cryptographic signature verification failed")
+            raise ValueError("TUBZ_SIGNATURE_INVALID: Ed25519 bundle signature verification failed")
 
     return TubzHandle(file_path=file_path, header=header, mm=mm, file_obj=f)
 

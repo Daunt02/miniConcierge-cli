@@ -22,7 +22,11 @@ Safety contract:
 
 from __future__ import annotations
 
+import json
+import os
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 STAGES = ("OBSERVE", "EXPLAIN", "GOVERN", "VERIFY", "TRUST")
@@ -32,6 +36,68 @@ EVENT_TYPE = "sentinel.chat.transition"
 UNKNOWN = "unknown"
 
 MAX_DETAIL_CHARS = 240
+
+# Cumulative token-usage ledger. One JSONL line per recorded usage event;
+# ``limit_slm_cmd`` sums it. Overridable via MINICONCIERGE_SLM_USAGE.
+DEFAULT_USAGE_LEDGER = str(Path.home() / ".miniconcierge" / "slm_usage.jsonl")
+
+
+def _usage_ledger_path() -> str:
+    return os.environ.get("MINICONCIERGE_SLM_USAGE", DEFAULT_USAGE_LEDGER)
+
+
+def append_usage_record(usage: Dict[str, Any], run_id: str = "") -> None:
+    """Append one usage event to the cumulative ledger (best effort, never raises)."""
+    try:
+        path = _usage_ledger_path()
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        record = {
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "run_id": run_id,
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "total_tokens": usage.get("total_tokens"),
+        }
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record) + "\n")
+    except Exception:
+        pass
+
+
+def read_cumulative_usage(ledger_path: Optional[str] = None) -> Dict[str, Any]:
+    """Sum the cumulative usage ledger.
+
+    Only token counts the provider actually exposed (ints) are summed;
+    ``"unknown"`` entries contribute 0 and are counted separately. Returns
+    ``{"total_tokens": int, "events": int, "unknown_events": int}``.
+    """
+    path = ledger_path or _usage_ledger_path()
+    total = 0
+    events = 0
+    unknown_events = 0
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                events += 1
+                t = rec.get("total_tokens")
+                if isinstance(t, int) and t >= 0 and not isinstance(t, bool):
+                    total += t
+                else:
+                    unknown_events += 1
+    except FileNotFoundError:
+        pass
+    except OSError:
+        pass
+    return {"total_tokens": total, "events": events, "unknown_events": unknown_events}
 
 # Provider usage shapes we accept verbatim. Anything else -> "unknown".
 _USAGE_ALIASES = {
@@ -107,8 +173,13 @@ class SentinelChatStream:
     # public API                                                          #
     # ------------------------------------------------------------------ #
     def record_usage(self, provider_response: Any) -> Dict[str, Any]:
-        """Record token usage from a provider response (or "unknown")."""
+        """Record token usage from a provider response (or "unknown").
+
+        Also appends the event to the cumulative usage ledger (best effort;
+        never raises) so ``limit_slm_cmd`` can measure real consumption.
+        """
         self._usage = extract_usage(provider_response)
+        append_usage_record(self._usage, run_id=self.run_id)
         return self._usage
 
     def transition(

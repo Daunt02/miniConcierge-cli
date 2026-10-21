@@ -28,7 +28,7 @@ def test_artifact_hashes_stable():
     h2=canonical_hash(spec.__dict__)
     assert h1==h2
 
-# 3. manifests serialize deterministically
+# 3. manifests serialize deterministically (modulo wall-clock createdAt)
 def test_manifests_deterministic():
     f=_forge()
     async def run():
@@ -37,7 +37,9 @@ def test_manifests_deterministic():
         r1=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
         r2=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
         assert r1["manifest"].outputHash==r2["manifest"].outputHash
-        assert stable_stringify(r1["manifest"].__dict__)==stable_stringify(r2["manifest"].__dict__)
+        def _norm(m):
+            d=dict(m.__dict__); d.pop("createdAt", None); return d
+        assert stable_stringify(_norm(r1["manifest"]))==stable_stringify(_norm(r2["manifest"]))
     asyncio.run(run())
 
 # 4. unsupported combination fails explicitly
@@ -133,7 +135,9 @@ def test_deliverable_compiler_end_to_end():
         m=result["manifest"]
         assert m.deliverableId=="deliv-1"
         assert set(m.artifactIds)=={"cat","rep"}
-        assert m.sealed is True
+        # No tubzPath requested -> unsealed by default (no false "sealed" claim).
+        assert m.sealed is False
+        assert m.tubzPath is None
         assert len(result["outputs"])==2
         assert all(o["verification"].status=="passed" for o in result["outputs"])
         assert len(m.receiptIds)==2
@@ -143,6 +147,54 @@ def test_deliverable_compiler_end_to_end():
         # replay
         rep=await f["compiler"].replay(deliverable, f["resolve_adapter"], m.outputHashes)
         assert rep["reproduced"]
+    asyncio.run(run())
+
+def test_deliverable_compiler_sealed_tubz(tmp_path):
+    # With tubzPath + a real Ed25519 key, compile produces a real signed
+    # .tubz; without a key, sealing fails closed instead of emitting an
+    # unsigned "sealed" package.
+    import os
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from cryptography.hazmat.primitives import serialization
+    f=_forge()
+    async def run():
+        specs=[
+            ArtifactSpec(id="cat", type="Dataset", category="data", format="csv", version="1.0.0", source=ArtifactSource(kind="inline", inlineData=[{"id":1}]), target=ArtifactTarget(format="csv"), dependencies=[], config={}, metadata={}, createdAt=0),
+        ]
+        deliverable=DeliverableSpec(deliverableId="deliv-seal", name="test", artifacts=specs, permissions=["read","write"])
+        key=ed25519.Ed25519PrivateKey.generate()
+        pem=key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        pub=key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+        tubz_path=str(tmp_path/"deliv.tubz")
+        old_priv=os.environ.get("MINICONCIERGE_PRIVATE_KEY_PEM"); old_pub=os.environ.get("MINICONCIERGE_PUBLIC_KEY_PEM")
+        os.environ["MINICONCIERGE_PRIVATE_KEY_PEM"]=pem; os.environ["MINICONCIERGE_PUBLIC_KEY_PEM"]=pub
+        try:
+            result=await f["compiler"].compile(deliverable, f["resolve_adapter"], options={"tubzPath": tubz_path})
+        finally:
+            if old_priv is None: os.environ.pop("MINICONCIERGE_PRIVATE_KEY_PEM", None)
+            else: os.environ["MINICONCIERGE_PRIVATE_KEY_PEM"]=old_priv
+            if old_pub is None: os.environ.pop("MINICONCIERGE_PUBLIC_KEY_PEM", None)
+            else: os.environ["MINICONCIERGE_PUBLIC_KEY_PEM"]=old_pub
+        m=result["manifest"]
+        assert m.sealed is True
+        assert m.tubzPath==tubz_path
+        assert os.path.exists(tubz_path)
+        # Missing key -> seal failure, not an unsigned "sealed" package.
+        # Simulate a genuinely keyless environment: empty keystore dir via
+        # the documented env override (env takes precedence over the fixture
+        # keystore), no PEM env vars.
+        empty_ks = tmp_path / "empty_keystore"
+        empty_ks.mkdir()
+        os.environ["MINICONCIERGE_KEYSTORE"] = str(empty_ks)
+        os.environ.pop("MINICONCIERGE_PRIVATE_KEY_PEM", None)
+        os.environ.pop("MINICONCIERGE_PUBLIC_KEY_PEM", None)
+        from mini_concierge.forge.types import ForgeError
+        try:
+            with pytest.raises(ForgeError) as exc:
+                await f["compiler"].compile(deliverable, f["resolve_adapter"], options={"tubzPath": str(tmp_path/"deliv2.tubz")})
+        finally:
+            os.environ.pop("MINICONCIERGE_KEYSTORE", None)
+        assert exc.value.code=="SEAL_FAILED"
     asyncio.run(run())
 
 def test_graphics_media_3d_cad_game():
@@ -162,17 +214,27 @@ def test_graphics_media_3d_cad_game():
             assert adapter, f"missing {spec.type}->{spec.format}"
             result=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
             assert result["verification"].status=="passed"
-        # game adapters portable
-        for fmt, typ in [("prefab","UnityAsset"),("uasset","UnrealAsset")]:
-            spec=ArtifactSpec(id=f"game-{fmt}", type=typ, category="game_unity" if typ.startswith("Unity") else "game_unreal", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={}, metadata={}, createdAt=0)
-            adapter=f["adapters"].resolve(typ, fmt)
-            assert adapter
-            result=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
-            assert result["bytes"]
-        # blender native vs portable
+        # game adapters portable: prefab has a real portable writer; uasset does
+        # not (requires the Unreal Engine) and must fail closed, not fabricate.
+        from mini_concierge.forge.types import ForgeError
+        spec=ArtifactSpec(id="game-prefab", type="UnityAsset", category="game_unity", format="prefab", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="prefab"), dependencies=[], config={}, metadata={}, createdAt=0)
+        adapter=f["adapters"].resolve("UnityAsset", "prefab")
+        assert adapter
+        result=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
+        assert result["bytes"]
+        spec=ArtifactSpec(id="game-uasset", type="UnrealAsset", category="game_unreal", format="uasset", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="uasset"), dependencies=[], config={}, metadata={}, createdAt=0)
+        adapter=f["adapters"].resolve("UnrealAsset", "uasset")
+        assert adapter
+        with pytest.raises(ForgeError) as exc:
+            await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
+        assert exc.value.code=="FORMAT_WRITER_UNAVAILABLE"
+        # blender native vs portable: native needs the Blender engine (absent ->
+        # explicit failure); portable has no .blend writer (requires Blender).
         spec=ArtifactSpec(id="blend", type="Scene", category="three_d", format="blend", version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"name":"scene"}), target=ArtifactTarget(format="blend"), dependencies=[], config={}, metadata={}, createdAt=0)
         adapter=f["adapters"].get("forge.blender.native")
-        r_native=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"native","dryRun":False, "permissions":[]})
-        r_port=await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
-        assert r_native["bytes"] != r_port["bytes"]
+        with pytest.raises(ForgeError):
+            await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"native","dryRun":False, "permissions":[]})
+        with pytest.raises(ForgeError) as exc2:
+            await adapter.execute(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":False, "permissions":[]})
+        assert exc2.value.code=="FORMAT_WRITER_UNAVAILABLE"
     asyncio.run(run())

@@ -39,26 +39,24 @@ class DriverTelemetry:
     Standardized telemetry wrapper for the six core miniConcierge drivers.
     """
     @staticmethod
-    def emit_driver_event(driver_name: str, action: str, status: str = "OK") -> Dict[str, Any]:
+    def emit_driver_event(driver_name: str, action: str, status: str = "RECORDED") -> Dict[str, Any]:
+        """Records that a driver action was observed.
+
+        NOTE: status defaults to "RECORDED" (observed, not evaluated). This
+        method performs NO evaluation of the action — callers must not treat a
+        recorded event as an approval verdict. metric_hash is an unkeyed
+        integrity hash, not a signature.
+        """
         return {
             "driver": driver_name,
             "action": action,
             "status": status,
-            "metric_signature": hashlib.sha256(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:8].upper()
+            "evaluated": False,
+            "metric_hash": hashlib.sha256(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:16]
         }
 
-class ImmuneMesh:
-    """
-    Simulated peer-to-peer gossip network distributing threat indicators cluster-wide.
-    """
-    def __init__(self):
-        self.blocked_hashes: Set[str] = set()
-
-    def broadcast_threat(self, threat_hash: str) -> List[str]:
-        self.blocked_hashes.add(threat_hash)
-        # Mock peer nodes propagation list
-        peers = ["node-us-west-1", "node-eu-central-1", "node-ap-northeast-1"]
-        return peers
-
-    def is_blocked(self, prompt_hash: str) -> bool:
-        return prompt_hash in self.blocked_hashes
+# NOTE (MUSE-COMPLETION-001): a simulated duplicate of ImmuneMesh with hardcoded
+# peer names previously lived here. It was dead code -- nothing imported it --
+# and the live UDP implementation is mini_concierge.cli.core.immune_mesh.ImmuneMesh.
+# The duplicate was removed so its fabricated "broadcast" claim cannot be mistaken
+# for the real gossip network.

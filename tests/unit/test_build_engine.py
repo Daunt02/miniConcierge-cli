@@ -13,8 +13,11 @@ from pathlib import Path
 from mini_concierge.cli.core.build_engine import compile_tubz_artifact, inspect_tubz_geometry
 from mini_concierge.cli.exceptions import SandboxError
 
-def test_compile_tubz_artifact_success(tmp_path):
+def test_compile_tubz_artifact_success(tmp_path, monkeypatch):
     """Compiling a valid directory builds a sealed .tubz artifact containing a manifest."""
+    # compile_tubz_artifact writes {src.name}_v{version}.tubz CWD-relative by
+    # contract; isolate CWD so the test does not write into the repo root.
+    monkeypatch.chdir(tmp_path)
     src = tmp_path / "src_dir"
     src.mkdir()
     (src / "dummy.txt").write_text("Hello World", encoding="utf-8")
@@ -38,8 +41,9 @@ def test_compile_tubz_missing_source(tmp_path):
     with pytest.raises(SandboxError):
         compile_tubz_artifact(str(tmp_path / "nonexistent"), "1.0.0")
 
-def test_inspect_tubz_geometry_success(tmp_path):
+def test_inspect_tubz_geometry_success(tmp_path, monkeypatch):
     """Introspecting a tubz capsule returns its manifest and geometric structures."""
+    monkeypatch.chdir(tmp_path)
     src = tmp_path / "src_dir"
     src.mkdir()
     (src / "run.py").write_text("pass", encoding="utf-8")

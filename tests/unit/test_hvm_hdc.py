@@ -90,7 +90,9 @@ def test_hdc_ledger_lifecycle(tmp_path):
 
 def test_hdc_ledger_integrity_fault(tmp_path):
     """
-    Tampering with a block in the HDC chain triggers a PermissionError on verification.
+    Tampering with a block in the canonical federated HDC chain triggers a
+    PermissionError on verification -- and the tampered canonical store is
+    never healed from the legacy mirror.
     """
     ledger_file = tmp_path / "hdc_ledger.json"
     ledger = ChronologicalLedger(ledger_path=str(ledger_file))
@@ -98,13 +100,42 @@ def test_hdc_ledger_integrity_fault(tmp_path):
     drifts = {"file.txt": "content"}
     ledger.record_execution(tubz_path="plugin.tubz", drifts=drifts)
 
-    # Let's read and tamper with the chain directly
-    chain = ledger._read_ledger()
-    chain[1]["metadata"]["tubz_source"] = "tampered.tubz"
-
-    with open(ledger_file, 'w', encoding='utf-8') as f:
-        json.dump(chain, f, indent=2)
+    # Tamper with a canonical federated block directly
+    block_files = sorted((tmp_path / "hdc_ledger_blocks").glob("block_*.json"))
+    assert len(block_files) >= 2
+    with open(block_files[1], 'r', encoding='utf-8') as f:
+        block = json.load(f)
+    block["metadata"]["tubz_source"] = "tampered.tubz"
+    with open(block_files[1], 'w', encoding='utf-8') as f:
+        json.dump(block, f, indent=2)
 
     # Verify that integrity verification catches the fault
     with pytest.raises(PermissionError, match="HDC INTEGRITY FAULT"):
         ledger.verify_chain()
+
+    # The legacy mirror was not used to heal the canonical store.
+    legacy = json.loads(ledger_file.read_text())
+    assert legacy[1]["metadata"]["tubz_source"] == "plugin.tubz"
+
+
+def test_hdc_legacy_mirror_tamper_quarantined(tmp_path):
+    """
+    Tampering with the legacy mirror does not touch canonical federated
+    data: the mirror is quarantined as evidence and re-mirrored from the
+    canonical chain, and verification still passes.
+    """
+    ledger_file = tmp_path / "hdc_ledger.json"
+    ledger = ChronologicalLedger(ledger_path=str(ledger_file))
+    ledger.record_event("EVT", {"x": 1})
+
+    chain = ledger._read_ledger()
+    chain[1]["metadata"]["x"] = 999
+    with open(ledger_file, 'w', encoding='utf-8') as f:
+        json.dump(chain, f, indent=2)
+
+    assert ledger.verify_chain() is True
+    assert len(list(tmp_path.glob("hdc_ledger_CONFLICT_*.json"))) == 1
+    assert len(list(tmp_path.glob("hdc_ledger_conflicts.jsonl"))) == 1
+    # Canonical data intact; mirror re-synced from it.
+    assert ledger._read_ledger()[1]["metadata"]["x"] == 1
+    assert json.loads(ledger_file.read_text())[1]["metadata"]["x"] == 1

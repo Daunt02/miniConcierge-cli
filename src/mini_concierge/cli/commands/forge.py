@@ -1,5 +1,6 @@
 """Forge CLI — Artifact Builder + Deliverable Compiler."""
 from __future__ import annotations
+import hashlib
 import json
 import asyncio
 from pathlib import Path
@@ -145,8 +146,85 @@ def build(
     asyncio.run(_run())
 
 @app.command("verify")
-def verify(artifact_id: str = typer.Argument(...)):
-    console.print(f"[yellow]verify {artifact_id} — requires prior build; run: forge build {artifact_id} --format <fmt> --type <type>[/yellow]")
+def verify(
+    artifact_id: str = typer.Argument(...),
+    path: str = typer.Option(None, "--path", "-p", help="path to a previously built artifact file"),
+    fmt: str = typer.Option(None, "--format", "-f", help="format of the artifact file"),
+    type_: str = typer.Option(None, "--type", "-t", help="artifact type of the artifact file"),
+    expect: str = typer.Option(None, "--expect", help="expected sha256 output hash"),
+    tubz: str = typer.Option(None, "--tubz", help="path to a sealed .tubz to re-verify"),
+):
+    """Verify a previously built artifact or a sealed .tubz against ground truth.
+
+    Artifact verification: runs the registered adapter's structural checks
+    against the file bytes and compares the output hash against --expect.
+    .tubz verification: re-verifies the WORM seal (signature + geometry)
+    using the real capsule verifier. Exit code is truthful: 0 iff every
+    check passes, 1 otherwise.
+    """
+    f = _forge()
+    checks = []
+    ok = True
+
+    async def _run():
+        nonlocal ok
+        if tubz:
+            from mini_concierge.cli.core.fractal_manager import extract_tubz
+            import tempfile
+            with tempfile.TemporaryDirectory() as vdir:
+                try:
+                    extract_tubz(tubz, vdir)
+                except Exception as e:
+                    checks.append({"name": "tubz-seal", "status": "failed", "message": str(e)})
+                    ok = False
+                else:
+                    checks.append({"name": "tubz-seal", "status": "passed",
+                                   "message": "WORM signature and geometry verified"})
+            return
+        if not path:
+            console.print("[red]verify requires --path <file> (or --tubz <capsule>)[/red]")
+            raise typer.Exit(2)
+        if not fmt or not type_:
+            console.print("[red]verify requires --format and --type for an artifact file[/red]")
+            raise typer.Exit(2)
+        data = Path(path).read_bytes()
+        actual = hashlib.sha256(data).hexdigest()
+        info = {"name": "output-hash", "actual": actual, "expected": expect}
+        if expect:
+            info["status"] = "passed" if actual == expect else "failed"
+            if actual != expect:
+                ok = False
+        else:
+            info["status"] = "observed"
+        checks.append(info)
+        adapter = f["adapters"].resolve(type_, fmt)
+        if not adapter:
+            checks.append({"name": "adapter", "status": "failed", "message": f"No adapter for {type_} -> {fmt}"})
+            ok = False
+            return
+        spec = ArtifactSpec(id=artifact_id, type=type_, category="data", format=fmt, version="1.0.0",
+                            source=ArtifactSource(kind="file", filePath=path), target=ArtifactTarget(format=fmt),
+                            dependencies=[], config={}, metadata={}, createdAt=0)
+        try:
+            vchecks = await adapter.run_verification_checks(spec, data)
+        except Exception as e:
+            checks.append({"name": "structural", "status": "failed", "message": str(e)})
+            ok = False
+            return
+        for c in vchecks:
+            entry = {"name": c.name, "status": c.status}
+            if c.actual: entry["actual"] = c.actual
+            if c.expected: entry["expected"] = c.expected
+            if c.message: entry["message"] = c.message
+            checks.append(entry)
+            if c.status == "failed":
+                ok = False
+
+    asyncio.run(_run())
+    console.print(Panel(json.dumps({"artifactId": artifact_id, "checks": checks, "verified": ok}, indent=2),
+                        title="Forge Verify", border_style="green" if ok else "red"))
+    if not ok:
+        raise typer.Exit(1)
 
 @app.command("package")
 def package(deliverable_id: str = typer.Argument(..., help="deliverable id"), out: str = typer.Option(None, "--out", help="output .tubz path")):
@@ -160,9 +238,9 @@ def package(deliverable_id: str = typer.Argument(..., help="deliverable id"), ou
     ]
     deliverable = DeliverableSpec(deliverableId=deliverable_id, name=deliverable_id, artifacts=specs, permissions=["read","write"])
     async def _run():
-        result = await f["compiler"].compile(deliverable, f["resolve_adapter"])
-        console.print(Panel(json.dumps({"deliverableId": result["manifest"].deliverableId, "artifactIds": result["manifest"].artifactIds, "adapterIds": result["manifest"].adapterIds, "sealed": result["manifest"].sealed, "bundleBytes": len(result["bundle"])}, indent=2), title="Deliverable Package", border_style="cyan"))
+        options = {"tubzPath": out} if out else {}
+        result = await f["compiler"].compile(deliverable, f["resolve_adapter"], options=options)
+        console.print(Panel(json.dumps({"deliverableId": result["manifest"].deliverableId, "artifactIds": result["manifest"].artifactIds, "adapterIds": result["manifest"].adapterIds, "sealed": result["manifest"].sealed, "tubzPath": result["manifest"].tubzPath, "bundleBytes": len(result["bundle"])}, indent=2), title="Deliverable Package", border_style="cyan"))
         if out:
-            Path(out).write_bytes(result["bundle"])
-            console.print(f"[green]Wrote bundle {out}[/green]")
+            console.print(f"[green]Wrote sealed .tubz to {out}[/green]")
     asyncio.run(_run())

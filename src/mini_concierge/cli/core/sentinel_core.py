@@ -299,11 +299,14 @@ class SentinelCore:
                 }))
 
         # 9. zk-SNARK Specification Proof Verification
+        # NOTE: No zk-SNARK prover exists in this codebase. Requesting a proof
+        # emits an explicit NOT-IMPLEMENTED envelope instead of fabricating one.
         if context.get("generate_snark_proof", False):
             emitted_envelopes.append(self.build_envelope("snark_spec_proof", {
                 "component": component,
-                "detail": "Zero-Knowledge specification proof attached and verified.",
-                "proof_signature": uuid.uuid4().hex
+                "detail": "Zero-knowledge specification proof requested but NOT IMPLEMENTED: no zk-SNARK prover exists in this build. No proof was generated or verified.",
+                "proof_status": "NOT_IMPLEMENTED",
+                "proof_signature": None
             }))
 
         # 10. Immutable Verification Ledger Logs

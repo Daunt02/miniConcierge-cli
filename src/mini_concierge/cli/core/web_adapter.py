@@ -38,43 +38,51 @@ class SimpleHTMLStripper(HTMLParser):
         return "".join(self.fed)
 
 
+class ProviderUnavailableError(RuntimeError):
+    """Raised when a web adapter has no configured provider and therefore
+    cannot serve real results. Per project policy, a provider-less adapter
+    reports UNAVAILABLE instead of returning fabricated SUCCESS data."""
+
+
 class WebSearchAdapter:
-    """Handles querying search APIs (Brave Search / SerpAPI) or falls back to stub results."""
-    
+    """Handles querying search APIs (Brave Search / SerpAPI).
+
+    MUSE-COMPLETION-001: the previous "fallback to stub" behavior returned
+    fabricated "high-fidelity" results (pointing at example.com) that were
+    indistinguishable from real search results, and callers marked the run
+    as verified. A provider-less search adapter now raises
+    ``ProviderUnavailableError`` (UNAVAILABLE) instead of fabricating
+    results (SUCCESS).
+    """
+
     @staticmethod
     def search(query: str) -> List[Dict[str, Any]]:
         # Check for Brave Search API Key
         brave_key = os.environ.get("BRAVE_SEARCH_API_KEY")
-        if brave_key:
-            try:
-                url = f"https://api.search.brave.com/res/v1/web/search?q={urllib.parse.quote(query)}"
-                req = urllib.request.Request(url, headers={"Accept": "application/json", "X-Subscription-Token": brave_key})
-                with urllib.request.urlopen(req, timeout=10) as response:
-                    data = json.loads(response.read().decode("utf-8"))
-                    results = []
-                    for item in data.get("web", {}).get("results", []):
-                        results.append({
-                            "title": item.get("title"),
-                            "url": item.get("url"),
-                            "snippet": item.get("description")
-                        })
-                    return results
-            except Exception:
-                pass  # Fall back to stub on API failure
-
-        # Default mock/stub results
-        return [
-            {
-                "title": f"Official documentation for: {query}",
-                "url": "https://example.com/docs",
-                "snippet": f"This is a high-fidelity search result snippet for your query '{query}'. It provides reference details."
-            },
-            {
-                "title": f"Latest news on {query}",
-                "url": "https://example.com/news",
-                "snippet": f"A news update regarding {query}. Industry updates, trends, and recent announcements."
-            }
-        ]
+        if not brave_key:
+            raise ProviderUnavailableError(
+                "web:search UNAVAILABLE: no search provider configured. "
+                "Set the BRAVE_SEARCH_API_KEY environment variable to enable real search."
+            )
+        try:
+            url = f"https://api.search.brave.com/res/v1/web/search?q={urllib.parse.quote(query)}"
+            req = urllib.request.Request(url, headers={"Accept": "application/json", "X-Subscription-Token": brave_key})
+            with urllib.request.urlopen(req, timeout=10) as response:
+                data = json.loads(response.read().decode("utf-8"))
+                results = []
+                for item in data.get("web", {}).get("results", []):
+                    results.append({
+                        "title": item.get("title"),
+                        "url": item.get("url"),
+                        "snippet": item.get("description")
+                    })
+                return results
+        except Exception as exc:
+            # An API failure is also UNAVAILABLE: falling back to fabricated
+            # results here is exactly what produced false-success runs.
+            raise ProviderUnavailableError(
+                f"web:search UNAVAILABLE: search provider call failed: {exc}"
+            ) from exc
 
 
 class WebFetchAdapter:
@@ -102,6 +110,7 @@ class WebFetchAdapter:
                     "url": response.geturl()
                 }
         except urllib.error.HTTPError as e:
+            # An HTTP error response IS a response: surface it with its status.
             return {
                 "status_code": e.code,
                 "content": str(e),
@@ -109,14 +118,10 @@ class WebFetchAdapter:
                 "url": url,
                 "error": str(e)
             }
-        except Exception as e:
-            return {
-                "status_code": 500,
-                "content": str(e),
-                "bytes_received": 0,
-                "url": url,
-                "error": str(e)
-            }
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            # Transport failure (DNS, refused, timeout, network down) is not
+            # content: raise so callers can distinguish failure from a page.
+            raise ConnectionError(f"WebFetchAdapter transport failure for {url}: {e}") from e
 
 
 class WebExtractAdapter:

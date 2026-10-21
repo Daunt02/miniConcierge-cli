@@ -18,16 +18,11 @@ def test_planner_agent_plan():
 
 def test_bounded_agent_orchestrator_workflow(tmp_path):
     orchestrator = BoundedAgentOrchestrator(dry_run=False)
-    res = orchestrator.run_workflow("scrape latest AI framework docs")
-
-    assert "dag" in res
-    assert "execution_log" in res
-    assert "verification" in res
-
-    verification = res["verification"]
-    assert verification["is_verified"] is True
-    assert verification["failed_nodes"] == 0
-    assert len(verification["trace_hash"]) == 64
+    # "scrape ..." plans to scrape:fetch, which has no registered handler and
+    # no search provider is configured: the workflow fails closed with
+    # UNAVAILABLE instead of fabricating scraped results.
+    with pytest.raises(RuntimeError, match="(?i)UNAVAILABLE|No handler registered"):
+        orchestrator.run_workflow("scrape latest AI framework docs")
 
 
 def test_orchestrator_memory_write_flow(tmp_path):

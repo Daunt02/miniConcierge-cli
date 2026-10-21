@@ -14,7 +14,14 @@ from typing import Dict, Any, List, Optional, Callable
 
 
 class AppendOnlyVaultLedger:
-    """Mandates that every execution receipt is permanently recorded in an immutable evidence vault."""
+    """Records execution receipts in a hash-chained JSONL ledger.
+
+    TRUST ASSUMPTION: this is a LOCAL FILE. "Append-only" and "immutable" are
+    enforced by the hash chain (tampering breaks verification), NOT by the
+    OS — any process with filesystem write access can rewrite the file.
+    Treat this ledger as tamper-EVIDENT, not tamper-PROOF. The ledger path
+    must be supplied explicitly at each call site.
+    """
 
     def __init__(self, ledger_file_path: str = "sentinel_vault_ledger.jsonl"):
         self.ledger_file_path = ledger_file_path
@@ -81,6 +88,29 @@ class AppendOnlyVaultLedger:
                         "valid": False,
                         "broken_at_step": count,
                         "reason": f"Hash chain discrepancy at index {count}"
+                    }
+                # Recompute the payload hash from the stored receipt and the
+                # record hash from (prev_hash, payload_hash): a tampered
+                # receipt or forged record_hash is detected here, not just
+                # chain-link mismatches.
+                receipt = entry.get("receipt", {})
+                recomputed_payload = hashlib.sha256(
+                    json.dumps(receipt, sort_keys=True).encode('utf-8')
+                ).hexdigest()
+                if recomputed_payload != entry.get("payload_hash"):
+                    return {
+                        "valid": False,
+                        "broken_at_step": count,
+                        "reason": f"Payload hash mismatch at index {count} (receipt tampered)"
+                    }
+                recomputed_record = hashlib.sha256(
+                    f"{entry.get('prev_hash')}:{recomputed_payload}".encode('utf-8')
+                ).hexdigest()
+                if recomputed_record != entry.get("record_hash"):
+                    return {
+                        "valid": False,
+                        "broken_at_step": count,
+                        "reason": f"Record hash mismatch at index {count} (record forged)"
                     }
                 expected_prev = entry.get("record_hash")
                 count += 1

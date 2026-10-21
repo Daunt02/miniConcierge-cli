@@ -21,16 +21,25 @@ def test_portal_parser_canonical_chat_only():
 def test_portal_parser_tools_and_scrape():
     portal_name = "miniConcierge v2.35 ToolsAllowed + ScrapeAllowed + WebAllowed"
     config = PortalParser.parse(portal_name)
-    
+
     assert config.version == "2.35"
-    assert config.chat_only is False
-    assert config.web_allowed is True
-    assert config.tools_allowed is True
-    assert config.scrape_allowed is True
-    assert config.effect_ceiling == "WRITE"
-    assert "agent_executor" in config.allowed_adapters
-    assert "http_scraper" in config.allowed_adapters
-    assert "browser_driver" in config.allowed_adapters
+    # Requested (declared) flags are parsed from the name...
+    assert config.requested_chat_only is False
+    assert config.requested_web_allowed is True
+    assert config.requested_tools_allowed is True
+    assert config.requested_scrape_allowed is True
+    assert config.requested_effect_ceiling == "WRITE"
+    assert "agent_executor" in config.requested_adapters
+    assert "http_scraper" in config.requested_adapters
+    assert "browser_driver" in config.requested_adapters
+    # ...but a name never grants authority: granted stays at the safe default.
+    assert config.chat_only is True
+    assert config.web_allowed is False
+    assert config.tools_allowed is False
+    assert config.scrape_allowed is False
+    assert config.effect_ceiling == "READ"
+    assert config.allowed_adapters == []
+    assert config.request_elevated is True
 
 def test_portal_config_stable_hash():
     p1 = "miniConcierge v2.35 ChatOnly"
@@ -136,7 +145,33 @@ def test_strike_simulation_executes():
     assert report["trigger_fired_on_benign"] is False
     assert report["detail"]["threat_potential"] > 1.5
 
+def _udp_loopback_available() -> bool:
+    """Probe whether this environment permits UDP loopback (sandbox may not)."""
+    import socket
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        rx.bind(("127.0.0.1", 0))
+        port = rx.getsockname()[1]
+        rx.settimeout(1.0)
+        tx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            tx.sendto(b"probe", ("127.0.0.1", port))
+            rx.recvfrom(64)
+            return True
+        except OSError:
+            return False
+        finally:
+            tx.close()
+    except OSError:
+        return False
+    finally:
+        rx.close()
+
+
 def test_immune_mesh_gossip_network():
+    import pytest
+    if not _udp_loopback_available():
+        pytest.skip("UDP loopback unavailable in this environment; gossip transport cannot be exercised")
     from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     # Node A setup
     node_a = ImmuneMesh(host="127.0.0.1", port=0)

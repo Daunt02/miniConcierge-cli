@@ -67,7 +67,10 @@ omit = ["tests/*"]
 # "miniHDC" is hard-imported at startup by cli.commands.tubz_cmd
 # (imported by cli.main for every invocation, including `civ chat`).
 # Both are self-contained (stdlib-only); neither is a new subsystem.
-packages = ["src/mini_concierge", "telemetry", "miniHDC"]
+# "miniSLM" is hard-imported by cli.core.slm_adapter (the SLM backend).
+# It must ship in the wheel or installed deployments lose the real backend
+# and every SLM surface degrades to UNAVAILABLE.
+packages = ["src/mini_concierge", "telemetry", "miniHDC", "miniSLM"]
 
 [tool.hatch.build]
 # Runtime data, not code: a fresh install must start with an empty

@@ -114,7 +114,9 @@ class DeliverableManifest:
     dependencies: Dict[str, List[str]]; permissions: List[str]
     buildGraph: Dict[str, List[str]]; verificationResults: Dict[str, Any]; receiptIds: List[str]
     createdAt: int; sealed: bool; tubzPath: Optional[str] = None
-    sentinelDecision: Optional[str] = "approved"
+    # Must reflect an OBSERVED governance outcome; None = not evaluated.
+    # Never default to "approved".
+    sentinelDecision: Optional[str] = None
 
 @dataclass
 class VerificationCheck:
@@ -126,13 +128,19 @@ class ArtifactVerification:
 
 @dataclass
 class ArtifactProvenance:
-    sourceHash: str; buildPlanId: str; parentArtifacts: List[str]; toolVersions: Dict[str, str]; permissions: List[str]; sentinelDecision: Optional[str] = "approved"
+    sourceHash: str; buildPlanId: str; parentArtifacts: List[str]; toolVersions: Dict[str, str]; permissions: List[str]
+    # Must reflect an OBSERVED governance outcome; None = not evaluated.
+    # Never default to "approved".
+    sentinelDecision: Optional[str] = None
 
 @dataclass
 class ArtifactReceipt:
     receiptId: str; artifactId: str; adapterId: str; adapterVersion: str; schemaHash: str
     inputHash: str; outputHash: str; configHash: str; verificationStatus: str
-    provenance: Dict[str, Any]; lineage: List[str]; timestamp: int; signature: str
+    provenance: Dict[str, Any]; lineage: List[str]; timestamp: int
+    # Real Ed25519 signature over the receipt payload when a key is available;
+    # None means the receipt was issued unsigned (honest), never a mock value.
+    signature: Optional[str] = None
     deliverableId: Optional[str] = None
 
 @dataclass
@@ -143,6 +151,12 @@ class AdapterCapability:
     determinism: str; permissions: List[str]; costClass: str; executionModes: List[str]
     capabilities: List[str] = field(default_factory=list)
     sandboxRequirements: Optional[str] = None
+    # Per-execution-mode runtime dependencies. When non-empty, discovery and
+    # fail-closed gating consult modeDependencies[mode] instead of the legacy
+    # global runtimeDependencies (which wrongly blocked portable modes on
+    # native-engine absence). Example: {"native": ["unreal-engine"],
+    # "headless": ["unreal-engine"], "portable": []}.
+    modeDependencies: Dict[str, List[str]] = field(default_factory=dict)
 
 @dataclass
 class ArtifactTypeRegistration:

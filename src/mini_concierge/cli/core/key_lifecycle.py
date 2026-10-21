@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import platform
+import threading
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -27,38 +28,90 @@ from mini_concierge.cli.core.key_model import (
 
 _log = logging.getLogger(__name__)
 
-# Standard paths
+# Standard paths. CWD-relative by historical default; the base directory is
+# configurable via the MINICONCIERGE_KEYSTORE environment variable (see
+# resolve_keystore_base). All writers must resolve through it so the
+# filesystem side effect is explicit, never implicit.
 KEYSTORE_DIR = Path('.miniconcierge') / 'keys'
 KEYSTORE_REGISTRY_FILE = Path('.miniconcierge') / 'keys.json'
+
+#: Environment variable that overrides the keystore base directory.
+KEYSTORE_ENV_VAR = 'MINICONCIERGE_KEYSTORE'
+
+#: Guards the process-global ``MINICONCIERGE_KEYSTORE`` override.
+#: ``crypto.register_keypair(..., base_dir=...)`` temporarily sets the
+#: variable for a single call; every read of the override must hold this
+#: guard so a concurrent thread can never observe a half-redirected
+#: keystore base. Reentrant: the override window itself calls back into
+#: keystore resolution.
+_KEYSTORE_GUARD = threading.RLock()
+
+
+def _keystore_override() -> Optional[str]:
+    """Read the keystore base override atomically under the guard."""
+    with _KEYSTORE_GUARD:
+        return os.environ.get(KEYSTORE_ENV_VAR)
+
+
+def resolve_keystore_base() -> Path:
+    """Return the keystore base directory (contains ``keys/`` and ``keys.json``).
+
+    Precedence: ``MINICONCIERGE_KEYSTORE`` environment override first, then
+    the ``KEYSTORE_DIR`` module constant (so test fixtures and explicit
+    configuration that patch the constant keep working; the base is the
+    parent of ``KEYSTORE_DIR``), which defaults to the historical
+    CWD-relative ``.miniconcierge/`` directory.
+    """
+    override = _keystore_override()
+    if override:
+        return Path(override)
+    return KEYSTORE_DIR.parent
+
+
+def _keystore_paths() -> tuple[Path, Path]:
+    """Return ``(keystore_dir, keystore_registry_file)``.
+
+    Precedence: ``MINICONCIERGE_KEYSTORE`` environment override, then the
+    ``KEYSTORE_DIR``/``KEYSTORE_REGISTRY_FILE`` module constants (patchable
+    by tests and configuration).
+    """
+    override = _keystore_override()
+    if override:
+        root = Path(override)
+        return root / 'keys', root / 'keys.json'
+    return KEYSTORE_DIR, KEYSTORE_REGISTRY_FILE
 
 
 def ensure_keystore_dir() -> None:
     """Create keystore directory with restricted permissions."""
-    KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
+    keystore_dir, keystore_registry_file = _keystore_paths()
+    keystore_dir.mkdir(parents=True, exist_ok=True)
     
     # Restrict directory to owner-only access
     if platform.system() != "Windows":
-        KEYSTORE_DIR.chmod(0o700)
+        keystore_dir.chmod(0o700)
     elif os.environ.get("MINICONCIERGE_TEST_MODE") != "1":
         import subprocess
         username = os.environ.get("USERNAME", "")
         if username:
             subprocess.run(
-                ["icacls", str(KEYSTORE_DIR), "/inheritance:r",
+                ["icacls", str(keystore_dir), "/inheritance:r",
                  "/grant:r", f"{username}:(OI)(CI)F"],
                 check=False, capture_output=True,
             )
     
     # Restrict registry file to owner-only
-    if KEYSTORE_REGISTRY_FILE.exists():
+    if keystore_registry_file.exists():
         if platform.system() != "Windows":
-            KEYSTORE_REGISTRY_FILE.chmod(0o600)
+            keystore_registry_file.chmod(0o600)
+    _log.info("keystore ensured at %s", keystore_dir.parent)
 
 
 def load_registry() -> KeyRegistry:
     """Load or create the key registry."""
     ensure_keystore_dir()
-    return KeyRegistry.load_or_create(KEYSTORE_REGISTRY_FILE)
+    _, keystore_registry_file = _keystore_paths()
+    return KeyRegistry.load_or_create(keystore_registry_file)
 
 
 def generate_versioned_keypair(
@@ -126,7 +179,7 @@ def register_versioned_keypair(
     ensure_keystore_dir()
     
     # Create version directory (immutable location)
-    version_dir = KEYSTORE_DIR / key_id / version_id
+    version_dir = _keystore_paths()[0] / key_id / version_id
     version_dir.mkdir(parents=True, exist_ok=True)
     
     # Write key files
@@ -177,7 +230,7 @@ def get_version_paths(version_id: str) -> Tuple[Optional[Path], Optional[Path]]:
     if not version:
         return None, None
     
-    version_dir = KEYSTORE_DIR / version.key_id / version_id
+    version_dir = _keystore_paths()[0] / version.key_id / version_id
     priv_path = version_dir / 'private.pem'
     pub_path = version_dir / 'public.pem'
     

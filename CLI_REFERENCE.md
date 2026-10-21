@@ -125,7 +125,8 @@ Scaffold prompt templates, compile plan execution matrices, and seal capsules.
 * **`python -m cli.main minibuild run <source_dir> <version>`**
   Compiles a prompt pack directory into an immutable `.tubz` artifact.
 * **`python -m cli.main minibuild engine-start [--daemon]`**
-  Starts the automated continuous compilation build engine.
+  Starts the background change-monitor daemon (records Python source-change
+  events and heartbeats; it does not execute builds).
 
 ### Namespace: `dag`
 * **`python -m cli.main dag compile "<intent>"`**

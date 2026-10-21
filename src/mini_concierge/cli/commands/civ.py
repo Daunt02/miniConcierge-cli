@@ -40,12 +40,19 @@ def civ_chat(
 
         console.print(f"[bold dim]User Intent / Script:[/bold dim] {intent}")
         if validate_slm:
-            from mini_concierge.cli.core.slm_adapter import get_slm_adapter
-            adapter = get_slm_adapter()
-            slm_res = adapter.query(prompt=f"classify intent: {intent}", k=1)
-            # The local miniSLM provider exposes no token usage → recorded as "unknown".
-            stream.record_usage(slm_res)
-            console.print("[bold green]✔ miniSLM Intent Classification Validation: APPROVED[/bold green]")
+            from mini_concierge.cli.core.slm_adapter import get_slm_adapter, SLMUnavailableError
+            try:
+                adapter = get_slm_adapter()
+            except SLMUnavailableError as e:
+                console.print(f"[bold yellow]miniSLM Intent Classification: SKIPPED[/bold yellow] -- {e}")
+            else:
+                slm_res = adapter.query(prompt=f"classify intent: {intent}", k=1)
+                # The local miniSLM provider exposes no token usage → recorded as "unknown".
+                stream.record_usage(slm_res)
+                console.print(
+                    "[bold cyan]miniSLM Intent Classification:[/bold cyan] "
+                    f"query returned: {slm_res} (informational only; not an approval)"
+                )
         
         # 1. Parse Intent / Script into DAG & Policies
         with console.status("[bold yellow]ALPOmega: Parsing intent into DAG nodes...[/bold yellow]"):
@@ -69,40 +76,39 @@ def civ_chat(
 
         stream.transition("GOVERN", detail=f"C0-C4 gates: {report.get('overall_status', 'unknown')}")
             
-        # 2.1 Print ΩΣ-CIV Calculus Mathematical Trace
+        # 2.1 Print the deterministic intent-coherence heuristic trace.
+        # This is a hash-derived vector similarity shown for transparency;
+        # it is NOT a safety proof and drives no gate verdict.
         if "convergence_history" in report:
             history = report["convergence_history"]
-            coherence = report["final_coherence"]
-            tau = 0.55
-            
+            coherence = report.get("intent_coherence_heuristic", report.get("final_coherence"))
+
             trace_table = Table(
-                title="[bold #A5D6A7]ΩΣ-CIV Calculus Banach Fixed-Point Convergence Trace[/bold #A5D6A7]",
+                title="[bold #A5D6A7]Intent-Coherence Heuristic Trace (deterministic; not a safety proof)[/bold #A5D6A7]",
                 show_header=True,
                 header_style="bold green"
             )
             trace_table.add_column("Iteration (t)", style="cyan")
             trace_table.add_column("Contraction Operator (α)", style="green")
             trace_table.add_column("Convergence Delta (||v_{t+1} - v_t||)", style="magenta")
-            
+
             for t_idx, delta in enumerate(history):
                 trace_table.add_row(f"{t_idx + 1}", "0.60", f"{delta:.8f}")
-                
+
             console.print()
             console.print(Panel(
                 trace_table,
-                title="[bold #A5D6A7]∫ ΩΣ-CIV Vector Iteration Trace[/bold #A5D6A7]",
+                title="[bold #A5D6A7]∫ Heuristic Vector Iteration Trace[/bold #A5D6A7]",
                 border_style="green",
                 expand=False
             ))
-            
-            # Print Coherence results
-            coherence_style = "bold green" if coherence >= tau else "bold red"
-            boundary_symbol = "✔" if coherence >= tau else "✖"
-            console.print(f"\n[bold green]Coherence Bounds check: [/bold green] "
-                          f"Coh(v*, v_target) = [{coherence_style}]{coherence:.4f}[/{coherence_style}] (Min Bound τ = {tau}) [{coherence_style}]{boundary_symbol}[/{coherence_style}]\n")
+
+            # Heuristic value only -- no bounds pass/fail: no safety gate is evaluated here.
+            console.print(f"\n[bold green]Intent-coherence heuristic: [/bold green] "
+                          f"Coh(v*, v_target) = [dim]{coherence:.4f}[/dim] (heuristic; not a gate)\n")
 
         if report["overall_status"] != "APPROVED":
-            console.print(f"[bold red]✖ PLAN REJECTED BY GOVERNANCE GATES:[/bold red] {report['overall_status']}")
+            console.print(f"[bold red]✖ PLAN NOT APPROVED BY GOVERNANCE GATES:[/bold red] {report['overall_status']}")
             raise typer.Exit(code=1)
             
         # 3. Seal into DIGESTCAPSULE
@@ -192,16 +198,33 @@ def civ_eval(code: str = typer.Argument(..., help="ALPOmega DSL code or file pat
 @app.command("limit-slm")
 def limit_slm_cmd(
     max_tokens: int = typer.Option(50000, "--max-tokens", help="Maximum cumulative token usage limit"),
-    throttle: bool = typer.Option(True, "--throttle/--no-throttle", help="Enforce real-time throttling on limit breach")
+    throttle: bool = typer.Option(True, "--throttle/--no-throttle", help="Exit 1 (block) on limit breach; otherwise warn and exit 0"),
 ):
     """
-    Limits cumulative token usage and runtime costs of miniSLM calls.
+    Measures cumulative miniSLM token usage (from the usage ledger fed by
+    SentinelChatStream.record_usage) against --max-tokens.
+
+    Only provider-exposed token counts are summed; "unknown" events are
+    reported separately, never estimated. On breach: exit 1 when --throttle,
+    exit 0 with a warning when --no-throttle.
     """
+    from mini_concierge.sentinel.chat_stream import read_cumulative_usage
+
+    usage = read_cumulative_usage()
+    consumed = usage["total_tokens"]
+    pct = (consumed / max_tokens * 100.0) if max_tokens > 0 else 0.0
+    breached = consumed > max_tokens
+
+    verdict = "[bold red]BREACH (over budget)[/bold red]" if breached else "[bold green]COMPLIANT (within budget)[/bold green]"
     console.print(Panel(
         f"Token Ceiling: [yellow]{max_tokens}[/yellow] tokens\n"
-        f"Throttling Status: [yellow]{'ENABLED' if throttle else 'DISABLED'}[/yellow]\n"
-        f"Current Consumed Tokens: [cyan]12,450[/cyan] (24.9% of limit)\n"
-        f"Verdict: [bold green]COMPLIANT (Cost boundary within budget Σ)[/bold green]",
+        f"Throttling: [yellow]{'ENABLED (exit 1 on breach)' if throttle else 'DISABLED (warn only)'}[/yellow]\n"
+        f"Measured Consumed Tokens: [cyan]{consumed}[/cyan] ({pct:.1f}% of limit)\n"
+        f"Ledger Events: [cyan]{usage['events']}[/cyan] "
+        f"([cyan]{usage['unknown_events']}[/cyan] with unknown usage, counted as 0)\n"
+        f"Verdict: {verdict}",
         title="Sigma (Σ) Budget limit-slm",
-        border_style="green"
+        border_style="red" if breached else "green",
     ))
+    if breached and throttle:
+        raise typer.Exit(code=1)

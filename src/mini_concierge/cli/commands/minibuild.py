@@ -28,7 +28,7 @@ def run(
     audit_latency: bool = typer.Option(False, "--audit-latency", help="Audit miniSLM latency during build process")
 ):
     """
-    Initiates the continuous build compiler, wrapping intent logic into a sealed WORM TUBz.
+    Compiles a source directory into a sealed WORM TUBz capsule (one-shot build).
     """
     console.print(f"[bold cyan]Initiating miniBuild Compiler for:[/bold cyan] {source_dir} @ v{version}")
     try:
@@ -37,15 +37,19 @@ def run(
         console.print(f"Output File: [bold yellow]{result['output_path']}[/bold yellow]")
         if audit_latency:
             import time
-            from mini_concierge.cli.core.slm_adapter import get_slm_adapter
-            start_t = time.perf_counter()
-            adapter = get_slm_adapter()
-            adapter.encode("audit test", seed=42)
-            lat = (time.perf_counter() - start_t) * 1000.0
-            if lat > 15.0:
-                console.print(f"[bold red]LATENCY AUDIT FAILED:[/bold red] Reflex latency {lat:.2f}ms exceeds 15ms target budget.")
-                raise Exception("Latency budget violated")
-            console.print(f"[bold green]LATENCY AUDIT PASSED:[/bold green] Reflex latency {lat:.2f}ms conforms to 15ms target.")
+            from mini_concierge.cli.core.slm_adapter import get_slm_adapter, SLMUnavailableError
+            try:
+                adapter = get_slm_adapter()
+            except SLMUnavailableError as e:
+                console.print(f"[bold yellow]LATENCY AUDIT SKIPPED:[/bold yellow] {e}")
+            else:
+                start_t = time.perf_counter()
+                adapter.encode("audit test", seed=42)
+                lat = (time.perf_counter() - start_t) * 1000.0
+                if lat > 15.0:
+                    console.print(f"[bold red]LATENCY AUDIT FAILED:[/bold red] Reflex latency {lat:.2f}ms exceeds 15ms target budget.")
+                    raise Exception("Latency budget violated")
+                console.print(f"[bold green]LATENCY AUDIT PASSED:[/bold green] Reflex latency {lat:.2f}ms conforms to 15ms target.")
     except Exception as e:
         console.print(f"[bold red]Compiler Fault:[/bold red] {str(e)}")
         raise typer.Exit(code=1)
@@ -103,26 +107,26 @@ def daemon_start_cmd(
     interval: int = typer.Option(30, "--interval", "-i", help="Poll interval in seconds")
 ):
     """
-    Starts background continuous build monitoring daemon.
+    Starts background change-monitoring daemon (records file-change events; does not execute builds).
     """
     state = start_daemon(source_dir, interval)
-    console.print(f"[bold green]miniBuild Daemon Started:[/bold green] PID {state['pid']} monitoring '{source_dir}'")
+    console.print(f"[bold green]Change-Monitor Daemon Started:[/bold green] PID {state['pid']} monitoring '{source_dir}'")
 
 @app.command("daemon-stop")
 def daemon_stop_cmd():
     """
-    Stops background continuous build monitoring daemon.
+    Stops the background change-monitoring daemon.
     """
     state = stop_daemon()
-    console.print(f"[bold yellow]miniBuild Daemon Stopped:[/bold yellow] PID {state.get('pid')}")
+    console.print(f"[bold yellow]Change-Monitor Daemon Stopped:[/bold yellow] PID {state.get('pid')}")
 
 @app.command("daemon-status")
 def daemon_status_cmd():
     """
-    Displays current miniBuild background daemon status.
+    Displays current change-monitor daemon status (PID liveness is verified).
     """
     state = get_daemon_status()
-    console.print(Panel(json.dumps(state, indent=2), title="miniBuild Daemon Status", border_style="cyan"))
+    console.print(Panel(json.dumps(state, indent=2), title="Change-Monitor Daemon Status", border_style="cyan"))
 
 # --------------------------------------------
 # New simulate-history command

@@ -149,21 +149,106 @@ def vault_sync(
     src: str = typer.Argument(..., help="Source index location"),
     dst: str = typer.Argument(..., help="Destination sync index path")
 ):
-    """Build the ChromaDB vector vault from ingestion matrices."""
-    console.print(f"[bold yellow]Syncing ChromaDB vector registry from {src} to {dst}...[/bold yellow]")
-    console.print("[bold green][OK] Vector vault synchronization complete (Offline ChromaDB mock).[/bold green]")
+    """Synchronize the vector vault index files from src to dst.
+
+    Real implementation: recursively copies every file from the source
+    index directory to the destination and hash-verifies each copy.
+    Reports the verified file count; fails honestly when the source is
+    missing or any copy fails verification.
+    """
+    import hashlib
+    import shutil
+
+    src_p = Path(src)
+    dst_p = Path(dst)
+    if not src_p.exists():
+        console.print(f"[bold red][ERROR] Source index '{src}' not found. Nothing synced.[/bold red]")
+        raise typer.Exit(code=1)
+    if not src_p.is_dir():
+        console.print(f"[bold red][ERROR] Source index '{src}' is not a directory. Nothing synced.[/bold red]")
+        raise typer.Exit(code=1)
+
+    console.print(f"[bold yellow]Syncing vector vault index from {src} to {dst}...[/bold yellow]")
+    dst_p.mkdir(parents=True, exist_ok=True)
+    copied = 0
+    failed: list[str] = []
+    for f in sorted(src_p.rglob("*")):
+        if not f.is_file():
+            continue
+        rel = f.relative_to(src_p)
+        target = dst_p / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copy2(f, target)
+            src_hash = hashlib.sha256(f.read_bytes()).hexdigest()
+            dst_hash = hashlib.sha256(target.read_bytes()).hexdigest()
+            if src_hash == dst_hash:
+                copied += 1
+            else:
+                failed.append(str(rel))
+        except Exception as e:
+            failed.append(f"{rel} ({e})")
+    if failed:
+        console.print(f"[bold red][ERROR] Sync verification failed for {len(failed)} file(s):[/bold red]")
+        for name in failed[:10]:
+            console.print(f"  - {name}")
+        raise typer.Exit(code=1)
+    console.print(
+        f"[bold green][OK] Vector vault sync complete: {copied} file(s) "
+        f"copied and SHA-256 verified from {src} to {dst}.[/bold green]"
+    )
 
 @app.command("query")
 def vault_query(
-    vault_name: str = typer.Argument(..., help="Target vault catalog to search"),
+    vault_name: str = typer.Argument(..., help="Target vault catalog to search (a .db index file or a name under the vault dir)"),
     query_str: str = typer.Argument(..., help="Semantic query string"),
     k: int = typer.Option(5, "--k", help="Retrieve top K vectors")
 ):
-    """Query the vector vault index for matches."""
+    """Query the vault's vector index for real matches (SQLite FTS5).
+
+    Uses the real HdcVectorStore search backend. Reports honestly when the
+    index does not exist or when no records match -- never fabricates a
+    result.
+    """
+    from mini_concierge.cli.core.vector_store import HdcVectorStore
+
+    candidate = Path(vault_name)
+    if candidate.is_file():
+        db_path = str(candidate)
+    elif vault_name.endswith(".db") or "/" in vault_name or "\\" in vault_name:
+        # Explicit path that simply does not exist -> honest error below.
+        db_path = vault_name
+    else:
+        db_path = str(VAULT_DIR / f"{vault_name}.db")
+    if not Path(db_path).exists():
+        console.print(
+            f"[bold red][ERROR] Vault index '{db_path}' not found. "
+            f"Build one with 'vault build' or point at an existing .db index.[/bold red]"
+        )
+        raise typer.Exit(code=1)
+
     console.print(f"[bold cyan]Querying {vault_name} for matches to '{query_str}' (k={k})...[/bold cyan]")
-    # Simulated sqlite / local vector keyword matching
-    console.print("[bold green]Top results returned (distance scoring):[/bold green]")
-    console.print("  1. Match [d=0.04]: 'System Invariants Check' in pack_v1.0.0")
+    try:
+        with HdcVectorStore(db_path=db_path) as store:
+            results = store.search(query_str, limit=k)
+    except Exception as e:
+        console.print(f"[bold red][ERROR] Vault query failed: {e}[/bold red]")
+        raise typer.Exit(code=1)
+
+    if not results:
+        console.print("[yellow]No matching records found in the vault index.[/yellow]")
+        return
+    table = Table("Block Index", "Hash", "Event Type", "Source / Detail", "Score", "Engine")
+    for r in results:
+        table.add_row(
+            str(r["block_index"]),
+            (r["block_hash"] or "")[:16] + "...",
+            r["event_type"],
+            r["tubz_source"] or "N/A",
+            f"{r['score']:.4f}",
+            r["engine"],
+        )
+    console.print(table)
 
 @app.command("sign-capsule")
 def sign_capsule(
@@ -262,7 +347,12 @@ def vault_get(
 
 @app.command("rotate")
 def vault_rotate():
-    """Rotate the TPM-wrapped DEK and log rotation receipt to the ledger."""
+    """Rotate the vault DEK, sealed via the active backend (software passphrase).
+
+    TPM-backed sealing is not implemented in the recovered contract, so the
+    DEK is sealed with the software passphrase backend; the backend that
+    actually performed the seal is reported and logged.
+    """
     from mini_concierge.cli.core.vault_encryption import (
         DEFAULT_VAULT_PATH,
         DEFAULT_SEALED_DEK_PATH,
@@ -285,24 +375,29 @@ def vault_rotate():
         tpm = get_tpm_wrapper()
         new_dek = os.urandom(32)
         new_sealed = tpm.seal_dek(new_dek)
-        
+        backend = tpm.backend_report["seal_backend"]
+
         DEFAULT_SEALED_DEK_PATH.write_bytes(new_sealed)
         new_key = base64.urlsafe_b64encode(new_dek)
-        
+
         save_vault(vault_data, DEFAULT_VAULT_PATH, key=new_key)
-        
+
         ledger = ChronologicalLedger()
         receipt = {
             "action": "vault_rotate",
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "status": "SUCCESS"
+            "status": "SUCCESS",
+            "seal_backend": backend,
         }
         ledger.record_execution(
             tubz_path="vault_key_rotation",
             drifts={"vault_rotation_receipt": json.dumps(receipt)}
         )
-        
-        console.print("[bold green][OK] TPM-wrapped DEK rotated successfully and logged to Merkle ledger.[/bold green]")
+
+        console.print(
+            f"[bold green][OK] DEK rotated and sealed via '{backend}' "
+            f"backend; logged to Merkle ledger.[/bold green]"
+        )
     except Exception as e:
         console.print(f"[bold red][ERROR] Rotation failed: {e}[/bold red]")
         raise typer.Exit(code=1)

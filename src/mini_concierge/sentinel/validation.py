@@ -14,7 +14,13 @@ from typing import Dict, Any, List, Optional
 
 
 class MiniSLMVetoAuthority:
-    """Utilizes a bounded, deterministic miniSLM as a local judge to rerank candidates or veto micro-actions."""
+    """Deterministic rule-based veto authority for candidate micro-actions.
+
+    NOTE: This is a deterministic rule check (forbidden-term substring match +
+    base_score safety floor). It is NOT a miniSLM judge model — no language model
+    is invoked here. The historical "miniSLM judge" naming is retained for API
+    compatibility only; nothing in this class performs model inference.
+    """
 
     def __init__(self, temperature: float = 0.0):
         self.temperature = temperature
@@ -36,25 +42,25 @@ class MiniSLMVetoAuthority:
             if contains_forbidden or base_score < 0.2:
                 vetoed.append({
                     "action": action_name,
-                    "reason": "Vetoed by miniSLM: forbidden term or score below safety floor."
+                    "reason": "Vetoed by rule-based veto authority: forbidden term or score below safety floor."
                 })
             else:
                 # Deterministic scoring refinement (temperature = 0.0)
-                slm_score = round(base_score * 1.0, 4)
+                veto_score = round(base_score * 1.0, 4)
                 scored_candidates.append({
                     "action": action_name,
                     "candidate_data": c,
-                    "slm_score": slm_score
+                    "veto_score": veto_score
                 })
 
         # Rank candidates descending by score
-        scored_candidates.sort(key=lambda x: x["slm_score"], reverse=True)
+        scored_candidates.sort(key=lambda x: x["veto_score"], reverse=True)
 
         return {
             "top_candidate": scored_candidates[0] if scored_candidates else None,
             "ranked_candidates": scored_candidates,
             "vetoed_actions": vetoed,
-            "slm_mode": "BOUNDED_DETERMINISTIC_TEMP_0"
+            "veto_mode": "RULE_BASED_DETERMINISTIC"
         }
 
 
@@ -85,19 +91,40 @@ class SnapshotCitationAnchor:
     """Forces macro-level claims to bind cryptographically to specific, immutable WebAllowed artifact snapshots."""
 
     @staticmethod
-    def bind_claim(claim_text: str, snapshot_bytes: bytes, snapshot_id: str) -> Dict[str, Any]:
+    def bind_claim(
+        claim_text: str,
+        snapshot_bytes: bytes,
+        snapshot_id: str,
+        private_key_pem: Optional[bytes] = None,
+    ) -> Dict[str, Any]:
+        """Binds a macro claim to an immutable snapshot.
+
+        binding_hash is an UNKEYED integrity hash (sha256), honestly labeled —
+        it is not a signature. A real Ed25519 signature is produced only when
+        private_key_pem is supplied; is_cryptographically_bound is True only
+        in that case.
+        """
         snapshot_hash = hashlib.sha256(snapshot_bytes).hexdigest()
         claim_hash = hashlib.sha256(claim_text.encode('utf-8')).hexdigest()
 
-        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode('utf-8')).hexdigest()
+        binding_input = f"{claim_hash}:{snapshot_hash}".encode('utf-8')
+        binding_hash = hashlib.sha256(binding_input).hexdigest()
+
+        signature: Optional[str] = None
+        if private_key_pem is not None:
+            from cryptography.hazmat.primitives import serialization
+            private_key = serialization.load_pem_private_key(private_key_pem, password=None)
+            signature = private_key.sign(binding_input).hex()
 
         return {
             "claim_text": claim_text,
             "claim_hash": claim_hash,
             "snapshot_id": snapshot_id,
             "snapshot_hash": snapshot_hash,
-            "citation_signature": citation_signature,
-            "is_cryptographically_bound": True
+            "binding_hash": binding_hash,
+            "signature": signature,
+            "signature_algorithm": "Ed25519" if signature else None,
+            "is_cryptographically_bound": signature is not None
         }
 
 

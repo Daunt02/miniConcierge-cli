@@ -52,20 +52,28 @@ def hermetic(tmp_path, monkeypatch):
     pubp.write_bytes(pub)
     monkeypatch.setenv("MINICONCIERGE_PRIVATE_KEY_PEM", str(privp))
     monkeypatch.setenv("MINICONCIERGE_PUBLIC_KEY_PEM", str(pubp))
-    return {"store": str(tmp_path / "store")}
+    fixture_dir = tmp_path / "fixture_data"
+    fixture_dir.mkdir()
+    (fixture_dir / "payload.txt").write_text("s2-04-fixture-payload", encoding="utf-8")
+    return {"store": str(tmp_path / "store"), "fixture_dir": str(fixture_dir)}
 
 
-def make_dag() -> ExecutionDag:
-    """One real DAG within the existing validator limits (3 nodes, acyclic)."""
+def make_dag(fixture_dir: str | None = None) -> ExecutionDag:
+    """A real DAG within the existing validator limits (3 nodes, acyclic).
+
+    Uses the genuinely implemented ``pack_hash`` handler; the old ``s1:*``
+    fixture actions had no production implementation.
+    """
+    target = fixture_dir or "."
     return ExecutionDag(
         dagId="DAG-S204-001",
         nodes=[
-            DagNode(nodeId="n1", type="SystemAction", action="s1:collect",
-                    inputs={"source": "s2-04-fixture"}),
-            DagNode(nodeId="n2", type="SystemAction", action="s1:transform",
-                    inputs={"op": "upper"}),
-            DagNode(nodeId="n3", type="SystemAction", action="s1:emit",
-                    inputs={"dest": "s2-04-fixture"}),
+            DagNode(nodeId="n1", type="SystemAction", action="pack_hash",
+                    inputs={"target_dir": target}),
+            DagNode(nodeId="n2", type="SystemAction", action="pack_hash",
+                    inputs={"target_dir": target}),
+            DagNode(nodeId="n3", type="SystemAction", action="pack_hash",
+                    inputs={"target_dir": target}),
         ],
         edges=[
             DagEdge(sourceNodeId="n1", targetNodeId="n2"),
@@ -123,7 +131,7 @@ def _assert_revert_tombstone(result):
 
 def test_default_deny_c0_failure(hermetic):
     d = L.decide(run_id=L.mint_run_id(), intent=INJECTION_INTENT,
-                 dag=make_dag(), policy_path=POLICY)
+                 dag=make_dag(hermetic["fixture_dir"]), policy_path=POLICY)
     assert d["decision"] == "DENY"
     # The ceiling grant is C3's independent verdict (S1 semantics preserved);
     # DENY alone blocks execution regardless of the granted ceiling.
@@ -149,7 +157,7 @@ def test_default_deny_structural_failure(hermetic):
 
 @pytest.mark.parametrize("ceiling", ["WRITE", "TRANSACT", "SUPERUSER", ""])
 def test_default_deny_ceiling_failure(hermetic, ceiling):
-    d = L.decide(run_id=L.mint_run_id(), intent=INTENT, dag=make_dag(),
+    d = L.decide(run_id=L.mint_run_id(), intent=INTENT, dag=make_dag(hermetic["fixture_dir"]),
                  requested_ceiling=ceiling, policy_path=POLICY)
     assert d["decision"] == "DENY"
     assert d["granted_effect_ceiling"] == "NONE"
@@ -248,7 +256,7 @@ def _failed_log_executor(dag, guard):
 def test_node_runtime_error_contained(hermetic):
     """Required test 1: a node RuntimeError must not escape uncaught."""
     result = L.run_s1_lifecycle(
-        intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+        intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
         policy_path=POLICY, executor_fn=_crashing_executor,
     )
     # Post-execution failure: governance ALLOWED, the executor was entered.
@@ -271,7 +279,7 @@ def test_node_runtime_error_contained(hermetic):
 def test_node_returns_failure_contained(hermetic):
     """Required test 2: a node FAILED status flows to the tombstone."""
     result = L.run_s1_lifecycle(
-        intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+        intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
         policy_path=POLICY, executor_fn=_failed_log_executor,
     )
     assert result["governance"]["decision"] == "ALLOW"
@@ -288,7 +296,7 @@ def test_node_returns_failure_contained(hermetic):
 def test_verification_failure_tombstones(hermetic):
     """Required test 3: failed verification -> tombstone, never success."""
     run_id = L.mint_run_id()
-    dag = make_dag()
+    dag = make_dag(hermetic["fixture_dir"])
     governance = L.decide(run_id=run_id, intent=INTENT, dag=dag,
                           policy_path=POLICY)
     assert governance["decision"] == "ALLOW"
@@ -336,7 +344,7 @@ def test_receipt_signature_failure_tombstones(hermetic, monkeypatch):
     """Required test 4: receipt signature failure -> tombstone, no success."""
     monkeypatch.setattr(L, "verify_payload", lambda *a, **k: False)
     result = L.run_s1_lifecycle(
-        intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+        intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
         policy_path=POLICY,
     )
     assert result["governance"]["decision"] == "ALLOW"
@@ -355,7 +363,7 @@ def test_governance_deny_never_executes(hermetic):
         raise AssertionError("executor entered without a recorded ALLOW")
 
     result = L.run_s1_lifecycle(
-        intent=INJECTION_INTENT, dag=make_dag(), store_dir=hermetic["store"],
+        intent=INJECTION_INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
         policy_path=POLICY, executor_fn=_must_not_run,
     )
     assert result["outcome"] == "denied"
@@ -372,23 +380,23 @@ def test_governance_deny_never_executes(hermetic):
 def _run_scenario(hermetic, monkeypatch, scenario):
     if scenario == "node-crash":
         return L.run_s1_lifecycle(
-            intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+            intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
             policy_path=POLICY, executor_fn=_crashing_executor)
     if scenario == "node-failed-log":
         return L.run_s1_lifecycle(
-            intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+            intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
             policy_path=POLICY, executor_fn=_failed_log_executor)
     if scenario == "receipt-signature":
         monkeypatch.setattr(L, "verify_payload", lambda *a, **k: False)
         return L.run_s1_lifecycle(
-            intent=INTENT, dag=make_dag(), store_dir=hermetic["store"],
+            intent=INTENT, dag=make_dag(hermetic["fixture_dir"]), store_dir=hermetic["store"],
             policy_path=POLICY)
     if scenario == "governance-deny":
         def _must_not_run(dag, guard):
             raise AssertionError("executor entered on DENY")
 
         return L.run_s1_lifecycle(
-            intent=INJECTION_INTENT, dag=make_dag(),
+            intent=INJECTION_INTENT, dag=make_dag(hermetic["fixture_dir"]),
             store_dir=hermetic["store"], policy_path=POLICY,
             executor_fn=_must_not_run)
     raise AssertionError(f"unknown scenario {scenario}")

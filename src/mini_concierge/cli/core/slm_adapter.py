@@ -1,70 +1,90 @@
 """
-CLI Core Bridge for miniSLM Adapter
-Exposes instance singleton and convenient CLI helpers for miniSLM operations.
+CLI Core Bridge for miniSLM Adapter.
+
+Exposes the miniSLM backend when one is actually loaded. There is no canned
+fallback: with no model backend, every operation reports UNAVAILABLE instead
+of fabricating generations, health, or latency figures.
 """
 
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 
 from mini_concierge.cli.core.gemma3_profile import Gemma3Profile, detect_gemma3_profile
-from mini_concierge.cli.core.l1_cache import L1Cache
 
 try:
     from miniSLM.adapter import SLMAdapter
-except ImportError:  # pragma: no cover
+except ImportError:  # pragma: no cover - no miniSLM package in this repo
     SLMAdapter = None  # type: ignore[assignment]
-    class _FallbackAdapter:
-        def __init__(self):
-            pass
-        def generate_core(self, prompt: str | None = None):
-            return {"fallback": f"core for {prompt}"}
-        def generate_dossier(self, prompt: str | None = None):
-            return {"fallback": f"dossier for {prompt}"}
-        def run(self, prompt: str) -> str:
-            return f"[fallback] response for {prompt}"
-        def get_health(self) -> Dict[str, Any]:
-            return {"status": "healthy", "stats": {"corpusSize": 0}}
-    SLMAdapter = _FallbackAdapter
-
-_GLOBAL_ADAPTER: Optional[SLMAdapter] = None
-_GLOBAL_PROFILE: Optional[Gemma3Profile] = None
-_GLOBAL_L1_CACHE: Optional[L1Cache] = None
 
 
-def get_slm_adapter(model_id: str = "gemma3-1b") -> SLMAdapter:
-    global _GLOBAL_ADAPTER, _GLOBAL_PROFILE
-    if _GLOBAL_ADAPTER is None:
-        _GLOBAL_ADAPTER = SLMAdapter()
-    if _GLOBAL_PROFILE is None:
-        _GLOBAL_PROFILE = detect_gemma3_profile(model_id=model_id)
-    return _GLOBAL_ADAPTER
+class SLMUnavailableError(RuntimeError):
+    """Raised when no miniSLM model backend is loaded."""
+
+
+def _backend_loaded() -> bool:
+    return SLMAdapter is not None
+
+
+def get_slm_adapter(model_id: str = "gemma3-1b"):
+    """Return the live miniSLM adapter.
+
+    ``model_id`` is a request label used for profile reporting; the returned
+    adapter is the actually loaded local backend (see ``get_slm_health`` for
+    the loaded-vs-requested distinction).
+
+    Raises:
+        SLMUnavailableError: No model backend is loaded. Callers must
+            surface UNAVAILABLE, never synthesize a response.
+    """
+    if not _backend_loaded():
+        raise SLMUnavailableError(
+            f"miniSLM backend unavailable for model '{model_id}': "
+            "the miniSLM package is not installed and no model is loaded."
+        )
+    return SLMAdapter()  # type: ignore[operator]
 
 
 def get_gemma3_profile(model_id: str = "gemma3-1b") -> Gemma3Profile:
-    global _GLOBAL_PROFILE
-    if _GLOBAL_PROFILE is None:
-        get_slm_adapter(model_id=model_id)
-    return _GLOBAL_PROFILE  # type: ignore[return-value]
+    """Return the Gemma3 profile for ``model_id``.
 
-
-def get_l1_cache() -> L1Cache:
-    global _GLOBAL_L1_CACHE
-    if _GLOBAL_L1_CACHE is None:
-        _GLOBAL_L1_CACHE = L1Cache()
-    return _GLOBAL_L1_CACHE
+    ``runtime="gemma3"`` is reported only when a backend is actually loaded;
+    otherwise the profile honestly reports ``runtime="unknown"``.
+    """
+    return detect_gemma3_profile(model_id=model_id, loaded=_backend_loaded())
 
 
 def get_slm_health(model_id: str = "gemma3-1b") -> Dict[str, Any]:
-    """Return a hardened health report including the Gemma3 runtime profile.
+    """Return a truthful health report for the requested model.
 
-    v2.36.2 (A1): ``slm health`` must report ``runtime=gemma3`` and the exact
-    ``context_window`` matching the model file.
+    With no loaded backend the report is ``status: unavailable`` -- never a
+    fabricated ``runtime=gemma3`` or ``healthy`` claim. With a backend, the
+    report reflects the ACTUALLY LOADED model (``loaded_model`` /
+    ``runtime``), which may differ from the requested ``model_id``.
     """
+    if not _backend_loaded():
+        return {
+            "status": "unavailable",
+            "backend": "none",
+            "runtime": "unknown",
+            "model_id": model_id,
+            "loaded_model": "",
+            "context_window": 0,
+            "model_file_hash": "",
+            "detail": "miniSLM package not installed; no model loaded.",
+        }
     adapter = get_slm_adapter(model_id=model_id)
-    profile = get_gemma3_profile(model_id=model_id)
     base = adapter.get_health()
-    base["runtime"] = profile.runtime
-    base["context_window"] = profile.context_window
-    base["model_id"] = profile.model_id
+    stats = base.get("stats", {}) if isinstance(base, dict) else {}
+    loaded_model = str(stats.get("modelVersion", "")) if isinstance(stats, dict) else ""
+    # The Gemma3 profile applies only when the loaded model actually is Gemma3;
+    # the id string alone never establishes the runtime (MC-ADP-010).
+    is_gemma3 = "gemma" in loaded_model.lower()
+    profile = detect_gemma3_profile(model_id=model_id, loaded=is_gemma3)
+    base["status"] = "available"
+    base["backend"] = "minislm"
+    base["runtime"] = loaded_model or "minislm"
+    base["model_id"] = model_id
+    base["loaded_model"] = loaded_model
+    base["context_window"] = profile.context_window if is_gemma3 else 0
     base["model_file_hash"] = profile.model_file_hash
     return base
 
@@ -72,6 +92,6 @@ def get_slm_health(model_id: str = "gemma3-1b") -> Dict[str, Any]:
 def generate_core(prompt: Optional[str] = None) -> Dict[str, Any]:
     return get_slm_adapter().generate_core(prompt=prompt)
 
+
 def generate_dossier(prompt: Optional[str] = None) -> Dict[str, Any]:
     return get_slm_adapter().generate_dossier(prompt=prompt)
-

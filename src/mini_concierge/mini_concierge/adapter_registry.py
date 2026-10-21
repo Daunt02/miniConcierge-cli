@@ -1,27 +1,17 @@
-"""Adapter Registry for non‑scrape adapters.
+"""Adapter Registry (nested package shim).
 
-Provides a central registry mapping adapter identifiers to implementation
-classes. Currently registers the SQL adapter.
+Single live registry: this module re-exports the canonical registry at
+``mini_concierge.adapter_registry``. The previous duplicate registry defined
+here was a broken false capability (it imported a nonexistent
+``.adapters.sql_adapter`` module). Unknown adapter names raise KeyError;
+they are never synthesized.
 """
 
 from __future__ import annotations
 
-from typing import Dict, Type
+from mini_concierge.adapter_registry import get_adapter  # noqa: F401
 
-# Import the concrete adapter implementation.
-from .adapters.sql_adapter import SqlAdapter
-
-_registry: Dict[str, Type] = {
-    "sql_adapter": SqlAdapter,
-}
-
-
-def get_adapter(name: str):
-    """Return the adapter class for *name*.
-
-    Raises ``KeyError`` if the adapter is not registered.
-    """
-    try:
-        return _registry[name]
-    except KeyError as exc:
-        raise KeyError(f"Adapter '{name}' is not registered") from exc
+try:
+    from mini_concierge.adapter_registry import _registry  # noqa: F401
+except ImportError:  # pragma: no cover
+    _registry = {}

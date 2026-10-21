@@ -28,16 +28,26 @@ def derive_key(passphrase: str, salt: bytes = SALT) -> bytes:
 
 
 def get_tpm_dek(sealed_path: Path = DEFAULT_SEALED_DEK_PATH) -> bytes:
-    """Retrieves or creates a TPM-sealed DEK (Data Encryption Key)."""
+    """Retrieves or creates a TPM-sealed DEK (Data Encryption Key).
+
+    Fail-closed: if a sealed blob exists but cannot be unsealed (wrong
+    passphrase, corrupt blob), this RAISES instead of silently generating
+    a new DEK and overwriting the blob -- that path would permanently
+    orphan all data encrypted under the old DEK.
+    """
     tpm = get_tpm_wrapper()
     # Ensure sealed_path is Path object
     sealed_path = Path(sealed_path)
     if sealed_path.exists():
+        sealed_data = sealed_path.read_bytes()
         try:
-            sealed_data = sealed_path.read_bytes()
             return tpm.unseal_dek(sealed_data)
-        except Exception:
-            pass
+        except Exception as exc:
+            raise RuntimeError(
+                f"Sealed DEK at {sealed_path} exists but cannot be unsealed "
+                f"({exc}). Refusing to overwrite it with a new DEK: existing "
+                "vault data would become unrecoverable."
+            ) from exc
 
     # Generate new DEK and seal it
     dek = os.urandom(32)
@@ -62,33 +72,36 @@ def get_vault_key() -> bytes | None:
     """
     Attempts to retrieve a Fernet encryption key from:
     1. Environment variable MINICONCIERE_VAULT_KEY (direct key)
-    2. Environment variable MINICONCIERE_VAULT_PASSWORD (passphrase to derive key)
-    3. Local .vault_key file
-    4. TPM sealed DEK fallback
+    2. TPM sealed DEK (when a sealed blob exists -- the blob binds this
+       vault to its DEK; deriving a different key from the passphrase
+       instead would orphan existing vault data, so the sealed DEK wins)
+    3. Environment variable MINICONCIERE_VAULT_PASSWORD (passphrase to derive key)
+    4. Local .vault_key file
+
+    Fail-closed: when a sealed blob exists but cannot be unsealed (wrong
+    or missing passphrase, corrupt blob), the unseal error propagates --
+    get_tpm_dek refuses to silently mint a replacement DEK.
     """
     # 1. Direct key
     env_key = os.environ.get("MINICONCIERE_VAULT_KEY")
     if env_key:
         return env_key.encode('utf-8')
 
-    # 2. Passphrase
+    # 2. TPM sealed DEK fallback
+    if DEFAULT_SEALED_DEK_PATH.exists():
+        dek = get_tpm_dek(DEFAULT_SEALED_DEK_PATH)
+        return base64.urlsafe_b64encode(dek)
+
+    # 3. Passphrase
     env_pw = os.environ.get("MINICONCIERE_VAULT_PASSWORD")
     if env_pw:
         return derive_key(env_pw)
 
-    # 3. Local key file
+    # 4. Local key file
     if DEFAULT_KEY_PATH.exists():
         try:
             return DEFAULT_KEY_PATH.read_bytes().strip()
         except OSError:
-            pass
-
-    # 4. Fallback to TPM sealed DEK if it exists
-    if DEFAULT_SEALED_DEK_PATH.exists():
-        try:
-            dek = get_tpm_dek(DEFAULT_SEALED_DEK_PATH)
-            return base64.urlsafe_b64encode(dek)
-        except Exception:
             pass
 
     return None

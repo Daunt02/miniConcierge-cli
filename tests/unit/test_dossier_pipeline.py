@@ -29,7 +29,8 @@ def test_dossier_dag_intent_compilation_and_sealing():
     assert len(dag_nodes) > 0
 
     report = CheckpointGate.run_gates(dag_nodes)
-    assert report["overall_status"] == "APPROVED"
+    # Legacy path cannot approve: C2-C4 unevaluated -> fail-closed.
+    assert report["overall_status"] == "GATES_INCOMPLETE"
 
     capsule_short = DigestCapsule.create_short(intent, dag_nodes)
     assert "capsule_id" in capsule_short
@@ -37,7 +38,7 @@ def test_dossier_dag_intent_compilation_and_sealing():
 
     capsule_long = DigestCapsule.create_long(intent, dag_nodes, report)
     assert capsule_long["capsule_name"] == "DossierCapsule"
-    assert capsule_long["governance"]["overall_status"] == "APPROVED"
+    assert capsule_long["governance"]["overall_status"] == "GATES_INCOMPLETE"
     assert "extended_metadata" in capsule_long
 
 def test_dossier_dag_replay():

@@ -37,7 +37,7 @@ def pool_scale(
             f.writelines(new_lines)
             
     # Append event to WORM ledger
-    from mini_concierge.services.ledger import Ledger
+    from mini_concierge.mini_concierge.services.ledger import Ledger
     ledger = Ledger()
     ledger.append("WORKER_POOL_SCALED", {
         "direction": direction,
@@ -50,7 +50,7 @@ def audit_log(tail: int = typer.Option(50, "--tail", help="Number of lines to ta
     """Tail the internal daemon WORM event logs."""
     console.print(f"[yellow]Tailing last {tail} lines of worker audit log...[/yellow]")
     
-    from mini_concierge.services.ledger import Ledger
+    from mini_concierge.mini_concierge.services.ledger import Ledger
     ledger = Ledger()
     
     entries = []
@@ -84,9 +84,9 @@ def process_node(
     url: str = typer.Argument(..., help="Target URL")
 ) -> None:
     """Process a single pipeline node in the worker via the Sentinel C3 check."""
-    from mini_concierge.core.sentinel import SentinelC3, SentinelPolicyException
-    from mini_concierge.core.sealer import VaultSealer
-    from mini_concierge.adapters.scrape import ScrapeAdapter
+    from mini_concierge.mini_concierge.core.sentinel import SentinelC3, SentinelPolicyException
+    from mini_concierge.mini_concierge.core.sealer import VaultSealer
+    from mini_concierge.mini_concierge.adapters.scrape import ScrapeAdapter
     
     # Normally these are singletons/managed by dependency injection
     sentinel = SentinelC3()

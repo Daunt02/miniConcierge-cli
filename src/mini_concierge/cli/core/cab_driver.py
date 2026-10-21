@@ -12,6 +12,18 @@ from rich.markdown import Markdown
 from mini_concierge.cli.core.hdc import ChronologicalLedger
 
 class PortalConfig:
+    """A portal's capability configuration.
+
+    Declaration is not entitlement: ``requested_*`` fields record what the
+    portal *name string* asked for; ``granted_*`` fields record what a
+    governance authority actually granted. This build has no governance
+    grant mechanism, so ``granted_effect_ceiling`` is always "READ" and
+    ``granted_adapters`` is always empty. ``effect_ceiling`` /
+    ``allowed_adapters`` expose the GRANTED values -- never the request --
+    so downstream consumers cannot be elevated by a self-chosen name.
+    """
+    GRANT_AUTHORITY_BASIS = "none: no governance grant mechanism exists in this build"
+
     def __init__(
         self,
         name: str,
@@ -25,23 +37,72 @@ class PortalConfig:
     ):
         self.name = name
         self.version = version
-        self.chat_only = chat_only
-        self.web_allowed = web_allowed
-        self.tools_allowed = tools_allowed
-        self.scrape_allowed = scrape_allowed
-        self.effect_ceiling = effect_ceiling  # READ, WRITE, TRANSACT
-        self.allowed_adapters = allowed_adapters
+        # Requested (declared) values parsed from the portal name -- NOT authority.
+        self.requested_chat_only = chat_only
+        self.requested_web_allowed = web_allowed
+        self.requested_tools_allowed = tools_allowed
+        self.requested_scrape_allowed = scrape_allowed
+        self.requested_effect_ceiling = effect_ceiling
+        self.requested_adapters = list(allowed_adapters)
+        # Granted (effective) values. No grant authority exists in this
+        # build, so requests are never elevated to grants.
+        self.granted_effect_ceiling = "READ"
+        self.granted_adapters: List[str] = []
+        self.authority_basis = self.GRANT_AUTHORITY_BASIS
+        self.request_elevated = (
+            effect_ceiling != "READ" or bool(allowed_adapters)
+        )
+
+    # Backward-compatible accessors expose GRANTED authority only.
+    @property
+    def effect_ceiling(self) -> str:
+        return self.granted_effect_ceiling
+
+    @property
+    def allowed_adapters(self) -> List[str]:
+        return list(self.granted_adapters)
+
+    @property
+    def chat_only(self) -> bool:
+        return True
+
+    @property
+    def web_allowed(self) -> bool:
+        return False
+
+    @property
+    def tools_allowed(self) -> bool:
+        return False
+
+    @property
+    def scrape_allowed(self) -> bool:
+        return False
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "name": self.name,
             "version": self.version,
+            "requested": {
+                "chat_only": self.requested_chat_only,
+                "web_allowed": self.requested_web_allowed,
+                "tools_allowed": self.requested_tools_allowed,
+                "scrape_allowed": self.requested_scrape_allowed,
+                "effect_ceiling": self.requested_effect_ceiling,
+                "allowed_adapters": self.requested_adapters,
+            },
+            "granted": {
+                "effect_ceiling": self.granted_effect_ceiling,
+                "allowed_adapters": self.granted_adapters,
+                "authority_basis": self.authority_basis,
+            },
+            "request_elevated": self.request_elevated,
+            # Legacy flat keys: GRANTED values only (never the request).
             "chat_only": self.chat_only,
             "web_allowed": self.web_allowed,
             "tools_allowed": self.tools_allowed,
             "scrape_allowed": self.scrape_allowed,
             "effect_ceiling": self.effect_ceiling,
-            "allowed_adapters": self.allowed_adapters
+            "allowed_adapters": self.allowed_adapters,
         }
 
     def get_config_hash(self) -> str:

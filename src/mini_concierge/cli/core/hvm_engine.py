@@ -54,8 +54,14 @@ def _validate_sandbox_target(target: Path) -> None:
 
 def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog | None = None) -> str:
     """
-    Executes a script in a simulated HVM sandbox with strict isolation.
-    Returns the unique run_id of the execution.
+    Executes a script in a restricted subprocess ("HVM sandbox").
+
+    The subprocess gets a minimal environment (PATH/PYTHONUTF8 only), a
+    fresh temporary working directory, and a hard timeout. This is NOT an
+    OS-level isolation boundary (no namespaces, containers, or seccomp):
+    the script still runs with the invoking user's privileges. Output,
+    exit code, and a sealed tamper-evident trace are recorded to the
+    ledger. Returns the unique run_id of the execution.
     """
     target = Path(script_path)
     _validate_sandbox_target(target)
@@ -81,15 +87,6 @@ def execute_sandboxed(script_path: str, timeout: int = 10, event_log: EventLog |
     }
 
     start_time = time.time()
-
-    # Sentinel state kinematics check
-    from mini_concierge.cli.core.sentinel_core import SentinelCore
-    import random
-    sentinel = SentinelCore()
-    rng = random.Random(99)
-    prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
-    current_vector = [v + rng.gauss(0.01, 0.005) for v in prev_vector]
-    sentinel.evaluate_state_kinematics("hvm_engine", f"sandbox_pre_execute_{run_id}", current_vector, prev_vector)
 
     try:
         if target.suffix.lower() == ".alp":

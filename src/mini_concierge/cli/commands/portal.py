@@ -115,7 +115,8 @@ def guide_portal():
     config = PortalParser.parse(canonical_name)
     
     console.print(f"✔ Portal Name parsed: [cyan]{canonical_name}[/cyan]")
-    console.print(f"  Ceiling permissions set to: [magenta]{config.effect_ceiling}[/magenta]\n")
+    console.print(f"  Requested ceiling: [yellow]{config.requested_effect_ceiling}[/yellow] (declaration, not granted)")
+    console.print(f"  Granted ceiling: [magenta]{config.effect_ceiling}[/magenta] -- {config.authority_basis}\n")
     
     if not typer.confirm("Proceed to Step 2 (Intent Compilation & Gates)?"):
         return
@@ -131,13 +132,14 @@ def guide_portal():
     report = CheckpointGate.run_gates(dag_nodes)
 
     if "convergence_history" in report:
-        trace_table = Table(title="ΩΣ-CIV Fixed-Point Convergence Delta", show_header=True, header_style="bold green")
+        trace_table = Table(title="Intent-Coherence Heuristic Trace (deterministic; not a safety proof)", show_header=True, header_style="bold green")
         trace_table.add_column("Iteration (t)")
         trace_table.add_column("Delta (||v_{t+1} - v_t||)")
         for t_idx, delta in enumerate(report["convergence_history"]):
             trace_table.add_row(f"{t_idx + 1}", f"{delta:.6f}")
         console.print(trace_table)
-        console.print(f"✔ Coherence check resolved to: [green]{report['final_coherence']:.4f}[/green]")
+        heuristic = report.get("intent_coherence_heuristic", report.get("final_coherence"))
+        console.print(f"Heuristic coherence value: [green]{heuristic:.4f}[/green] (heuristic; no safety gate evaluated)")
 
     if not typer.confirm("Proceed to Step 3 (Build & Seal WORM Capsule)?"):
         return
@@ -152,6 +154,7 @@ def guide_portal():
     tmp_src = tempfile.mkdtemp()
     tmp_out_dir = tempfile.mkdtemp()
     capsule_path = Path(tmp_out_dir) / "onboarding_test.tubz"
+    trace_verified = False
     try:
         script_file = Path(tmp_src) / "app.py"
         script_file.write_text("print('Executing sealed task inside the HVM Sandbox successfully!')\n", encoding="utf-8")
@@ -166,8 +169,10 @@ def guide_portal():
         # --- STEP 4: HVM SANDBOX ---
         console.print("\n[bold yellow]Step 4: Executing in the Holographic VM Sandbox[/bold yellow]")
         console.print(
-            "We extract the WORM capsule into an isolated environment and run it,\n"
-            "creating a tamper-evident audit trace."
+            "We extract the WORM capsule and run it in a restricted subprocess\n"
+            "(minimal environment, temporary working directory, hard timeout --\n"
+            "not an OS-level isolation boundary), recording a tamper-evident\n"
+            "audit trace."
         )
         
         # Extract and run
@@ -186,6 +191,7 @@ def guide_portal():
         console.print("Let's query the secure audit ledger to verify execution integrity.")
         
         trace = get_forensic_trace(run_id)
+        trace_verified = bool(trace)
         if trace:
             console.print(Panel(
                 f"Run Target: [yellow]{trace.get('target')}[/yellow]\n"
@@ -200,6 +206,11 @@ def guide_portal():
         shutil.rmtree(tmp_src, ignore_errors=True)
         shutil.rmtree(tmp_out_dir, ignore_errors=True)
 
+    step5_line = (
+        "5. Verified ledger integrity."
+        if trace_verified
+        else "5. Ledger trace NOT found -- step 5 unverified (run completed, trace missing)."
+    )
     console.print(Panel(
         "[bold green]🎉 Onboarding Complete![/bold green]\n"
         "You have completed the entire miniConcierge workflow:\n"
@@ -207,7 +218,7 @@ def guide_portal():
         "2. Ran ΩΣ-CIV vector convergence.\n"
         "3. Sealed a WORM capsule.\n"
         "4. Executed in the HVM sandbox.\n"
-        "5. Verified ledger integrity.",
+        f"{step5_line}",
         border_style="green"
     ))
 

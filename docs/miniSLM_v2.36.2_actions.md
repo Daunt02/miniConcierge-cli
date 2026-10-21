@@ -154,11 +154,13 @@ semantic layer so it is:
 To open a **miniConcierge session window in the browser** with full engine + ALPOmega utilization:
 
 ```bash
-# 1. Build the repo pipeline (pack/compile docs/minibuild) — wires the engine + ALPOmega gates
+# 1. Build the repo pipeline (pack/compile docs/minibuild)
 python -m cli.main system build-pipeline --no-backend --no-frontend --minibuild-all
 
-# 2. Serve the frontend cockpit (Vue 3) and open a browser session window
-#    (the cockpit exposes the SSE terminal at /api/cli/stream plus the slm/hdc/cab controls)
+# 2. Start the minibuild change-monitor daemon (records source-change events;
+#    it does not execute builds), serve the frontend cockpit (Vue 3), and open
+#    a browser session window (the cockpit exposes the SSE terminal at
+#    /api/cli/stream plus the slm/hdc/cab controls)
 python -m cli.main minibuild engine-start --daemon
 npm --prefix frontend run serve   # or your project's Vite dev server
 ```

@@ -1,6 +1,8 @@
 from __future__ import annotations
 import hashlib
 import json
+import os
+import sys
 from datetime import datetime, timezone
 from mini_concierge.cli.core.dag_ir import ExecutionDag, DagValidator, DagNode, DagEdge
 from mini_concierge.cli.exceptions import VerificationError
@@ -35,8 +37,8 @@ def C0_intake(dag: ExecutionDag) -> GateResult:
             
     # Schema check
     try:
-        # Pydantic validates the structure of the model during model_validate
-        # Or we can do a mock JSON-schema match
+        # Pydantic validates the structure of the model during model_validate;
+        # this is a real required-field check on the dumped DAG, not a mock.
         dag_dict = dag.model_dump()
         required_fields = ["dagId", "version", "nodes"]
         for f in required_fields:
@@ -167,9 +169,44 @@ def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: Eff
     return GateResult("C2", True, "Resource budgets approved.")
 
 
-def C3_execute(dag: ExecutionDag) -> GateResult:
-    """Authorizes dispatch to Sandbox execution layer."""
-    return GateResult("C3", True, "Sandbox execution ready.")
+# C3 execution authority. The C3 gate evaluates environment parameters before
+# sandbox deployment. Per the bridge contract (muse_lazy_bridge.py), execution
+# authority must be granted from OUTSIDE the gate (human approval / issuer) and
+# is never synthesized by the gate itself. There are no numeric auto-allow
+# thresholds: without an explicit external grant, C3 denies (fail closed).
+
+
+def C3_execute(dag: ExecutionDag, human_approval: bool = False) -> GateResult:
+    """Evaluate environment parameters before sandbox deployment.
+
+    Real checks, evaluated in order:
+    1. Sandbox interpreter availability. The execution substrate
+       (hvm_engine.py) shells out to ``sys.executable``; without a live
+       interpreter nothing can deploy.
+    2. External execution authority. ``human_approval`` must be explicitly
+       True -- a grant from outside this gate (human approval / issuer),
+       never synthesized here. Without it, C3 denies.
+
+    There is no unconditional ALLOW and no numeric threshold that auto-allows:
+    the pre-existing unconditional ``GateResult("C3", True, ...)`` was a stub.
+
+    Denials carry signed error receipts, like the other gates.
+    """
+    # 1. Interpreter availability -- the sandbox cannot deploy without one.
+    if not (sys.executable and os.path.exists(sys.executable)):
+        reason = "C3: no Python interpreter available for sandbox deployment."
+        return GateResult("C3", False, reason, error_receipt=generate_signed_error_receipt("C3", reason))
+
+    # 2. External authority -- fail closed without an explicit grant.
+    if not human_approval:
+        reason = (
+            "C3: no external execution authority granted. Execution requires "
+            "explicit human-in-the-loop approval (human_approval=True); the "
+            "gate never synthesizes authority."
+        )
+        return GateResult("C3", False, reason, error_receipt=generate_signed_error_receipt("C3", reason))
+
+    return GateResult("C3", True, f"Sandbox execution ready: {len(dag.nodes)} node(s), external authority granted.")
 
 
 def C4_finalize(capsule: dict) -> GateResult:
@@ -186,6 +223,7 @@ def run_gate_sequence(
     key_path: str | None = None,
     partial_ok: bool = False,
     effective_policy: EffectivePolicy | None = None,
+    human_approval: bool = False,
 ) -> tuple[dict | None, list[dict]]:
     """
     Sequentially processes the C0 through C4 deontic compliance pipeline.
@@ -200,6 +238,9 @@ def run_gate_sequence(
         effective_policy: Optional compiled EffectivePolicy (MC-070). When provided,
             the C2 gate enforces compiled effect ceilings (deny-by-default, no
             escalation without quorum).
+        human_approval: Explicit external execution authority for C3
+            (human-in-the-loop approval / issuer grant). Without it, C3
+            denies (fail closed); the gate never synthesizes authority.
     """
     trace = []
     
@@ -246,24 +287,44 @@ def run_gate_sequence(
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C3", current_vector, prev_vector)
     prev_vector = current_vector
 
-    r3 = C3_execute(dag)
+    r3 = C3_execute(dag, human_approval=human_approval)
     trace.append(r3.to_dict())
+    if not r3.allowed:
+        return None, trace
     
-    # Simulate Execution Trace Hash
-    trace_hash = hashlib.sha256(json.dumps(trace, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+    # Gate-decision trace hash. This binds the ACTUAL observed C0-C3 gate
+    # decisions above -- not a simulation, and not an execution trace:
+    # execution has not occurred at gate time (C3 grants authority; the
+    # pipeline does not execute). The capsule therefore commits to the
+    # pre-execution gate trace it was emitted from.
+    gate_trace_hash = hashlib.sha256(json.dumps(trace, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
-    # Generate Capsule with C4 Approval Token
-    c4_token = f"C4-APPROVED-{hashlib.sha256(trace_hash.encode('utf-8')).hexdigest()[:8]}"
+    # C4 approval decision: a REAL decision record over observed evidence --
+    # every prior gate allowed, the gate trace hash above, and the DAG's own
+    # identity. The token is derived from this decision, never a literal.
+    c4_evidence = {
+        "gate": "C4",
+        "decision": "approve",
+        "reason": "C0-C3 all allowed; capsule binds the observed gate-decision trace",
+        "gateTraceHash": gate_trace_hash,
+        "dagId": dag.dagId,
+        "intentHash": getattr(dag, "intentHash", None),
+        "priorGates": [t["stage"] for t in trace],
+    }
+    c4_token = "C4-APPROVED-" + hashlib.sha256(
+        json.dumps(c4_evidence, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    ).hexdigest()[:32]
     
     from mini_concierge.cli.core.digestcapsule import DigestCapsule
     capsule = DigestCapsule.produce_digest_capsule(
         dag=dag,
-        execution_trace_hash=trace_hash,
+        execution_trace_hash=gate_trace_hash,
         c4_approval_token=c4_token,
         key_path=key_path
     )
     
-    # C4
+    # C4 finalization verifies the sealed capsule itself (manifestHash
+    # present); a denial here is recorded in the trace as the real outcome.
     current_vector = [v + rng.gauss(0.05, 0.01) for v in prev_vector]
     sentinel.evaluate_state_kinematics("gate_engine", "evaluate_C4", current_vector, prev_vector)
     prev_vector = current_vector

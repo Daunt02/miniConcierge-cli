@@ -188,6 +188,7 @@ def seal_tubz(
     bundle_uuid: Optional[str] = typer.Option(None, "--uuid", help="Custom UUID (default auto-gen)"),
     envelope_file: Optional[str] = typer.Option(None, "--envelope", help="Envelope JSON path to update tubz_refs"),
     json_output: bool = typer.Option(False, "--json", help="Emit raw JSON output"),
+    key: Optional[str] = typer.Option(None, "--key", help="Path to PEM-encoded Ed25519 private key; signs the bundle. Without it the bundle is written UNSIGNED."),
 ) -> None:
     """
     Seal on-the-fly hypervector data into a binary .tubz file and update capsule envelope.
@@ -197,14 +198,27 @@ def seal_tubz(
         # Generate 1 sample 10240-dim vector (160 u64 words)
         sample_vector = [[42] * 160]
 
+        private_key_pem: Optional[bytes] = None
+        trusted_keys: Optional[list] = None
+        if key:
+            with open(key, "rb") as kf:
+                private_key_pem = kf.read()
+            # Derive the public key so the read-back below can verify the
+            # signature we just produced (fail-closed read requires it).
+            from cryptography.hazmat.primitives import serialization as _ser
+            _priv = _ser.load_pem_private_key(private_key_pem, password=None)
+            trusted_keys = [_priv.public_key().public_bytes(
+                _ser.Encoding.PEM, _ser.PublicFormat.SubjectPublicKeyInfo)]
+
         written_path = write_tubz(
             bundle_uuid=b_uuid,
             tick=tick,
             vectors=sample_vector,
             out_path=out_path,
+            private_key_pem=private_key_pem,
         )
 
-        handle = read_tubz(written_path)
+        handle = read_tubz(written_path, trusted_keys=trusted_keys)
         store = MiniHDCStore.get_instance()
         store.add_bundle(str(b_uuid), handle)
 
@@ -231,6 +245,10 @@ def seal_tubz(
         else:
             console.print(f"[bold green]Sealed binary bundle into[/bold green] [cyan]{written_path}[/cyan]")
             console.print(f"Recorded tubz_ref: [white]{ref_entry['uuid']}[/white] (SHA-256: {ref_entry['payload_sha256'][:12]}...)")
+            if ref_entry["signature_fingerprint"]:
+                console.print("[green]Bundle Ed25519 signature present.[/green]")
+            else:
+                console.print("[yellow]Note: bundle written UNSIGNED (no --key provided).[/yellow]")
 
     except Exception as e:
         err = _format_error("SEAL_TUBZ", "SEAL_FAILED", str(e), out_path)

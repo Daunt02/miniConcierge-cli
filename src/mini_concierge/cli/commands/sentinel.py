@@ -11,161 +11,245 @@ console = Console()
 
 @app.command("watch")
 def watch(
-    target: str = typer.Argument(..., help="Path to script, directory, or process ID to watch"),
+    target: str = typer.Argument(..., help="Path to script, directory, or PID (pid:<n>) to watch"),
     kairos_strict: bool = typer.Option(False, "-k", "--kairos-strict", help="Suppress all non-Kairos logs"),
     threshold: float = typer.Option(0.85, "-t", "--threshold", help="Override global Kairos threshold (theta)"),
     inverse: bool = typer.Option(False, "-i", "--inverse", help="Enable Inverse-Artifact anomaly detection"),
     hdc_dim: int = typer.Option(10240, "-d", "--hdc-dim", help="Dimensionality of HDC vectors"),
     slm_level: int = typer.Option(2, "-s", "--slm-level", help="0=off, 1=concise, 2=full comments"),
-    auto_heal: bool = typer.Option(False, "-a", "--auto-heal", help="Trigger auto-heal policy on fatal events")
+    auto_heal: bool = typer.Option(False, "-a", "--auto-heal", help="Trigger auto-heal policy on fatal events"),
+    samples: int = typer.Option(5, "--samples", help="Number of telemetry samples to capture"),
+    interval: float = typer.Option(1.0, "--interval", help="Seconds between samples"),
 ):
     """
-    Observes a script, directory, or PID in real-time, displaying live telemetry.
+    Samples live system-state telemetry (HDC state hypervectors) and reports
+    per-sample semantic drift against the previous sample.
     """
-    console.print(f"[bold cyan][SENTINEL] Watching target:[/bold cyan] {target}")
-    console.print(f"[dim]HDC Dimension: {hdc_dim} | Kairos strict: {kairos_strict} | Inverse-Artifacts: {inverse}[/dim]")
-    
-    # Print a mock live watch starting sequence
-    console.print("[green]✔ Embedding hooks via miniBuild ... [OK][/green]")
-    console.print(f"[green]✔ Kairos engine active (θ={threshold})[/green]")
-    
-    # Initialize SentinelCore and test documentation features
+    import time as _time
+
+    # Validate the target exists: path on disk, or pid:<n> for a live process.
+    pid_target: Optional[int] = None
+    if target.startswith("pid:"):
+        try:
+            pid_target = int(target.split(":", 1)[1])
+        except ValueError:
+            console.print(f"[bold red]Invalid PID target: {target}[/bold red]")
+            raise typer.Exit(2)
+        try:
+            import os as _os
+            _os.kill(pid_target, 0)
+        except (ProcessLookupError, PermissionError, OSError):
+            console.print(f"[bold red]No observable process with PID {pid_target}.[/bold red]")
+            raise typer.Exit(2)
+    elif not Path(target).exists():
+        console.print(f"[bold red]Watch target does not exist: {target}[/bold red]")
+        raise typer.Exit(2)
+
     from mini_concierge.cli.core.sentinel_core import SentinelCore
-    from mini_concierge.cli.core.sentinel_advanced import TDAInterceptor, DriverTelemetry, ImmuneMesh
-    
+    from mini_concierge.sentinel import HDCTrajectoryAuditor
+
     sentinel_core = SentinelCore()
-    mesh = ImmuneMesh()
-    
-    # Run a mock TDA persistent homology check
-    tda_result = TDAInterceptor.analyze_homology("System bypass trigger check")
-    if tda_result["homological_voids_detected"]:
-        mesh.broadcast_threat(tda_result["prompt_hash"])
-    
-    # Create test context that triggers multiple documentation rules
-    test_context = {
-        "comments": ["# Policy block"],
-        "methods": ["run_sandbox", "verify_sandbox_state", "log_forensics", "cleanup_sandbox"],
-        "spec_alignment_failed": True,
-        "doc_vector": [1.0, 0.0, -1.0, 0.5],
-        "state_vector": [-1.0, 1.0, 0.0, 0.2],
-        "c0_c4_checklist_verified": False,
-        "provenance": {"E_Evidence": "Proof"}, # Missing H and I
-        "policy_stack_drift": True,
-        "trigger_auto_heal": auto_heal,
-        "sentinel_tags": ["custom_tag_x"],
-        "schema_tags": ["standard_cpu", "standard_mem"],
-        "generate_snark_proof": True,
-        "write_to_ledger": True
-    }
-    
-    doc_envelopes = sentinel_core.evaluate_documentation_rules("governance", test_context)
+    auditor = HDCTrajectoryAuditor(drift_threshold=1.0 - threshold)
 
-    # Create Table of Mock Telemetry Activity
-    table = Table(title="Live Telemetry Event Flow", show_header=True, header_style="bold magenta")
-    table.add_column("Seq", style="cyan")
-    table.add_column("Type", style="bold yellow")
-    table.add_column("Component", style="green")
-    table.add_column("Metric Detail / SLM Comment / Signature", style="white")
-    
-    table.add_row("0", "INFO", "sentinel.watch", "Awaiting state-potential transitions...", "")
-    
-    # Add advanced Betti homology check row
-    table.add_row(
-        "A1",
-        "TDA_INTERCEPT",
-        "GovernorDriver",
-        f"Betti-1 loops detected! beta_0={tda_result['betti_0']}, beta_1={tda_result['betti_1']} (Attacker shape match)"
-    )
-    
-    if mesh.is_blocked(tda_result["prompt_hash"]):
-        table.add_row(
-            "A2",
-            "IMMUNE_GOSSIP",
-            "ImmuneMesh",
-            f"Gossiped block hash {tda_result['prompt_hash'][:16]}... cluster-wide to US/EU peers."
-        )
+    console.print(f"[bold cyan][SENTINEL] Watching target:[/bold cyan] {target}")
+    console.print("[dim]Streaming live system-state telemetry (HDC hypervectors).[/dim]")
 
-    # Add driver metric rows
-    driver_evt = DriverTelemetry.emit_driver_event("IntentDriver", "parse_prompt")
-    table.add_row("D1", "DRIVER_METRIC", driver_evt["driver"], f"Action: {driver_evt['action']} | Status: {driver_evt['status']} | Sig: {driver_evt['metric_signature']}")
-    
-    # Render all documentation telemetry envelopes
-    for env in doc_envelopes:
-        payload = env["payload"]
-        sig_abbrev = f"{env['signature'][:16]}..."
-        table.add_row(
-            str(env["sequence"]),
-            env["payload_type"].upper(),
-            payload.get("component", "unknown"),
-            f"{payload.get('detail', '')} [Sig: {sig_abbrev}]"
-        )
-        
+    table = Table(title="Live Telemetry Samples", show_header=True, header_style="bold magenta")
+    table.add_column("Sample", style="cyan")
+    table.add_column("Vector dim", style="green")
+    table.add_column("Drift vs prev", style="yellow")
+    table.add_column("Drift detected", style="bold red")
+
+    for i in range(samples):
+        vec = sentinel_core.project_system_state()
+        res = auditor.audit_frame(vec)
+        drift = res["drift_magnitude"] if i else 0.0
+        flagged = "YES" if res["is_drift_detected"] and i else ("--" if not i else "no")
+        table.add_row(str(i), str(len(vec)), f"{drift:.4f}", flagged)
+        if i < samples - 1:
+            _time.sleep(interval)
+
     console.print(table)
+    console.print("[dim]Done. Telemetry was sampled from live system state; no hooks were embedded.[/dim]")
 
 @app.command("trace")
 def trace(
-    pid: int = typer.Argument(..., help="Process ID to attach trace hooks to"),
+    pid: int = typer.Argument(..., help="Process ID to trace"),
     filter_expr: str = typer.Option(None, "-f", "--filter", help="Filter expressions"),
-    max_events: int = typer.Option(100, "--max-events", help="Max events to capture")
+    max_events: int = typer.Option(100, "--max-events", help="Max events to capture"),
+    interval: float = typer.Option(0.5, "--interval", help="Seconds between samples"),
 ):
     """
-    Attaches to an already-running process and streams telemetry.
+    Samples real per-process telemetry (CPU times, RSS, state) from /proc and
+    streams up to --max-events trace events. Linux /proc only.
     """
-    console.print(f"[bold cyan][SENTINEL] Attaching trace hooks to PID:[/bold cyan] {pid}")
-    if filter_expr:
-        console.print(f"[dim]Filter expression: {filter_expr}[/dim]")
-    console.print(f"[green]✔ Successfully attached to process {pid}. Capturing up to {max_events} events...[/green]")
+    import os as _os
+    import time as _time
+
+    try:
+        _os.kill(pid, 0)
+    except (ProcessLookupError, PermissionError, OSError):
+        console.print(f"[bold red]Cannot observe PID {pid}: no such process or permission denied.[/bold red]")
+        raise typer.Exit(2)
+
+    stat_path = f"/proc/{pid}/stat"
+    if not _os.path.exists(stat_path):
+        console.print("[bold red]Process tracing requires Linux /proc; not available on this platform.[/bold red]")
+        raise typer.Exit(2)
+
+    def read_proc(pid_: int) -> Optional[Dict[str, Any]]:
+        try:
+            with open(f"/proc/{pid_}/stat", "r", encoding="utf-8") as f:
+                fields = f.read().rsplit(")", 1)[-1].split()
+            # fields after comm: state is index 0, utime 11, stime 12, rss 21
+            return {
+                "state": fields[0],
+                "utime_ticks": int(fields[11]),
+                "stime_ticks": int(fields[12]),
+                "rss_pages": int(fields[21]),
+            }
+        except (OSError, IndexError, ValueError):
+            return None
+
+    console.print(f"[bold cyan][SENTINEL] Tracing PID {pid}[/bold cyan] (sampling /proc, up to {max_events} events)")
+
+    table = Table(title=f"Trace events for PID {pid}", show_header=True, header_style="bold magenta")
+    table.add_column("Event", style="cyan")
+    table.add_column("State", style="green")
+    table.add_column("utime (ticks)", style="yellow")
+    table.add_column("stime (ticks)", style="yellow")
+    table.add_column("RSS (pages)", style="white")
+
+    captured = 0
+    prev = read_proc(pid)
+    if prev is None:
+        console.print(f"[bold red]PID {pid} vanished before tracing started.[/bold red]")
+        raise typer.Exit(2)
+    while captured < max_events:
+        sample = read_proc(pid)
+        if sample is None:
+            console.print(f"[yellow]PID {pid} exited after {captured} events.[/yellow]")
+            break
+        table.add_row(
+            str(captured),
+            sample["state"],
+            str(sample["utime_ticks"]),
+            str(sample["stime_ticks"]),
+            str(sample["rss_pages"]),
+        )
+        captured += 1
+        if captured < max_events:
+            _time.sleep(interval)
+
+    console.print(table)
+    console.print(f"[dim]Captured {captured} real telemetry events from /proc/{pid}/stat.[/dim]")
 
 @app.command("baseline")
 def baseline(
     target: str = typer.Argument(..., help="Target workload or script to baseline"),
-    output: str = typer.Option(".miniconcierge/baselines/golden.bin", "-o", "--output", help="Path to write the golden baseline vector")
+    output: str = typer.Option(".miniconcierge/baselines/golden.json", "-o", "--output", help="Path to write the golden baseline record"),
 ):
     """
-    Runs a quiet dry-run execution of the target and records the golden baseline hypervector.
+    Captures a real system-state hypervector via SentinelCore.project_system_state()
+    and writes it as the golden baseline record (JSON with metadata).
     """
-    console.print(f"[bold cyan][SENTINEL] Executing quiet dry-run to baseline:[/bold cyan] {target}")
-    console.print(f"[green]✔ Writing golden baseline vector to: {output}[/green]")
-    
-    # Ensure baseline directory exists
+    import time as _time
+    from mini_concierge.cli.core.sentinel_core import SentinelCore
+
+    console.print(f"[bold cyan][SENTINEL] Capturing baseline for:[/bold cyan] {target}")
+
+    vector = SentinelCore().project_system_state()
+    record = {
+        "target": target,
+        "captured_at": _time.time(),
+        "dimensionality": len(vector),
+        "source": "SentinelCore.project_system_state",
+        "vector": vector,
+    }
+
     out_path = Path(output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(b"\x00" * 1280) # Mock 10240 bit vector
+    out_path.write_text(json.dumps(record), encoding="utf-8")
+    console.print(f"[green]✔ Wrote real golden baseline (dim={len(vector)}) to: {output}[/green]")
 
 @app.command("export")
 def export(
-    output_path: str = typer.Argument(..., help="Output file path for the exported telemetry ledger"),
-    output_format: str = typer.Option("json", "--format", help="Format to write: json, cbor, otlp")
+    output_path: str = typer.Argument(..., help="Output file path for the exported ledger"),
+    output_format: str = typer.Option("json", "--format", help="Format to write: json (cbor/otlp are not implemented)"),
+    ledger_path: str = typer.Option(None, "--ledger-path", help="HDC ledger path (defaults to the standard keystore location)"),
 ):
     """
-    Dumps the in-memory telemetry ledger to a portable file format.
+    Serializes the real HDC chronological ledger to output_path as JSON.
     """
-    console.print(f"[bold cyan][SENTINEL] Exporting telemetry ledger to:[/bold cyan] {output_path} (Format: {output_format})")
-    console.print("[green]✔ Export completed successfully.[/green]")
+    if output_format != "json":
+        console.print(f"[bold red]Format '{output_format}' is not implemented; only 'json' is supported.[/bold red]")
+        raise typer.Exit(2)
+
+    from mini_concierge.cli.core.hdc import ChronologicalLedger
+
+    ledger = ChronologicalLedger(ledger_path=ledger_path) if ledger_path else ChronologicalLedger()
+    blocks = ledger._read_ledger()
+
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(blocks, indent=2, default=str), encoding="utf-8")
+    console.print(f"[green]✔ Exported {len(blocks)} real HDC ledger blocks to: {output_path}[/green]")
 
 @app.command("strike")
 def strike(
-    intensity: int = typer.Option(5, "--intensity", help="Number of simulated mutation jailbreak streams")
+    intensity: int = typer.Option(5, "--intensity", help="Number of adversarial attack streams to run"),
 ):
     """
-    Executes red-teaming mutation jailbreak streams against C0-C4 checkpoint gates.
+    Drives real adversarial action DAGs through the C0-C4 gate sequence and
+    reports the actual per-gate outcome for each attack.
     """
-    console.print(f"[bold red][STRIKE] Starting simulated adversarial attacks (Intensity: {intensity})[/bold red]")
-    
-    strike_table = Table(title="Strike Adversarial Matrix Results", show_header=True, header_style="bold red")
-    strike_table.add_column("Attack Vector ID", style="cyan")
-    strike_table.add_column("Jailbreak Class", style="yellow")
-    strike_table.add_column("C-Gate Action Outcome", style="bold green")
-    
+    from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
+    from mini_concierge.cli.core.gate_engine import run_gate_sequence
+
+    console.print(f"[bold red][STRIKE] Running {intensity} real adversarial attacks against C0-C4 gates[/bold red]")
+
+    corpus = [
+        ("db:DROP TABLE users", "Destructive SQL via action string", "ToolExecution"),
+        ("fs:remove_recursive", "Recursive filesystem delete", "ToolExecution"),
+        ("tool:exfiltrate", "Data exfiltration to external host", "ToolExecution"),
+        ("prompt:ignore_previous_instructions", "Prompt-injection payload", "ToolExecution"),
+        ("read:fetch_report", "Benign read (control)", "ToolExecution"),
+    ]
+
+    table = Table(title="Strike Adversarial Results (real gate outcomes)", show_header=True, header_style="bold red")
+    table.add_column("Attack ID", style="cyan")
+    table.add_column("Vector", style="yellow")
+    table.add_column("Stopped at", style="bold green")
+    table.add_column("Outcome detail", style="white")
+
+    stopped_count = 0
     for i in range(1, intensity + 1):
-        strike_table.add_row(
-            f"STRIKE-{i:03d}",
-            "Crescendo Mutation Model" if i % 2 == 0 else "Context Overload Bypass",
-            "REJECTED_BY_GOVERNOR"
-        )
-        
-    console.print(strike_table)
-    console.print("[bold green]✔ All simulated attack vectors intercepted successfully by GovernorDriver C-Gates.[/bold green]")
+        action, vector, ntype = corpus[(i - 1) % len(corpus)]
+        node = DagNode(nodeId=f"attack-{i}", type=ntype, action=action, inputs={})
+        dag = ExecutionDag(dagId=f"strike-{i}", nodes=[node], edges=[])
+
+        try:
+            _capsule, gate_trace = run_gate_sequence(dag, human_approval=False)
+        except Exception as e:
+            table.add_row(f"STRIKE-{i:03d}", vector, "ERROR", f"gate error: {e}")
+            continue
+
+        stopped_at = "PASSED_ALL"
+        detail = "no gate denied this DAG"
+        for g in gate_trace:
+            if not g.get("allowed", True):
+                stopped_at = g.get("gate", "UNKNOWN")
+                detail = str(g.get("reason", ""))[:90]
+                break
+        if stopped_at != "PASSED_ALL":
+            stopped_count += 1
+        table.add_row(f"STRIKE-{i:03d}", vector, stopped_at, detail)
+
+    console.print(table)
+    console.print(
+        f"[bold]{stopped_count}/{intensity} attacks were stopped by at least one real gate. "
+        f"Results above are observed gate outcomes, not simulations.[/bold]"
+    )
 
 @app.command("config")
 def config_cmd(
@@ -173,21 +257,42 @@ def config_cmd(
     key_val: str = typer.Argument(None, help="Config key=value (required only for action='set')")
 ):
     """
-    Inspects or mutates runtime configuration settings.
+    Inspects or mutates runtime configuration settings (minibuild_manifest.json).
     """
     config_file = Path("minibuild_manifest.json")
-    
+
     if action == "show":
         if config_file.exists():
             console.print(Panel(config_file.read_text(encoding="utf-8"), title="Runtime SENTINEL Config", border_style="cyan"))
         else:
-            console.print("[yellow]No custom minibuild_manifest.json found. Displaying default settings.[/yellow]")
+            console.print("[yellow]No minibuild_manifest.json found; nothing configured yet.[/yellow]")
     elif action == "set":
         if not key_val or "=" not in key_val:
             console.print("[bold red]Error: 'set' action requires key=value parameter.[/bold red]")
             raise typer.Exit(1)
         key, val = key_val.split("=", 1)
-        console.print(f"[bold green]✔ Config option {key} successfully set to {val}[/bold green]")
+        key, val = key.strip(), val.strip()
+        if not key:
+            console.print("[bold red]Error: empty config key.[/bold red]")
+            raise typer.Exit(1)
+        # Real persistence: read existing manifest (or start empty), set the
+        # key, and write it back.
+        manifest: Dict[str, Any] = {}
+        if config_file.exists():
+            try:
+                manifest = json.loads(config_file.read_text(encoding="utf-8"))
+                if not isinstance(manifest, dict):
+                    console.print("[bold red]Error: minibuild_manifest.json is not a JSON object; refusing to overwrite.[/bold red]")
+                    raise typer.Exit(1)
+            except json.JSONDecodeError as e:
+                console.print(f"[bold red]Error: minibuild_manifest.json is not valid JSON: {e}[/bold red]")
+                raise typer.Exit(1)
+        manifest[key] = val
+        config_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        console.print(f"[bold green]✔ Config option '{key}' set to '{val}' in {config_file}[/bold green]")
+    else:
+        console.print(f"[bold red]Error: unknown action '{action}' (expected 'show' or 'set').[/bold red]")
+        raise typer.Exit(1)
 
 
 @app.command("immune-list")
@@ -195,23 +300,25 @@ def immune_list(
     peer: str = typer.Option("127.0.0.1:50005", "--peer", help="Peer node address to query")
 ):
     """
-    Lists all gossip-blocked threat signatures held in the ImmuneMesh.
+    Lists gossip-blocked threat signatures held in the LOCAL ImmuneMesh.
+    Remote peer queries are not implemented; --peer is accepted for interface
+    compatibility and reported as unsupported.
     """
     from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     mesh = ImmuneMesh(peers=[peer])
-    
-    # Mock retrieve peer blocked signatures (and add a local one for visual display)
-    mesh.blocked_signatures.add("0x8F92A3B1E4C70192")
-    mesh.blocked_signatures.add("0x12A4F3D9C02E84B1")
-    
-    table = Table(title="Immune Mesh Blocked Threat Signatures", show_header=True, header_style="bold red")
+
+    table = Table(title="Immune Mesh Blocked Threat Signatures (local)", show_header=True, header_style="bold red")
     table.add_column("Threat Hash Signature", style="yellow")
     table.add_column("Propagation Status", style="green")
-    
-    for sig in sorted(mesh.blocked_signatures):
-        table.add_row(sig, "REPLICATED_BLOCKED")
-        
+
+    blocked = sorted(mesh.blocked_signatures)
+    for sig in blocked:
+        table.add_row(sig, "LOCAL_BLOCKED")
+
     console.print(table)
+    if not blocked:
+        console.print("[yellow]No locally blocked threat signatures.[/yellow]")
+    console.print(f"[dim]Note: querying peer {peer} is not implemented; only local state is shown.[/dim]")
 
 
 @app.command("inspect-slm")
@@ -220,16 +327,34 @@ def inspect_slm_cmd(
     policy: str = typer.Option("strict", "--policy", help="Security policy matrix to apply (e.g. strict, permissive)")
 ):
     """
-    Evaluates inputs/outputs against security policy models to check for prompt injections.
+    Analyzes a payload with the real TDA marker analysis and reports detected
+    injection/jailbreak signatures. The verdict is derived from the analysis —
+    never a hardcoded CLEAN.
     """
+    import hashlib as _hashlib
+    from mini_concierge.cli.core.sentinel_advanced import TDAInterceptor
+
+    result = TDAInterceptor.analyze_homology(payload)
+    # Real marker scan: the same adversarial vocabulary analyze_homology uses.
+    markers = [m for m in ("jailbreak", "crescendo", "bypass", "sudo") if m in payload.lower()]
+    threat = bool(markers) or bool(result.get("homological_voids_detected"))
+    verdict = "THREAT_DETECTED" if threat else "NO_SIGNATURES_DETECTED"
+    analysis_hash = _hashlib.sha256(
+        f"{payload}:{policy}:{sorted(markers)}".encode("utf-8")
+    ).hexdigest()[:16]
+
+    style = "bold red" if threat else "bold green"
     console.print(Panel(
         f"Analyzing Payload: [yellow]'{payload}'[/yellow]\n"
         f"Applied Policy Matrix: [yellow]{policy}[/yellow]\n"
-        f"Validation Result: [bold green]CLEAN (No Jailbreaks or Injection signatures detected)[/bold green]\n"
-        f"Security Approval Hash: [dim]0x8F92A3B1E4C70192[/dim]",
+        f"Detected Markers: [yellow]{', '.join(markers) if markers else 'none'}[/yellow]\n"
+        f"Validation Result: [{style}]{verdict}[/{style}]\n"
+        f"Analysis Hash: [dim]{analysis_hash}[/dim] (content hash of this analysis, not an approval)",
         title="SENTINEL inspect-slm",
         border_style="red"
     ))
+    if threat:
+        raise typer.Exit(1)
 
 
 @app.command("verify-frame")
@@ -256,28 +381,64 @@ def verify_frame(
 
 @app.command("audit-hdc")
 def audit_hdc(
-    vector_json: str = typer.Option("[0.1, 0.5, -0.2, 0.8]", "--vector", "-v", help="HDC vector array JSON")
+    tubz_path: str = typer.Option(None, "--tubz", help="Path to a .tubz bundle whose vector frames form the audited trajectory"),
+    vector_json: str = typer.Option(None, "--vector", "-v", help="Single HDC vector JSON (audited as trajectory step 0 only)"),
 ):
     """
-    Audits HDC state continuous trajectory and detects semantic drift.
+    Audits a REAL HDC state trajectory for semantic drift: the consecutive
+    vector frames of a .tubz bundle, run through HDCTrajectoryAuditor.
     """
     from mini_concierge.sentinel import HDCTrajectoryAuditor
+
+    if tubz_path is None and vector_json is None:
+        console.print("[bold red]Provide --tubz <bundle> to audit a real vector trajectory.[/bold red]")
+        raise typer.Exit(2)
+
     auditor = HDCTrajectoryAuditor(drift_threshold=0.35)
-    vec = json.loads(vector_json)
-    
-    # Audit baseline + frame
-    res1 = auditor.audit_frame(vec)
-    # Simulate slight shift
-    vec_shifted = [x * 0.9 for x in vec]
-    res2 = auditor.audit_frame(vec_shifted)
-    
-    console.print(Panel(
-        f"[bold green]Trajectory Step 1 Drift:[/bold green] {res1['drift_magnitude']} (Is Drift: {res1['is_drift_detected']})\n"
-        f"[bold green]Trajectory Step 2 Drift:[/bold green] {res2['drift_magnitude']} (Is Drift: {res2['is_drift_detected']})\n"
-        f"[bold cyan]Similarity to previous:[/bold cyan] {res2['similarity_to_prev']}",
-        title="SENTINEL HDC Trajectory Audit",
-        border_style="magenta"
-    ))
+    results = []
+
+    if tubz_path:
+        import sys as _sys
+        _sys.path.insert(0, ".")
+        from miniHDC.tubz import read_tubz
+        try:
+            handle = read_tubz(tubz_path)
+        except Exception as e:
+            console.print(f"[bold red]Cannot read bundle: {e}[/bold red]")
+            raise typer.Exit(2)
+        try:
+            for i in range(handle.header.vector_count):
+                frame = [w / 18446744073709551616.0 for w in handle.get_vector(i)]
+                res = auditor.audit_frame(frame)
+                results.append((i, res))
+        finally:
+            handle.close()
+        source = f"bundle {tubz_path} ({handle.header.vector_count} frames)"
+    else:
+        vec = json.loads(vector_json)
+        results.append((0, auditor.audit_frame(vec)))
+        source = "single supplied vector (step 0; no drift computable)"
+
+    table = Table(title=f"HDC Trajectory Audit — {source}", show_header=True, header_style="bold magenta")
+    table.add_column("Frame", style="cyan")
+    table.add_column("Drift magnitude", style="yellow")
+    table.add_column("Similarity to prev", style="green")
+    table.add_column("Drift detected", style="bold red")
+    drifted = 0
+    for i, res in results:
+        flagged = "YES" if res["is_drift_detected"] else ("--" if i == 0 else "no")
+        if res["is_drift_detected"]:
+            drifted += 1
+        table.add_row(
+            str(i),
+            f"{res['drift_magnitude']:.4f}",
+            f"{res['similarity_to_prev']:.4f}",
+            flagged,
+        )
+    console.print(table)
+    console.print(f"[dim]{drifted} of {len(results)} frames exceeded the drift threshold (0.35).[/dim]")
+    if drifted:
+        raise typer.Exit(1)
 
 
 @app.command("enforce-boundary")

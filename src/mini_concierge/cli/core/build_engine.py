@@ -80,14 +80,111 @@ def inspect_tubz_geometry(tubz_path: str) -> dict[str, Any]:
     return inspection
 
 
+def _daemon_monitor_loop(source_dir: str, interval_sec: int, state_path: str) -> None:
+    """Body of the detached minibuild monitor process.
+
+    Polls ``source_dir`` for Python source changes every ``interval_sec``
+    seconds and records heartbeats plus change events into the daemon
+    state file. Runs until terminated.
+    """
+    import time as _time
+
+    watched = Path(source_dir)
+    last_seen: dict[str, float] = {}
+
+    def snapshot() -> dict[str, float]:
+        snap: dict[str, float] = {}
+        if watched.is_dir():
+            for f in watched.rglob("*.py"):
+                try:
+                    snap[str(f)] = f.stat().st_mtime
+                except OSError:
+                    pass
+        return snap
+
+    last_seen = snapshot()
+    while True:
+        _time.sleep(max(1, interval_sec))
+        current = snapshot()
+        changed = [
+            p for p, mt in current.items()
+            if p not in last_seen or last_seen[p] != mt
+        ]
+        last_seen = current
+        try:
+            state = {}
+            sp = Path(state_path)
+            if sp.exists():
+                state = json.loads(sp.read_text(encoding="utf-8"))
+            state["last_heartbeat"] = _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime())
+            state["status"] = "RUNNING"
+            if changed:
+                events = state.get("change_events", [])
+                events.append({
+                    "at": state["last_heartbeat"],
+                    "changed_files": changed[:20],
+                })
+                state["change_events"] = events[-50:]
+                state["change_count"] = int(state.get("change_count", 0)) + 1
+            sp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def _pid_alive(pid: int) -> bool:
+    """True only if the process exists and is not a zombie."""
+    if pid <= 0:
+        return False
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
+            state = f.read().split()[2]
+        return state != "Z"
+    except FileNotFoundError:
+        return False
+    except Exception:
+        pass
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def start_daemon(source_dir: str = "./", interval_sec: int = 30) -> dict[str, Any]:
     """
-    Initializes continuous build daemon background monitoring state.
+    Starts a real detached background monitor process for continuous change
+    monitoring.
+
+    Spawns a fully detached Python subprocess running
+    ``_daemon_monitor_loop``; the recorded PID is the actual monitor
+    process, not the invoking CLI. The daemon records file-change events
+    and heartbeats -- it does NOT execute builds.
     """
-    pid = os.getpid()
+    import subprocess
+    import sys
+
+    src_root = str(Path(__file__).resolve().parents[3])
+    child_code = (
+        "import sys; sys.path.insert(0, %r); "
+        "from mini_concierge.cli.core.build_engine import _daemon_monitor_loop; "
+        "_daemon_monitor_loop(%r, %r, %r)"
+        % (src_root, source_dir, int(interval_sec), str(Path(DAEMON_STATE_FILE).resolve()))
+    )
+    proc = subprocess.Popen(
+        [sys.executable, "-c", child_code],
+        start_new_session=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+    )
+    pid = proc.pid
+
     state_path = Path(DAEMON_STATE_FILE)
     state_path.parent.mkdir(parents=True, exist_ok=True)
-
     with open(DAEMON_PID_FILE, "w", encoding="utf-8") as f:
         f.write(str(pid))
 
@@ -95,21 +192,22 @@ def start_daemon(source_dir: str = "./", interval_sec: int = 30) -> dict[str, An
         "pid": pid,
         "status": "RUNNING",
         "source_dir": source_dir,
-        "interval_sec": interval_sec,
+        "interval_sec": int(interval_sec),
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "build_count": 1
+        "change_count": 0,
     }
-
     with open(state_path, "w", encoding="utf-8") as f:
         json.dump(state_info, f, indent=2)
-
     return state_info
 
 
 def stop_daemon() -> dict[str, Any]:
     """
-    Stops the continuous build daemon and cleans up pid state.
+    Stops the change-monitoring daemon: terminates the real monitor
+    process if it is still alive, then marks the state STOPPED.
     """
+    import signal
+
     state_path = Path(DAEMON_STATE_FILE)
     pid_path = Path(DAEMON_PID_FILE)
 
@@ -118,12 +216,32 @@ def stop_daemon() -> dict[str, Any]:
         stopped_pid = pid_path.read_text().strip()
         pid_path.unlink(missing_ok=True)
 
-    state_info = {"status": "STOPPED", "pid": stopped_pid}
+    was_alive = False
+    if stopped_pid:
+        try:
+            pid = int(stopped_pid)
+        except ValueError:
+            pid = -1
+        if pid > 0 and _pid_alive(pid):
+            was_alive = True
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+            # Reap the child if it is ours (avoids a zombie that would
+            # make liveness checks report it as still alive).
+            try:
+                os.waitpid(pid, os.WNOHANG)
+            except (ChildProcessError, OSError):
+                pass
+
+    state_info: dict[str, Any] = {"status": "STOPPED", "pid": stopped_pid, "was_alive": was_alive}
     if state_path.exists():
         try:
             with open(state_path, "r", encoding="utf-8") as f:
                 state_info = json.load(f)
             state_info["status"] = "STOPPED"
+            state_info["was_alive"] = was_alive
             state_info["stopped_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             with open(state_path, "w", encoding="utf-8") as f:
                 json.dump(state_info, f, indent=2)
@@ -135,7 +253,10 @@ def stop_daemon() -> dict[str, Any]:
 
 def get_daemon_status() -> dict[str, Any]:
     """
-    Retrieves current minibuild daemon status.
+    Retrieves current change-monitor daemon status.
+
+    Verifies the recorded PID is actually alive: a state file claiming
+    RUNNING for a dead process is reported as STALE, never as RUNNING.
     """
     state_path = Path(DAEMON_STATE_FILE)
     pid_path = Path(DAEMON_PID_FILE)
@@ -145,6 +266,17 @@ def get_daemon_status() -> dict[str, Any]:
 
     try:
         with open(state_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            state = json.load(f)
     except Exception:
         return {"status": "ERROR", "pid": pid_path.read_text().strip()}
+
+    raw_pid = state.get("pid")
+    try:
+        pid = int(raw_pid) if raw_pid is not None else -1
+    except (TypeError, ValueError):
+        pid = -1
+    if state.get("status") == "RUNNING" and not _pid_alive(pid):
+        state = dict(state)
+        state["status"] = "STALE"
+        state["detail"] = f"recorded pid {pid} is not alive"
+    return state

@@ -9,6 +9,7 @@ Combines:
 """
 
 from typing import Dict, Any, List, Optional
+import json
 import time
 
 from .micro_temporal import (
@@ -144,7 +145,9 @@ class SentinelSuperstructureEngine:
             }
 
         # 8. Cryptographic Micro-to-Macro Sealing
-        payload_bytes = str(payload).encode('utf-8')
+        # Canonical JSON (sorted keys, compact separators) so the sealed_hash
+        # is reproducible across processes and verifiable by third parties.
+        payload_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode('utf-8')
         seal_res = self.sealer.seal_micro_to_macro(frame_hashes or ["f0"], payload_bytes)
 
         # 9. Vault Record Append

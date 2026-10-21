@@ -178,4 +178,9 @@ def test_cab_create_full_portal(tmp_path):
     assert result.exit_code == 0
     assert out.exists()
     data = json.loads(out.read_text())
-    assert data["web_allowed"] is True or data["tools_allowed"] is True
+    # Requested flags reflect the wizard answers...
+    assert data["requested"]["web_allowed"] is True or data["requested"]["tools_allowed"] is True
+    # ...but granted authority is never elevated by the request.
+    assert data["granted"]["effect_ceiling"] == "READ"
+    assert data["granted"]["allowed_adapters"] == []
+    assert data["effect_ceiling"] == "READ"

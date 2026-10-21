@@ -798,48 +798,71 @@ class ALPOmegaInterpreter:
 
 class CheckpointGate:
     """
-    Executes C0-C4 governance checks on proposed DAG plans and ALPOmega scripts.
-    C0_Syntax: AST & token validity.
-    C1_Permissions: Policy stack authorization (DENY, ALLOW, noselfsend).
-    C2_StateSafety: Memory & gradient metric safety checks (∇ drift < 0.2, etc.).
-    C3_LedgerReady: WORM ledger & hash integrity readiness.
-    C4_SealApproval: Final seal verification.
+    Legacy ALPOmega checkpoint gates over proposed DAG plans and scripts.
+
+    C0_Syntax: genuinely evaluated (non-empty, no NO_OP actions).
+    C1_Permissions: genuinely evaluated (DENY policy targets).
+    C2_StateSafety / C3_LedgerReady / C4_SealApproval: NOT EVALUATED by this
+    legacy path -- no recoverable evaluation contract exists on raw ALPOmega
+    dict-nodes. They are reported as "NOT_EVALUATED", never as passed, and
+    overall_status can never be "APPROVED" (fail-closed: "GATES_INCOMPLETE").
+    For full C0-C4 evaluation use gate_engine.run_gate_sequence with an
+    ExecutionDag.
     """
     @staticmethod
     def run_gates(dag_nodes: List[Dict[str, Any]], policies: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-        report = {
+        """Evaluate the legacy ALPOmega checkpoint gates.
+
+        Truthfulness contract (MUSE-COMPLETION-001):
+        - C0 (syntax) and C1 (permission/DENY policy) are genuinely evaluated.
+        - C2 (state safety), C3 (ledger readiness) and C4 (seal approval)
+          have NO recoverable evaluation contract on raw ALPOmega dict-nodes,
+          so they are reported as ``"NOT_EVALUATED"`` -- never as passed.
+        - ``overall_status`` is ``"APPROVED"`` only when every required gate
+          was evaluated and passed. With C2-C4 unevaluated the status is
+          ``"GATES_INCOMPLETE"``: fail-closed, never an approval.
+        - The deterministic intent-coherence computation is retained as a
+          labeled heuristic (``intent_coherence_heuristic``). It is a
+          hash-derived vector similarity, NOT a state-safety proof, and it
+          does not drive any gate verdict.
+        - No synthetic sentinel telemetry is generated: telemetry recorded
+          here would be fabricated evidence, not observation.
+        """
+        import hashlib
+        import math
+        import random
+
+        UNEVALUATED = "NOT_EVALUATED"
+        report: Dict[str, Any] = {
             "C0_Syntax": True,
             "C1_Permissions": True,
-            "C2_StateSafety": True,
-            "C3_LedgerReady": True,
-            "C4_SealApproval": True,
-            "overall_status": "APPROVED",
+            "C2_StateSafety": UNEVALUATED,
+            "C3_LedgerReady": UNEVALUATED,
+            "C4_SealApproval": UNEVALUATED,
+            "gate_coverage": "PARTIAL (C0, C1 evaluated; C2-C4 not evaluated by this legacy path)",
+            "overall_status": "GATES_INCOMPLETE",
             "telemetry": [],
-            "vector_dim": 100,
             "convergence_history": [],
-            "final_coherence": 1.0,
-            "fixed_point_vector": []
+            "intent_coherence_heuristic": None,
+            "note": (
+                "C2/C3/C4 have no recoverable evaluation contract on raw "
+                "ALPOmega dict-nodes. Use gate_engine.run_gate_sequence with "
+                "an ExecutionDag for full C0-C4 evaluation."
+            ),
         }
 
-        # Initialize Sentinel & SLM Translator
-        from mini_concierge.cli.core.sentinel_core import SentinelCore
-        from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
-        
-        sentinel = SentinelCore()
-        
-        # Check C0_Syntax
+        # C0: syntax -- genuinely evaluated.
         if not dag_nodes:
             report["C0_Syntax"] = False
             report["overall_status"] = "REJECTED_EMPTY_DAG"
             return report
-
         for node in dag_nodes:
             if node.get("action") == "NO_OP":
                 report["C0_Syntax"] = False
                 report["overall_status"] = "REJECTED_SYNTAX_ERROR"
                 return report
 
-        # Check C1_Permissions if policy rules exist
+        # C1: permissions -- genuinely evaluated against DENY policies.
         if policies:
             for p in policies:
                 if p.get("action") == "DENY":
@@ -851,12 +874,11 @@ class CheckpointGate:
                             return report
 
         # -------------------------------------------------------------------
-        # ΩΣ-CIV Calculus: HDC Intent Vectors & Banach Contraction Fixed-Point Convergence
+        # Deterministic intent-coherence heuristic (NOT a safety gate).
+        # Hash-derived vector similarity over action names. Retained because
+        # it is deterministic and covered by tests, but it proves nothing
+        # about state safety and drives no verdict.
         # -------------------------------------------------------------------
-        import random
-        import math
-
-        # 1. Initialize stable deterministic vectors from a hash of actions
         def generate_stable_vector(seed_str: str, dim: int = 100) -> List[float]:
             h = hashlib.sha256(seed_str.encode("utf-8")).digest()
             rng = random.Random(int.from_bytes(h, "big"))
@@ -864,107 +886,44 @@ class CheckpointGate:
             norm = math.sqrt(sum(x**2 for x in vec)) or 1.0
             return [x / norm for x in vec]
 
-        # Create vectors for each action node in the DAG
         dim = 100
-        node_vectors = []
-        for node in dag_nodes:
-            action = node.get("action", "unknown")
-            node_vectors.append(generate_stable_vector(action, dim))
+        node_vectors = [generate_stable_vector(node.get("action", "unknown"), dim)
+                        for node in dag_nodes]
 
-        # Target vector represents the aggregate goal of these actions aligned with baseline target
         baseline_target = generate_stable_vector("target_intent_coherence", dim)
         target_sum = list(baseline_target)
         for vec in node_vectors:
             for idx in range(dim):
                 target_sum[idx] += vec[idx]
-        
         norm_t = math.sqrt(sum(x**2 for x in target_sum)) or 1.0
         target_vec = [x / norm_t for x in target_sum]
 
-        # Initial state vector v_0 (genesis baseline)
         v_curr = generate_stable_vector("genesis_baseline", dim)
-        
-        # Banach iteration parameters: alpha contraction weight
         alpha = 0.6
         convergence_history = []
-        max_iters = 15
-        
-        for iteration in range(max_iters):
-            # Compute convex bundling/sum: Sum w_i * v_i
-            # Equal weights for nodes in our simple calculus model
+        for _iteration in range(15):
             w = 1.0 / len(node_vectors) if node_vectors else 1.0
             bundled = [0.0] * dim
             for vec in node_vectors:
                 for idx in range(dim):
                     bundled[idx] += w * vec[idx]
-            
-            # Normalize the aggregated bundled vector
             norm_b = math.sqrt(sum(x**2 for x in bundled)) or 1.0
             bundled_norm = [x / norm_b for x in bundled]
-            
-            # Apply Banach contraction map: v_{t+1} = alpha * v_t + (1 - alpha) * bundled_norm
-            v_next = []
-            for idx in range(dim):
-                v_next.append(alpha * v_curr[idx] + (1.0 - alpha) * bundled_norm[idx])
-                
-            # Normalize next state vector
+            v_next = [alpha * v_curr[idx] + (1.0 - alpha) * bundled_norm[idx]
+                      for idx in range(dim)]
             norm_n = math.sqrt(sum(x**2 for x in v_next)) or 1.0
             v_next = [x / norm_n for x in v_next]
-            
-            # Compute Euclidean delta from previous iteration
             delta = math.sqrt(sum((v_next[idx] - v_curr[idx])**2 for idx in range(dim)))
             convergence_history.append(delta)
-            
             v_curr = v_next
             if delta < 1e-6:
                 break
 
-        # Compute Coherence bound against target_vec: Cosine similarity
         coherence = sum(v_curr[idx] * target_vec[idx] for idx in range(dim))
-        
         report["convergence_history"] = convergence_history
+        report["intent_coherence_heuristic"] = coherence
+        # Kept for backward-compatible display consumers; explicitly NOT a gate.
         report["final_coherence"] = coherence
-        report["fixed_point_vector"] = v_curr
-
-        # Enforce ΩΣ-CIV Coherence Gate (Tau threshold = 0.55)
-        tau = 0.55
-        if coherence < tau:
-            report["C2_StateSafety"] = False
-            report["overall_status"] = "REJECTED_COHERENCE_BOUND_VIOLATED"
-            return report
-
-        # Execute Sentinel Telemetry Hooks (for compatibility & audit log verification)
-        rng = random.Random(42)
-        baseline_vector = list(v_curr)  # fixed-point state used as sentinel baseline
-        prev_vector = list(v_curr)
-        for idx, node in enumerate(dag_nodes):
-            action = node.get("action", "unknown")
-            
-            # Generate a state-change potential using a mock next-state vector
-            # Introduce transition spike if certain action names are encountered
-            spike = 0.95 if "lock" in action or "hvm" in action else 0.1
-            current_vector = [p + rng.gauss(spike, 0.05) for p in prev_vector]
-            norm_c = math.sqrt(sum(x**2 for x in current_vector)) or 1.0
-            current_vector = [x / norm_c for x in current_vector]
-            
-            # Compute Kairos
-            kairos_env = sentinel.compute_kairos("governance", f"gate_eval_{action}", current_vector, prev_vector)
-            if kairos_env:
-                # Add SLM comment to payload
-                comment = MiniSLMTranslator.translate(kairos_env["payload"], "kairos")
-                kairos_env["payload"]["slm_comment"] = comment
-                report["telemetry"].append(kairos_env)
-                
-            # Compute Inverse Artifact Check if baseline is configured
-            # Assume expected lock release is required for any gate evaluation
-            expected = f"{action}_release"
-            artifact_env = sentinel.check_inverse_artifact("governance", expected, current_vector, baseline_vector)
-            if artifact_env:
-                comment = MiniSLMTranslator.translate(artifact_env["payload"], "artifact")
-                artifact_env["payload"]["slm_comment"] = comment
-                report["telemetry"].append(artifact_env)
-                
-            prev_vector = current_vector
 
         return report
 
@@ -977,6 +936,12 @@ class DigestCapsule:
     """
     Formats the validated DAG plan into an immutable DIGESTCAPSULE
     with E/I/H provenance tagging.
+
+    NOTE: this is the legacy ALPOmega capsule builder. A separate,
+    always-signed ``DigestCapsule`` lives in
+    ``mini_concierge.cli.core.digestcapsule``; the two share a name but
+    have different semantics. This builder only claims ``C4_SEALED``
+    when it actually Ed25519-signs the capsule (see ``create_long``).
     """
     @staticmethod
     def create(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
@@ -986,7 +951,7 @@ class DigestCapsule:
             "provenance": {
                 "E_Evidence": "ALPOmega LL(1) Lexer & Parser Engine v2.35",
                 "I_Intent": intent_text,
-                "H_Hypothesis": f"Execution will trigger {len(dag_nodes)} node(s) through C0-C4 gates"
+                "H_Hypothesis": f"Execution will trigger {len(dag_nodes)} node(s); legacy C0-C1 gates evaluated, C2-C4 not evaluated by this path"
             },
             "dag_plan": dag_nodes,
             "governance": checkpoint_report
@@ -1014,11 +979,18 @@ class DigestCapsule:
         return capsule
 
     @staticmethod
-    def create_long(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any]) -> Dict[str, Any]:
+    def create_long(intent_text: str, dag_nodes: List[Dict[str, Any]], checkpoint_report: Dict[str, Any], key_path: Optional[str] = None) -> Dict[str, Any]:
         """
         Creates the full, detailed longer version of the DIGESTCAPSULE
         under the unique name DossierCapsule.
+
+        The ``C4_SEALED`` integrity claim is made ONLY when the capsule is
+        actually Ed25519-signed. With no signing key available the capsule
+        is honestly labeled ``UNSEALED`` -- a seal claim on an unsigned
+        dict would be fabricated.
         """
+        from mini_concierge.cli.core.crypto import sign_payload
+
         capsule = {
             "capsule_name": "DossierCapsule",
             "capsule_id": f"CAP-OS-{uuid.uuid4().hex[:8].upper()}",
@@ -1026,16 +998,50 @@ class DigestCapsule:
             "provenance": {
                 "E_Evidence": "ALPOmega LL(1) Lexer & Parser Engine v2.35",
                 "I_Intent": intent_text,
-                "H_Hypothesis": f"Execution will trigger {len(dag_nodes)} node(s) through C0-C4 gates"
+                "H_Hypothesis": f"Execution will trigger {len(dag_nodes)} node(s); legacy C0-C1 gates evaluated, C2-C4 not evaluated by this path"
             },
             "dag_plan": dag_nodes,
             "governance": checkpoint_report,
             "extended_metadata": {
                 "engine_version": "v2.35-omega",
-                "integrity_level": "C4_SEALED"
             }
         }
         capsule_bytes = json.dumps(capsule, sort_keys=True).encode('utf-8')
         capsule["capsule_hash"] = hashlib.sha256(capsule_bytes).hexdigest()
+
+        # C4_SEALED requires a real signature. The seal claim is set BEFORE
+        # signing so the signature binds the claim itself; without a
+        # registered key there is no seal to claim and the capsule is
+        # honestly labeled UNSEALED.
+        capsule["extended_metadata"]["integrity_level"] = "C4_SEALED"
+        capsule["extended_metadata"]["signature_algorithm"] = "ed25519-v1"
+        try:
+            to_sign = json.dumps(capsule, sort_keys=True, separators=(',', ':')).encode('utf-8')
+            capsule["signature"] = sign_payload(to_sign, key_path=key_path)
+        except FileNotFoundError:
+            capsule["extended_metadata"]["integrity_level"] = "UNSEALED"
+            capsule["extended_metadata"].pop("signature_algorithm", None)
+
         return capsule
+
+    @staticmethod
+    def verify_long(capsule: Dict[str, Any], public_key_path: Optional[str] = None) -> bool:
+        """
+        Verifies the Ed25519 signature of a ``create_long`` DossierCapsule.
+        Returns False when the capsule carries no signature (UNSEALED) or
+        when the signature does not verify -- never raises for a bad signature.
+        """
+        from mini_concierge.cli.core.crypto import verify_payload
+
+        sig = capsule.get("signature")
+        if not sig:
+            return False
+        payload_to_verify = capsule.copy()
+        payload_to_verify.pop("signature", None)
+        serialized = json.dumps(payload_to_verify, sort_keys=True, separators=(',', ':')).encode('utf-8')
+        try:
+            return bool(verify_payload(serialized, sig, public_key_path=public_key_path))
+        except FileNotFoundError:
+            # No verification key registered: cannot confirm the seal.
+            return False
 

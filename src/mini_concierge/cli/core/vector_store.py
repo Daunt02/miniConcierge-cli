@@ -4,24 +4,20 @@ import hashlib
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
-try:
-    from qdrant_client import QdrantClient
-    from qdrant_client.models import Distance, VectorParams, PointStruct
-    QDRANT_AVAILABLE = True
-except ImportError:
-    QDRANT_AVAILABLE = False
-    class QdrantClient:
-        def __init__(self, *args, **kwargs):
-            pass
-    class PointStruct:
-        pass
-    Distance = None
-    VectorParams = None
+# NOTE (MUSE-COMPLETION-001): the Qdrant nearest-neighbour integration was
+# removed. It indexed SHA-256-derived pseudo-vectors and returned cosine
+# "similarity" scores for differing texts -- scores that are meaningless
+# without a real embedding provider. No embedding provider exists in the
+# recovered contract, so vector search is DISABLED rather than faked.
+# Keyword search is served honestly by the SQLite FTS5 path below.
 
 class HdcVectorStore:
     """
-    Semantic search and indexing interface for HDC blocks.
-    Supports a production Qdrant backend with a robust SQLite FTS5 fallback.
+    Keyword search and indexing interface for HDC blocks (SQLite FTS5).
+
+    Vector-DB similarity search is intentionally unavailable: no embedding
+    provider exists in the recovered contract, and scoring hash-derived
+    pseudo-vectors as "similarity" would fabricate results.
     """
     def __init__(self, db_path: str = ".miniconcierge/hdc/vector_store.db", qdrant_url: Optional[str] = None, max_blocks: int = 100):
         self.db_path = Path(db_path)
@@ -31,20 +27,10 @@ class HdcVectorStore:
         # Initialize SQLite database for metadata & FTS5 search
         self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._init_sqlite()
-        
-        # Initialize Qdrant Client if available
-        self.qdrant_client = None
-        if QDRANT_AVAILABLE:
-            try:
-                url = qdrant_url or "http://localhost:6333"
-                self.qdrant_client = QdrantClient(url=url, timeout=3.0)
-                # Test connectivity
-                self.qdrant_client.get_collections()
-                self._init_qdrant()
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                self.qdrant_client = None
+
+        # No vector-DB client: without an embedding provider, nearest-neighbour
+        # search over hash-derived vectors would fabricate similarity scores.
+        # ``qdrant_url`` is accepted for interface compatibility and ignored.
 
     def __enter__(self):
         return self
@@ -97,32 +83,13 @@ class HdcVectorStore:
             """)
         self.conn.commit()
 
-    def _init_qdrant(self):
-        if not self.qdrant_client:
-            return
-        try:
-            self.qdrant_client.recreate_collection(
-                collection_name="hdc_ledger",
-                vectors_config=VectorParams(size=384, distance=Distance.COSINE),
-            )
-        except Exception:
-            pass
-
-    def _get_mock_embedding(self, text: str) -> List[float]:
-        """Generates a deterministic pseudo-embedding vector of 384 dimensions."""
-        h = hashlib.sha256(text.encode("utf-8")).digest()
-        vector = []
-        for i in range(384):
-            val = (h[i % 32] + i) % 256
-            vector.append((val / 128.0) - 1.0)
-        # Normalize vector
-        magnitude = sum(x*x for x in vector) ** 0.5
-        if magnitude > 0:
-            vector = [x / magnitude for x in vector]
-        return vector
+    # NOTE: _init_qdrant and _get_deterministic_projection were removed with the
+    # Qdrant integration (MUSE-COMPLETION-001). Hash-derived pseudo-vectors
+    # are not semantic embeddings; scoring them as similarity fabricates
+    # results. Keyword search is served by SQLite FTS5 below.
 
     def upsert_block(self, block: Dict[str, Any], current_step: int = 1):
-        """Indexes an HDC ledger block in both SQLite (FTS5) and Qdrant if online."""
+        """Indexes an HDC ledger block in SQLite (FTS5 keyword search)."""
         idx = block.get("block_index")
         b_hash = block.get("block_hash")
         ts = block.get("timestamp")
@@ -168,67 +135,19 @@ class HdcVectorStore:
             for ev_idx in evicted_indices:
                 cursor.execute("DELETE FROM blocks WHERE block_index = ?", (ev_idx,))
                 cursor.execute("DELETE FROM blocks_fts WHERE block_index = ?", (ev_idx,))
-                if self.qdrant_client:
-                    try:
-                        self.qdrant_client.delete(collection_name="hdc_ledger", points_selector=[ev_idx])
-                    except Exception:
-                        pass
             self.conn.commit()
-        
-        # Qdrant Upsert
-        if self.qdrant_client:
-            try:
-                vector = self._get_mock_embedding(summary)
-                self.qdrant_client.upsert(
-                    collection_name="hdc_ledger",
-                    points=[
-                        PointStruct(
-                            id=idx,
-                            vector=vector,
-                            payload={
-                                "block_index": idx,
-                                "block_hash": b_hash,
-                                "event_type": event,
-                                "tubz_source": source,
-                                "summary": summary
-                            }
-                        )
-                    ]
-                )
-            except Exception:
-                pass
 
     def search(self, query: str, limit: int = 5) -> List[Dict[str, Any]]:
         """
-        Searches the indexed blocks.
-        If Qdrant is connected, performs semantic search; otherwise falls back to SQLite FTS5.
+        Keyword search over indexed blocks (SQLite FTS5, bm25-ranked).
+
+        Vector similarity search is intentionally unavailable: no embedding
+        provider exists in the recovered contract. Results carry
+        ``engine: "sqlite_local"`` and FTS scores only.
         """
         results = []
-        
-        # Try Qdrant first if available
-        if self.qdrant_client:
-            try:
-                vector = self._get_mock_embedding(query)
-                search_result = self.qdrant_client.search(
-                    collection_name="hdc_ledger",
-                    query_vector=vector,
-                    limit=limit
-                )
-                for hit in search_result:
-                    payload = hit.payload
-                    results.append({
-                        "block_index": payload.get("block_index"),
-                        "block_hash": payload.get("block_hash"),
-                        "event_type": payload.get("event_type"),
-                        "tubz_source": payload.get("tubz_source"),
-                        "score": hit.score,
-                        "engine": "qdrant"
-                    })
-                return results
-            except Exception:
-                pass
-                
-        # SQLite FTS5 fallback search
+
+        # SQLite FTS5 search
         cursor = self.conn.cursor()
         try:
             # FTS5 bm25 ranking query

@@ -140,7 +140,9 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
     try:
         nodes = [DagNode(nodeId="n1", type="ToolExecution", action="status:check")]
         dag_ok = ExecutionDag(dagId="d_ok", nodes=nodes, edges=[])
-        capsule, trace = run_gate_sequence(dag_ok)
+        # The self-test harness explicitly grants execution authority for its
+        # own compliance check (the harness is the external authority here).
+        capsule, trace = run_gate_sequence(dag_ok, human_approval=True)
         
         nodes_bad = [DagNode(nodeId="n1", type="SystemAction", action="database:DROP")]
         dag_bad = ExecutionDag(dagId="d_bad", nodes=nodes_bad, edges=[])

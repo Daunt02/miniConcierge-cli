@@ -134,15 +134,26 @@ def test_token_budget_displayed_when_configured():
 
 
 def test_cli_chat_emits_sentinel_transitions(monkeypatch):
-    """End-to-end: `civ chat` displays every SENTINEL stage transition."""
+    """End-to-end: `civ chat` displays the SENTINEL stage transitions it
+    actually traverses.
+
+    MUSE-COMPLETION-001: the legacy CheckpointGate honestly reports
+    GATES_INCOMPLETE (C2-C4 not evaluated), so the run refuses at GOVERN
+    (exit 1) and never reaches VERIFY/TRUST. The test pins the transitions
+    that fire -- OBSERVE, EXPLAIN, GOVERN -- plus the honest refusal, not a
+    fabricated full traversal.
+    """
     events, sink = _capture_sink()
     monkeypatch.setattr(
         "mini_concierge.sentinel.chat_stream._default_sink", sink
     )
 
     result = runner.invoke(app, ["civ", "chat", "⊙ pack_publish ⊙ ledger_verify"])
-    assert result.exit_code == 0, result.output
-    for stage in STAGES:
+    assert result.exit_code == 1, result.output
+    assert "GATES_INCOMPLETE" in result.output
+    for stage in ("OBSERVE", "EXPLAIN", "GOVERN"):
         assert stage in result.stdout
-    assert "tokens:" in result.stdout
-    assert [p["stage"] for _, p in events] == list(STAGES)
+    # The refusal happens at GOVERN, before any usage is recorded: the
+    # usage line must not be fabricated for a run that never executed.
+    assert "tokens:" not in result.stdout
+    assert [p["stage"] for _, p in events] == ["OBSERVE", "EXPLAIN", "GOVERN"]

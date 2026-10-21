@@ -12,13 +12,62 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
 from mini_concierge.cli.core.exceptions import IntegrityError
+from mini_concierge.cli.core.key_lifecycle import _KEYSTORE_GUARD, _keystore_override
 import json
 
 _log = logging.getLogger(__name__)
 
-# Key registry location under repo
+# Key registry location.
+#
+# The keystore is rooted at ``.miniconcierge/`` *relative to the process
+# working directory* unless overridden. This CWD-relative default is
+# historical (the keystore was designed to live beside the repository it
+# serves); it is preserved for compatibility but is now explicit and
+# configurable:
+#
+# - Set the ``MINICONCIERGE_KEYSTORE`` environment variable to redirect the
+#   keystore base directory (it will contain ``keys/`` and ``keys.json``).
+# - ``register_keypair(..., base_dir=...)`` redirects a single call.
+#
+# Every function that writes key material resolves the location through
+# :func:`resolve_keystore_base` and logs the resolved directory, so the
+# filesystem side effect is observable instead of implicit.
 KEYSTORE_DIR = Path('.miniconcierge') / 'keys'
 KEYSTORE_FILE = Path('.miniconcierge') / 'keys.json'
+
+#: Environment variable that overrides the keystore base directory.
+KEYSTORE_ENV_VAR = 'MINICONCIERGE_KEYSTORE'
+
+
+def resolve_keystore_base() -> Path:
+    """Return the keystore base directory (contains ``keys/`` and ``keys.json``).
+
+    Precedence: ``MINICONCIERGE_KEYSTORE`` environment override first, then
+    the ``KEYSTORE_DIR`` module constant (so test fixtures and explicit
+    configuration that patch the constant keep working; the base is the
+    parent of ``KEYSTORE_DIR``), which defaults to the historical
+    CWD-relative ``.miniconcierge/`` directory.
+    """
+    override = _keystore_override()
+    if override:
+        return Path(override)
+    return KEYSTORE_DIR.parent
+
+
+def _keystore_paths(base: Path | None = None) -> tuple[Path, Path]:
+    """Return ``(keystore_dir, keystore_registry_file)``.
+
+    Precedence: explicit ``base`` argument, ``MINICONCIERGE_KEYSTORE``
+    environment override, then the ``KEYSTORE_DIR``/``KEYSTORE_FILE``
+    module constants (patchable by tests and configuration).
+    """
+    if base is not None:
+        return base / 'keys', base / 'keys.json'
+    override = _keystore_override()
+    if override:
+        root = Path(override)
+        return root / 'keys', root / 'keys.json'
+    return KEYSTORE_DIR, KEYSTORE_FILE
 
 # TOML keys that must never appear in cleartext outputs
 _REDACT_PATTERNS = re.compile(
@@ -86,62 +135,103 @@ def generate_keypair(passphrase: bytes | None = None) -> tuple[bytes, bytes]:
     return private_pem, public_pem
 
 
-def _ensure_keystore() -> None:
-    """Create the keystore directory and restrict its permissions to owner-only."""
-    KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
+def _ensure_keystore(base: Path | None = None) -> tuple[Path, Path]:
+    """Create the keystore directory and restrict its permissions to owner-only.
+
+    The location is resolved via :func:`resolve_keystore_base` (honoring
+    ``MINICONCIERGE_KEYSTORE``) or taken from ``base`` when given, and is
+    logged so the filesystem side effect is explicit. Returns
+    ``(keystore_dir, keystore_registry_file)``.
+    """
+    keystore_dir, keystore_file = _keystore_paths(base)
+    keystore_dir.mkdir(parents=True, exist_ok=True)
     # Restrict directory and registry file to owner read/write/execute only
     if platform.system() != "Windows":
-        KEYSTORE_DIR.chmod(0o700)
+        keystore_dir.chmod(0o700)
     elif os.environ.get("MINICONCIERGE_TEST_MODE") != "1":
         import subprocess
         username = os.environ.get("USERNAME", "")
         if username:
             subprocess.run(
-                ["icacls", str(KEYSTORE_DIR), "/inheritance:r",
+                ["icacls", str(keystore_dir), "/inheritance:r",
                  "/grant:r", f"{username}:(OI)(CI)F"],
                 check=False, capture_output=True,
             )
-    if not KEYSTORE_FILE.exists():
-        KEYSTORE_FILE.write_text(json.dumps({"current": None, "keys": {}}), encoding='utf-8')
+    if not keystore_file.exists():
+        keystore_file.write_text(json.dumps({"current": None, "keys": {}}), encoding='utf-8')
     if platform.system() != "Windows":
-        KEYSTORE_FILE.chmod(0o600)
+        keystore_file.chmod(0o600)
+    _log.info("keystore ensured at %s", keystore_dir.parent)
+    return keystore_dir, keystore_file
 
 
 def register_keypair(key_id: str, private_pem: bytes, public_pem: bytes, base_dir: Path | None = None) -> Path:
     """Registers a keypair in the keystore under `key_id` and writes files to disk.
 
-    Returns the directory where keys were written.
+    This is a thin adapter over the versioned :mod:`key_lifecycle` registry --
+    the single registry that :func:`sign_payload` / :func:`verify_payload`
+    read. Registering here therefore makes the key immediately usable for
+    signing (previously the legacy ``keys`` dict was written but never read
+    by the signing path).
+
+    When ``base_dir`` is provided it is used as the keystore base directory
+    (containing ``keys/`` and ``keys.json``); otherwise the location resolved
+    by :func:`resolve_keystore_base` is used.
+
+    Returns the version directory where keys were written.
     """
-    _ensure_keystore()
-    key_dir = KEYSTORE_DIR / key_id
-    key_dir.mkdir(parents=True, exist_ok=True)
+    from mini_concierge.cli.core import key_lifecycle as kl
 
-    priv_path = key_dir / 'private.pem'
-    pub_path = key_dir / 'public.pem'
-    with open(priv_path, 'wb') as f:
-        f.write(private_pem)
-    # Restrict private key file to owner-read-only on POSIX
-    if platform.system() != "Windows":
-        priv_path.chmod(0o600)
-    with open(pub_path, 'wb') as f:
-        f.write(public_pem)
-
-    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    data['keys'][key_id] = {
-        'private': str(priv_path.as_posix()),
-        'public': str(pub_path.as_posix())
-    }
-    KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
-    return key_dir
+    # Temporarily redirect the keystore base for this single call via the
+    # documented environment override. The guard is held for the entire
+    # window so no concurrent thread can observe a half-redirected base;
+    # the previous value is always restored (even on exception).
+    with _KEYSTORE_GUARD:
+        prev_override = os.environ.get(KEYSTORE_ENV_VAR)
+        if base_dir is not None:
+            os.environ[KEYSTORE_ENV_VAR] = str(base_dir)
+        try:
+            existing = [v.version_id for v in kl.list_key_versions(key_id)]
+            n = 1
+            version_id = f"{key_id}-v{n}"
+            while version_id in existing:
+                n += 1
+                version_id = f"{key_id}-v{n}"
+            version_dir = kl.register_versioned_keypair(
+                key_id, version_id, private_pem, public_pem,
+                rotation_reason="registered via crypto.register_keypair",
+            )
+            kl.set_active_key_version(version_id)
+            return version_dir
+        finally:
+            if base_dir is not None:
+                if prev_override is None:
+                    os.environ.pop(KEYSTORE_ENV_VAR, None)
+                else:
+                    os.environ[KEYSTORE_ENV_VAR] = prev_override
 
 
 def set_current_key(key_id: str) -> None:
-    _ensure_keystore()
-    data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    if key_id not in data['keys']:
+    """Marks `key_id` as the current signing key.
+
+    Activates the latest version registered for `key_id` in the versioned
+    registry (the registry :func:`sign_payload` reads).
+    """
+    from mini_concierge.cli.core import key_lifecycle as kl
+
+    versions = kl.list_key_versions(key_id)
+    if not versions:
         raise FileNotFoundError(f"Key id {key_id} not found in keystore")
-    data['current'] = key_id
-    KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
+    # Prefer an already-ACTIVE version; otherwise activate the latest.
+    target = None
+    for v in reversed(versions):
+        if v.state.value == "ACTIVE":
+            target = v
+            break
+    if target is None:
+        target = versions[-1]
+        kl.set_active_key_version(target.version_id)
+    _log.info("current key set to %s (%s)", key_id, target.version_id)
 
 
 def get_current_key_id() -> str | None:

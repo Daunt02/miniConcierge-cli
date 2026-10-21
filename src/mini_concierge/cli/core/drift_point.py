@@ -155,14 +155,3 @@ class ReplayReport(BaseModel):
     def to_dict(self) -> dict[str, Any]:
         return json.loads(self.model_dump_json())
 
-
-def empty_replay_report() -> ReplayReport:
-    """Produce an empty (PASS) replay report placeholder."""
-    return ReplayReport(
-        event_log_hash="",
-        status="PASS",
-        drift_points=[],
-        determinism_level="full",
-        nodes_replayed=0,
-    )
-

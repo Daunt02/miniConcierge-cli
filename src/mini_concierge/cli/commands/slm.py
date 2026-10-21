@@ -6,7 +6,11 @@ import typer
 import json
 from rich.console import Console
 from rich.panel import Panel
-from mini_concierge.cli.core.slm_adapter import get_slm_adapter, get_slm_health
+from mini_concierge.cli.core.slm_adapter import (
+    get_slm_adapter,
+    get_slm_health,
+    SLMUnavailableError,
+)
 
 app = typer.Typer(
     rich_markup_mode="rich",
@@ -21,8 +25,15 @@ def encode_cmd(
 ):
     """
     Encodes text into a normalized hypervector via miniSLM adapter.
+
+    Requires a loaded miniSLM backend; without one the command reports
+    UNAVAILABLE (exit 2) instead of fabricating a vector.
     """
-    adapter = get_slm_adapter()
+    try:
+        adapter = get_slm_adapter()
+    except SLMUnavailableError as e:
+        console.print(f"[bold red]UNAVAILABLE:[/bold red] {e}")
+        raise typer.Exit(code=2)
     res = adapter.encode(prompt, seed=seed)
     console.print(Panel(
         f"Prompt: [yellow]'{prompt}'[/yellow]\n"
@@ -42,8 +53,15 @@ def insert_cmd(
 ):
     """
     Encodes prompt and inserts record into miniSLM associative memory.
+
+    Requires a loaded miniSLM backend; without one the command reports
+    UNAVAILABLE (exit 2) instead of fabricating an insert.
     """
-    adapter = get_slm_adapter()
+    try:
+        adapter = get_slm_adapter()
+    except SLMUnavailableError as e:
+        console.print(f"[bold red]UNAVAILABLE:[/bold red] {e}")
+        raise typer.Exit(code=2)
     res = adapter.insert(record_id, prompt=prompt, metadata={"category": category})
     console.print(f"[bold green]SUCCESS:[/bold green] Record '{res['id']}' status=[yellow]{res['status']}[/yellow] in {res['meta']['durationMs']}ms")
 
@@ -55,8 +73,15 @@ def query_cmd(
 ):
     """
     Queries miniSLM associative memory for semantically matching records.
+
+    Requires a loaded miniSLM backend; without one the command reports
+    UNAVAILABLE (exit 2) instead of fabricating results.
     """
-    adapter = get_slm_adapter()
+    try:
+        adapter = get_slm_adapter()
+    except SLMUnavailableError as e:
+        console.print(f"[bold red]UNAVAILABLE:[/bold red] {e}")
+        raise typer.Exit(code=2)
     res = adapter.query(prompt=prompt, k=k, threshold=threshold)
     items = res["items"]
     console.print(f"[bold cyan]miniSLM Retrieval Results:[/bold cyan] Found {len(items)} items in {res['meta']['durationMs']}ms")
@@ -70,8 +95,8 @@ def health_cmd(
     """
     Inspects miniSLM adapter system health and corpus statistics.
 
-    v2.36.2 (A1): reports ``runtime=gemma3`` and the exact ``context_window``
-    matching the model file.
+    Reports the truthful backend state: ``status=unavailable`` when no model
+    backend is loaded (no fabricated ``runtime=gemma3`` claim).
     """
     health = get_slm_health(model_id=model_id)
     console.print(Panel(json.dumps(health, indent=2), title="miniSLM Health Status", border_style="magenta"))
@@ -83,14 +108,22 @@ def calibrate_cmd(
     vocab_version: str = typer.Option("1.0.0", "--vocab-version", "-v", help="Frozen vocabulary bundle version (A4)")
 ):
     """
-    Calibrates temperature, cosine thresholds, and activation parameters of the local miniSLM.
+    Emits a deterministic calibration hash binding the frozen vocabulary
+    bundle version and the zero-temperature/top_p=1 determinism pin.
 
-    v2.36.2 (A4): emits a deterministic calibration hash that includes the frozen
-    vocabulary bundle version, so a vocabulary change without a version bump
-    produces a different calibration signature.
+    This command hashes the calibration CONFIGURATION only: the recovered
+    miniSLM adapter contract exposes encode/insert/query (no weight-
+    calibration API), so no model weights are calibrated here. The status
+    line reports the actual backend state -- it never claims "no backend"
+    when one is loaded, and never claims weights were calibrated.
     """
     import hashlib
+    from mini_concierge.cli.core.slm_adapter import get_slm_health
     from mini_concierge.cli.core.tub_config import TubConfig
+
+    health = get_slm_health()
+    backend_loaded = health.get("status") == "available"
+    loaded_model = health.get("loaded_model") or "none"
 
     # Deterministic calibration signature binding the frozen vocab version and
     # the zero-temperature/top_p=1 determinism pin (A4/A5).
@@ -98,13 +131,21 @@ def calibrate_cmd(
     param_hash = hashlib.sha256(
         f"drift={target_drift};quant={quantization};vocab={vocab_version};temp=0;top_p=1".encode()
     ).hexdigest()
+    if backend_loaded:
+        status = (f"[bold yellow]Deterministic self-calibration (config hash only; "
+                  f"backend '{loaded_model}' loaded, but no weight-calibration API "
+                  f"exists in the recovered adapter contract -- no weights calibrated)[/bold yellow]")
+    else:
+        status = (f"[bold yellow]Deterministic self-calibration (config hash only; "
+                  f"no model backend loaded, no weights calibrated)[/bold yellow]")
     console.print(Panel(
         f"Target Drift Tolerance: [yellow]{target_drift}[/yellow]\n"
         f"Quantization Mode: [yellow]{quantization}[/yellow]\n"
         f"Vocabulary Bundle Version: [yellow]{vocab_version}[/yellow]\n"
+        f"Backend: [yellow]{'loaded (' + loaded_model + ')' if backend_loaded else 'none'}[/yellow]\n"
         f"Config Hash: [green]{config.config_hash()[:16]}[/green]\n"
         f"Calibration Hash: [green]{param_hash[:16]}[/green]\n"
-        f"Status: [bold green]CALIBRATED (Zero-Drift Certified, temp=0 / top_p=1)[/bold green]",
+        f"Status: {status}",
         title="miniSLM Self-Calibrate",
         border_style="green"
     ))

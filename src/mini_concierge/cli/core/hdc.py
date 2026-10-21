@@ -43,49 +43,99 @@ def get_merkle_proof(leaves: List[str], leaf_index: int) -> List[Dict[str, str]]
 
 import os
 import sys
+import threading
+
+# Registry of per-lock-path reentrancy state. flock(2) locks are bound to the
+# open file description, so a second open()+flock() of the same path from the
+# SAME thread would self-deadlock (this hung every record_execution call).
+# The RLock + holder tracking makes nested acquisition by the owning thread
+# reentrant while still serializing across threads and processes.
+_lock_registry: dict = {}
+_registry_guard = threading.Lock()
+
 
 class FileLock:
-    """A cross-platform file lock for concurrency control."""
+    """A cross-platform, reentrant file lock for concurrency control.
+
+    Reentrant for the owning thread: nested ``with FileLock(same_path)``
+    blocks share the outer OS-level lock instead of self-deadlocking.
+    """
     def __init__(self, file_path: Path):
         self.lock_path = file_path.with_suffix(file_path.suffix + ".lock")
+        key = str(self.lock_path)
+        with _registry_guard:
+            entry = _lock_registry.get(key)
+            if entry is None:
+                entry = {"rlock": threading.RLock(), "holder": None, "count": 0, "fd": None}
+                _lock_registry[key] = entry
+            self._entry = entry
         self.fd = None
 
     def __enter__(self):
-        self.fd = open(self.lock_path, "w")
-        if sys.platform == "win32":
-            import msvcrt
-            try:
-                msvcrt.locking(self.fd.fileno(), msvcrt.LK_LOCK, 1)
-            except Exception:
-                pass
-        else:
-            import fcntl
-            try:
-                fcntl.flock(self.fd, fcntl.LOCK_EX)
-            except Exception:
-                pass
+        entry = self._entry
+        entry["rlock"].acquire()
+        try:
+            if entry["holder"] != threading.get_ident():
+                # First acquisition by this thread: take the OS-level lock.
+                self.fd = open(self.lock_path, "w")
+                if sys.platform == "win32":
+                    import msvcrt
+                    try:
+                        msvcrt.locking(self.fd.fileno(), msvcrt.LK_LOCK, 1)
+                    except Exception:
+                        pass
+                else:
+                    import fcntl
+                    try:
+                        fcntl.flock(self.fd, fcntl.LOCK_EX)
+                    except Exception:
+                        pass
+                entry["holder"] = threading.get_ident()
+                entry["fd"] = self.fd
+            else:
+                # Reentrant acquisition: share the outer lock, do NOT flock
+                # again (a second flock on a new fd would self-deadlock).
+                self.fd = entry["fd"]
+            entry["count"] += 1
+        except Exception:
+            entry["rlock"].release()
+            raise
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.fd:
-            if sys.platform == "win32":
-                import msvcrt
+        entry = self._entry
+        try:
+            entry["count"] -= 1
+            if entry["count"] <= 0:
+                # Outermost release: drop the OS-level lock.
+                entry["count"] = 0
+                fd = entry["fd"]
+                if fd:
+                    if sys.platform == "win32":
+                        import msvcrt
+                        try:
+                            fd.seek(0)
+                            msvcrt.locking(fd.fileno(), msvcrt.LK_UNLCK, 1)
+                        except Exception:
+                            pass
+                    else:
+                        import fcntl
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_UN)
+                        except Exception:
+                            pass
+                    try:
+                        fd.close()
+                    except Exception:
+                        pass
+                entry["holder"] = None
+                entry["fd"] = None
                 try:
-                    self.fd.seek(0)
-                    msvcrt.locking(self.fd.fileno(), msvcrt.LK_UNLCK, 1)
+                    os.unlink(self.lock_path)
                 except Exception:
                     pass
-            else:
-                import fcntl
-                try:
-                    fcntl.flock(self.fd, fcntl.LOCK_UN)
-                except Exception:
-                    pass
-            self.fd.close()
-            try:
-                os.unlink(self.lock_path)
-            except Exception:
-                pass
+        finally:
+            entry["rlock"].release()
 
 
 class ChronologicalLedger:
@@ -156,62 +206,153 @@ class ChronologicalLedger:
                 current = hashlib.sha256(combined).hexdigest()
         return current
 
+    # ------------------------------------------------------------------
+    # Store authority: the federated block store (+ manifest) is canonical.
+    # The legacy single-file JSON is a read-only mirror kept for backward
+    # compatibility. It NEVER overwrites federated data: a legacy/federated
+    # mismatch is an explicit conflict (legacy quarantined + re-mirrored
+    # from federated), never a silent heal of federated blocks from legacy.
+    # ------------------------------------------------------------------
+
+    def _validate_block(self, block: Dict) -> None:
+        """Raise on a block whose stored hash does not recompute."""
+        if block.get("block_hash") != self._compute_block_hash(block):
+            raise ValueError(
+                f"HDC INTEGRITY FAULT: Block {block.get('block_index')} hash does not recompute."
+            )
+
+    def _validate_chain(self, chain: List[Dict]) -> None:
+        for i, block in enumerate(chain):
+            self._validate_block(block)
+            if i > 0 and block.get("prev_hash") != chain[i - 1].get("block_hash"):
+                raise ValueError(
+                    f"HDC INTEGRITY FAULT: Block {block.get('block_index')} prev_hash mismatch."
+                )
+
     def _migrate_legacy_to_federated(self):
+        """One-way bootstrap: legacy -> federated, only when no federated
+        blocks exist. The legacy chain is cryptographically validated first;
+        corrupt legacy data raises instead of being ingested or silently
+        dropped."""
+        with open(self.ledger_path, 'r', encoding='utf-8') as f:
+            chain = json.load(f)
+        if not isinstance(chain, list) or not chain:
+            raise ValueError("HDC INTEGRITY FAULT: legacy ledger is empty or not a list; refusing migration.")
+        self._validate_chain(chain)
+        # Clear old block files
+        for bf in self.blocks_dir.glob("block_*.json"):
+            try:
+                bf.unlink()
+            except Exception:
+                pass
+        for block in chain:
+            self._write_block(block)
+        last_block = chain[-1]
+        # Reconstruct frontier incrementally
+        frontier = []
+        for b in chain:
+            frontier = self._append_to_frontier(frontier, b["block_hash"])
+        self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
+
+    def _quarantine_legacy(self, reason: str) -> str:
+        """Move the conflicting legacy file aside as tamper evidence and log
+        the conflict. Returns the quarantine path."""
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        qpath = self.ledger_path.with_name(f"{self.ledger_path.stem}_CONFLICT_{stamp}.json")
         try:
-            with open(self.ledger_path, 'r', encoding='utf-8') as f:
-                chain = json.load(f)
-            # Clear old block files
-            for bf in self.blocks_dir.glob("block_*.json"):
-                try:
-                    bf.unlink()
-                except Exception:
-                    pass
-            for block in chain:
-                self._write_block(block)
-            if chain:
-                last_block = chain[-1]
-                # Reconstruct frontier incrementally
-                frontier = []
-                for b in chain:
-                    frontier = self._append_to_frontier(frontier, b["block_hash"])
-                self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
+            digest = hashlib.sha256(self.ledger_path.read_bytes()).hexdigest()
+        except Exception:
+            digest = "unreadable"
+        try:
+            os.replace(self.ledger_path, qpath)
+        except Exception:
+            qpath = self.ledger_path  # could not move; still record the conflict
+        conflicts_path = self.ledger_path.with_name(f"{self.ledger_path.stem}_conflicts.jsonl")
+        record = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "reason": reason,
+            "quarantined": str(qpath),
+            "legacySha256": digest,
+        }
+        try:
+            with open(conflicts_path, 'a', encoding='utf-8') as f:
+                f.write(json.dumps(record, sort_keys=True) + "\n")
         except Exception:
             pass
+        return str(qpath)
+
+    def _resync_legacy_from_federated(self, chain: List[Dict], reason: str) -> None:
+        """Explicit conflict handling: federated is authoritative; quarantine
+        the divergent legacy mirror and rewrite it from the federated chain."""
+        self._quarantine_legacy(reason)
+        self._write_legacy_json(chain)
+
+    def _chain_valid(self, chain: List[Dict]) -> bool:
+        """Non-raising validity probe: hashes recompute and prev_hash links hold."""
+        try:
+            self._validate_chain(chain)
+            return True
+        except Exception:
+            return False
 
     def _read_ledger(self) -> List[Dict]:
         with FileLock(self.manifest_path):
             block_files = sorted(self.blocks_dir.glob("block_*.json"))
-            
-            # If legacy ledger exists, verify if it differs from the federated blocks
-            if self.ledger_path.exists():
+
+            # Federated blocks are canonical. A divergent or unreadable legacy
+            # mirror is quarantined and re-mirrored from federated -- it never
+            # overwrites federated data. If the canonical federated store
+            # itself fails validation, fail closed: never heal it from legacy.
+            if self.ledger_path.exists() and block_files:
+                fed_chain = []
+                for bf in block_files:
+                    with open(bf, 'r', encoding='utf-8') as f:
+                        fed_chain.append(json.load(f))
                 try:
                     with open(self.ledger_path, 'r', encoding='utf-8') as f:
                         legacy_chain = json.load(f)
-                    
-                    mismatch = False
-                    if len(legacy_chain) != len(block_files):
-                        mismatch = True
-                    else:
-                        for i, block in enumerate(legacy_chain):
-                            # Load federated block for exact dictionary comparison
-                            with open(block_files[i], 'r', encoding='utf-8') as f_fb:
-                                fb_block = json.load(f_fb)
-                            if block != fb_block:
-                                mismatch = True
-                                break
-                    
-                    if mismatch:
-                        self._migrate_legacy_to_federated()
-                        block_files = sorted(self.blocks_dir.glob("block_*.json"))
+                    legacy_readable = isinstance(legacy_chain, list)
                 except Exception:
-                    pass
-                    
+                    legacy_chain = []
+                    legacy_readable = False
+
+                fed_ok = self._chain_valid(fed_chain)
+                leg_ok = legacy_readable and self._chain_valid(legacy_chain)
+
+                if fed_ok and not leg_ok:
+                    # Legacy mirror tampered/unreadable/stale: quarantine it and
+                    # re-mirror from the canonical federated chain.
+                    self._resync_legacy_from_federated(
+                        fed_chain,
+                        reason="legacy mirror failed validation against canonical federated blocks",
+                    )
+                elif leg_ok and not fed_ok:
+                    # Canonical store compromised: fail closed. Legacy is only
+                    # a mirror and must not become the authority by healing.
+                    raise PermissionError(
+                        "HDC INTEGRITY FAULT: canonical federated block store failed "
+                        "validation; refusing to heal from the legacy mirror."
+                    )
+                elif fed_ok and leg_ok and legacy_chain != fed_chain:
+                    if len(legacy_chain) < len(fed_chain) and legacy_chain == fed_chain[:len(legacy_chain)]:
+                        # Benign stale mirror (crash between federated write and
+                        # mirror sync): re-mirror without quarantine.
+                        self._write_legacy_json(fed_chain)
+                    else:
+                        # Genuine fork: both internally valid, different history.
+                        raise PermissionError(
+                            "HDC INTEGRITY FAULT: legacy mirror and federated blocks "
+                            "both validate but diverge (fork); refusing to reconcile silently."
+                        )
+                # else: both invalid -- surface via verify_chain's own checks;
+                # or identical -- nothing to do.
+
             if not block_files:
                 # Fallback to legacy if present
                 if self.ledger_path.exists():
                     self._migrate_legacy_to_federated()
                     block_files = sorted(self.blocks_dir.glob("block_*.json"))
-            
+
             chain = []
             for bf in block_files:
                 with open(bf, 'r', encoding='utf-8') as f:
@@ -256,6 +397,58 @@ class ChronologicalLedger:
         block_copy = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
         block_bytes = json.dumps(block_copy, sort_keys=True).encode('utf-8')
         return hashlib.sha256(block_bytes).hexdigest()
+
+    def record_event(self, event_type: str, metadata: Dict) -> Dict:
+        """Append a generic event block to the ledger with full hash-chain
+        and Merkle-root mechanics. Returns the committed block."""
+        with FileLock(self.manifest_path):
+            chain = self._read_ledger()
+            last_block = chain[-1]
+
+            new_block = {
+                "block_index": last_block["block_index"] + 1,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event_type": event_type,
+                "metadata": metadata,
+                "prev_hash": last_block["block_hash"],
+            }
+
+            # Compute block hash
+            new_block["block_hash"] = self._compute_block_hash(new_block)
+
+            # Read frontier from manifest
+            frontier = []
+            if self.manifest_path.exists():
+                try:
+                    with open(self.manifest_path, 'r', encoding='utf-8') as f:
+                        m = json.load(f)
+                    frontier = m.get("frontier", [])
+                except Exception:
+                    pass
+
+            # O(log N) Incremental update of the frontier
+            new_frontier = self._append_to_frontier(frontier, new_block["block_hash"])
+
+            # Compute Merkle Root incrementally from frontier
+            root = self._compute_frontier_root(new_frontier)
+
+            # Fallback check to ensure 100% cryptographic parity with build_merkle_tree
+            block_hashes = [b["block_hash"] for b in chain] + [new_block["block_hash"]]
+            full_tree_root, _ = build_merkle_tree(block_hashes)
+            if root != full_tree_root:
+                root = full_tree_root  # Ensure absolute parity
+
+            new_block["merkle_root"] = root
+
+            # Write to federated blocks and update manifest
+            self._write_block(new_block)
+            self._write_manifest(len(block_hashes), new_block["block_hash"], root, frontier=new_frontier)
+
+            # Sync to legacy JSON
+            chain.append(new_block)
+            self._write_legacy_json(chain)
+
+            return new_block
 
     def record_execution(self, tubz_path: str, drifts: Dict[str, str], event_log_hash: str | None = None, drift_points: list | None = None):
         """

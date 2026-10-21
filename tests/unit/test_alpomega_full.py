@@ -79,11 +79,24 @@ def test_interpreter_evaluation_and_hdc_math():
 
 
 def test_checkpoint_gates_approval_and_rejection():
-    # Approved nodes
+    # C0/C1 pass, but C2-C4 have no evaluation contract on this legacy path:
+    # the gate must NOT report APPROVED (fail-closed).
     dag_nodes = [{"id": "node_1", "action": "pack_publish", "dependencies": [], "status": "PENDING"}]
     report = CheckpointGate.run_gates(dag_nodes)
-    assert report["overall_status"] == "APPROVED"
+    assert report["overall_status"] == "GATES_INCOMPLETE"
     assert report["C0_Syntax"] is True
+    assert report["C1_Permissions"] is True
+    assert report["C2_StateSafety"] == "NOT_EVALUATED"
+    assert report["C3_LedgerReady"] == "NOT_EVALUATED"
+    assert report["C4_SealApproval"] == "NOT_EVALUATED"
+    # The deterministic heuristic is retained but drives no verdict.
+    assert isinstance(report["intent_coherence_heuristic"], float)
+    assert report["telemetry"] == []
+
+    # Empty DAG is a genuine C0 rejection.
+    report_empty = CheckpointGate.run_gates([])
+    assert report_empty["overall_status"] == "REJECTED_EMPTY_DAG"
+    assert report_empty["C0_Syntax"] is False
 
     # Policy Denied nodes
     policies = [{"action": "DENY", "target": "slash"}]

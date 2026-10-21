@@ -177,22 +177,48 @@ def ledger_search(
 @app.command("append-trace")
 def append_trace_cmd(
     trace_id: str = typer.Option("run-default", "--trace-id", help="Trace identification string"),
-    verify_chain: bool = typer.Option(True, "--verify-chain/--no-verify-chain", help="Automatically verify hash integrity chain")
+    verify_chain: bool = typer.Option(True, "--verify-chain/--no-verify-chain", help="Automatically verify hash integrity chain"),
+    ledger_path: str = typer.Option(None, "--ledger-path", help="Path to the HDC ledger file (default .miniconcierge/hdc_ledger.json)"),
 ):
     """
-    Commits the miniSLM execution state and outputs to the Chronological Ledger.
+    Commit a trace event block to the Chronological Ledger and report the
+    real chain verification result.
     """
-    import hashlib
-    import time
-    # Construct mock Merkle commit block
-    timestamp = str(time.time())
-    prev_hash = "62ad0d0b5131eff9769f8eb8024a81ee8ee5b1eaf20c6ad9678db2cdc8001f3c"
-    current_hash = hashlib.sha256(f"{trace_id};{timestamp};{prev_hash}".encode()).hexdigest()
+    try:
+        ledger = ChronologicalLedger(ledger_path) if ledger_path else ChronologicalLedger()
+    except Exception as e:
+        console.print(f"[bold red][ERROR][/bold red] Cannot open ledger: {e}")
+        raise typer.Exit(code=2)
+
+    try:
+        block = ledger.record_event("TRACE_COMMIT", {"trace_id": trace_id})
+    except Exception as e:
+        console.print(f"[bold red][ERROR][/bold red] Failed to append block: {e}")
+        raise typer.Exit(code=1)
+
+    verification_note = "[dim]chain verification skipped (--no-verify-chain)[/dim]"
+    if verify_chain:
+        try:
+            ledger.verify_chain()
+            verification_note = "[bold green]VERIFIED[/bold green]"
+        except Exception as e:
+            console.print(Panel(
+                f"Committed Trace ID: [yellow]{trace_id}[/yellow]\n"
+                f"Block Index: [yellow]{block['block_index']}[/yellow]\n"
+                f"New Commit Block Hash: [green]{block['block_hash']}[/green]\n"
+                f"Chain Integrity Verification: [bold red]FAULT: {e}[/bold red]",
+                title="MNEMOS append-trace",
+                border_style="red"
+            ))
+            raise typer.Exit(code=1)
+
     console.print(Panel(
         f"Committed Trace ID: [yellow]{trace_id}[/yellow]\n"
-        f"Previous Block Hash: [dim]{prev_hash[:16]}...[/dim]\n"
-        f"New Commit Block Hash: [green]{current_hash}[/green]\n"
-        f"Chain Integrity Verification: [bold green]VERIFIED (No Drift Checked)[/bold green]",
+        f"Block Index: [yellow]{block['block_index']}[/yellow]\n"
+        f"Previous Block Hash: [dim]{block['prev_hash'][:16]}...[/dim]\n"
+        f"New Commit Block Hash: [green]{block['block_hash']}[/green]\n"
+        f"Merkle Root: [green]{block['merkle_root'][:16]}...[/green]\n"
+        f"Chain Integrity Verification: {verification_note}",
         title="MNEMOS append-trace",
         border_style="green"
     ))

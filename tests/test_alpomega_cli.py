@@ -9,9 +9,14 @@ from mini_concierge.cli.main import app
 runner = CliRunner()
 
 def test_civ_chat_cli():
+    # MUSE-COMPLETION-001: the legacy CheckpointGate path evaluates only
+    # C0/C1 for real; C2-C4 are NOT_EVALUATED, so the plan is honestly
+    # GATES_INCOMPLETE and the command refuses to proceed (exit 1) --
+    # the old exit-0 assertion rested on a fabricated APPROVED.
     result = runner.invoke(app, ["civ", "chat", "⊙ pack_publish ⊙ ledger_verify"])
-    assert result.exit_code == 0
-    assert "DIGESTCAPSULE" in result.stdout or "Schema-Valid DAG Plan" in result.stdout
+    assert result.exit_code == 1
+    assert "GATES_INCOMPLETE" in result.output
+    assert "PLAN NOT APPROVED" in result.output
 
 
 def test_civ_parse_cli():

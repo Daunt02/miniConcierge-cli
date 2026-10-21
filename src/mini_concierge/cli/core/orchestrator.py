@@ -71,6 +71,7 @@ class ExecutorAgent:
             "web:search": self._handle_web_search,
             "web:fetch": self._handle_web_fetch,
             "web:extract": self._handle_web_extract,
+            "muse:echo": self._handle_muse_echo,
         }
 
     def execute_dag(
@@ -112,20 +113,25 @@ class ExecutorAgent:
                 try:
                     if self.dry_run:
                         result = {"mode": "DRY_RUN", "would_execute": action}
+                        node_status = "DRY_RUN"
                     else:
                         # Pass state_guard to handler for memory barrier checks
                         result = handler(node, state_guard)
+                        node_status = "COMPLETED"
 
+                    # NOTE: the state guard tracks phase ordering only (it has no
+                    # dry-run state); execution reality is recorded in the
+                    # log entry status ("DRY_RUN" vs "COMPLETED").
                     state_guard.transition_to(ExecutionState.NodeCompleted)
                     self.execution_log.append({
                         "node_id": node.nodeId,
                         "action": action,
-                        "status": "COMPLETED",
+                        "status": node_status,
                         "result": result,
                         "timestamp": datetime.now(timezone.utc).isoformat(),
                     })
                     if on_node_status_change:
-                        on_node_status_change(node.nodeId, "COMPLETED", result)
+                        on_node_status_change(node.nodeId, node_status, result)
                 except Exception as exc:
                     state_guard.transition_to(ExecutionState.NodeFailed)
                     self.execution_log.append({
@@ -153,7 +159,16 @@ class ExecutorAgent:
 
         from mini_concierge.cli.core.slm_adapter import get_slm_adapter
         adapter = get_slm_adapter()
-        res = adapter.insert(
+        insert = getattr(adapter, "insert", None)
+        if not callable(insert):
+            # The fallback adapter provides no persistent memory. Report the
+            # provider as unavailable instead of crashing on AttributeError
+            # or, worse, pretending the write succeeded.
+            raise RuntimeError(
+                f"memory:write UNAVAILABLE: the active SLM adapter "
+                f"({type(adapter).__name__}) provides no insert() capability."
+            )
+        res = insert(
             record_id=f"mem-{node.nodeId}",
             prompt=text,
             metadata={"pii_detected": pii_flags}
@@ -161,7 +176,7 @@ class ExecutorAgent:
         return {"status": "written", "record": res, "pii": pii_flags}
 
     def _handle_pack_hash(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
-        target = self.shared_context.get("target_dir", ".")
+        target = node.inputs.get("target_dir") or self.shared_context.get("target_dir", ".")
         geo_hash = generate_geometry_hash(target)
         self.shared_context["geometry_hash"] = geo_hash
         return {"geometry_hash": geo_hash, "target_dir": target}
@@ -267,8 +282,28 @@ class ExecutorAgent:
             "extracted_text_snippet": res.get("extracted_text", "")[:200]
         }
 
+    def _handle_muse_echo(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+        # Genuine echo: returns the node's inputs verbatim as the result.
+        # This is the documented contract of the sanctioned Muse compilation
+        # path (execution_surfaces._default_compile_dag): the node performs
+        # no tool dispatch; the request parameters travel in the inputs as
+        # hash-bound evidence and come back unchanged. Deterministic and
+        # honest -- it claims nothing beyond returning what it was given.
+        # It is registered ONLY for the exact action "muse:echo"; every
+        # other unregistered action still fails closed via _handle_generic.
+        return {"echo": dict(node.inputs)}
+
     def _handle_generic(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
-        return {"executed_action": node.action, "inputs": node.inputs}
+        # Fail closed: there is no honest "generic" execution. Previously this
+        # returned a no-op payload that the caller marked COMPLETED, so plans
+        # containing unimplemented actions (scrape:*, tubz:*, generic:run)
+        # verified as successful while doing nothing. Unknown actions now
+        # fail explicitly instead of fabricating success.
+        raise RuntimeError(
+            f"No handler registered for action '{node.action}' "
+            f"(node '{node.nodeId}'). Failing closed: register a concrete "
+            f"handler for this action or remove the node from the plan."
+        )
 
 
 class VerifierAgent:
@@ -356,17 +391,52 @@ class DAGExecutor:
         self.orchestrator = BoundedAgentOrchestrator(dry_run=dry_run)
 
     def load_capsule(self, capsule: Dict) -> Dict:
+        from mini_concierge.cli.core.dag_sealer import verify_capsule_signature
         governance = capsule.get("governance", {})
         status = governance.get("overall_status", "UNKNOWN")
         if status != "APPROVED":
             raise PermissionError(f"DIGESTCAPSULE status '{status}' != APPROVED.")
+        # The CLI previously printed "Capsule integrity verified" without
+        # checking anything. Verify the Ed25519 capsule signature for real;
+        # an unverifiable capsule is rejected, not executed.
+        try:
+            sig_ok = verify_capsule_signature(capsule)
+        except Exception as exc:
+            raise PermissionError(f"DIGESTCAPSULE signature verification raised: {exc}") from exc
+        if not sig_ok:
+            raise PermissionError("DIGESTCAPSULE signature INVALID: capsule integrity not verified.")
         return capsule
 
     def execute_plan(self, capsule: Dict, context: Dict[str, Any] = None) -> List[Dict]:
-        """S2-05 class E -- DEPRECATED (see DAGExecutor docstring)."""
-        intent = capsule.get("intent", "generic:run")
-        res = self.orchestrator.run_workflow(intent, context=context)
-        return res["execution_log"]
+        """S2-05 class E -- DEPRECATED (see DAGExecutor docstring).
+
+        Executes the SEALED DAG carried by the capsule
+        (``capsule['dag_details']['nodes']``). A capsule with no sealed plan
+        is rejected -- the executor never recompiles free-text intent as a
+        substitute for the sealed DAG.
+        """
+        from mini_concierge.cli.core.dag_ir import ExecutionDag
+
+        dag_details = capsule.get("dag_details") or {}
+        nodes = dag_details.get("nodes")
+        if not nodes:
+            raise ValueError(
+                "execute_plan requires a sealed DAG (capsule['dag_details']['nodes']); "
+                "this capsule carries no sealed plan. Refusing to recompile "
+                "free-text intent in place of the sealed DAG."
+            )
+        dag = ExecutionDag.model_validate({
+            "dagId": capsule.get("dagId", "sealed"),
+            "nodes": nodes,
+            "edges": dag_details.get("edges", []),
+            "intentHash": capsule.get("intentHash", ""),
+        })
+        state_guard = ExecutionStateGuard(ExecutionState.IntentReceived)
+        # Legal phase walk (ordering only): the sealed DAG is already compiled,
+        # so walk the compile phases explicitly before execution.
+        state_guard.transition_to(ExecutionState.CompilingDAG)
+        state_guard.transition_to(ExecutionState.DAGCompiled)
+        return self.orchestrator.executor.execute_dag(dag, state_guard, context=context)
 
 
 # S2-05: class-E (deprecated/legacy) ungoverned surfaces. The Muse adapter
