@@ -33,17 +33,28 @@ from rich.table import Table
 from mini_concierge.adapter_registry import get_adapter
 from mini_concierge.cli.core import crypto as _crypto
 from mini_concierge.cli.core.event_log import EventLog, EventType
-from mini_concierge.mvp.admission import AdmissionDecision, AdmissionRecord, admit
-from mini_concierge.mvp.grants import GrantLedger, _env_keys, issue_grant
-from mini_concierge.mvp.idempotency import IdempotencyStore
-from mini_concierge.mvp.invoke import UnadmittedInvocation, invoke_admitted
-from mini_concierge.mvp.mission import MissionState, MissionStore, create_mission
-from mini_concierge.mvp.miniqueue import AuthorizationRecord, QueueEntry
-from mini_concierge.mvp.miniqueue.service import MiniQueue as MiniQueueService
-from mini_concierge.mvp.plan import emit_plan
-from mini_concierge.mvp.reference import run_reference_mission
-from mini_concierge.mvp.review import close_mission, get_review
-from mini_concierge.mvp.verify import verify_evidence
+from mini_concierge.kernel import (
+    AdmissionDecision,
+    AdmissionRecord,
+    admit,
+    GrantLedger,
+    issue_grant,
+    IdempotencyStore,
+    UnadmittedInvocation,
+    invoke_admitted,
+    MissionState,
+    MissionStore,
+    create_mission,
+    AuthorizationRecord,
+    QueueEntry,
+    MiniQueue as MiniQueueService,
+    emit_plan,
+    run_reference_mission,
+    close_mission,
+    get_review,
+    verify_evidence,
+)
+from mini_concierge.kernel import env_keys as _env_keys
 
 app = typer.Typer(help="MVP reference-mission operator path (Mission 02 UI/CLI slice)")
 console = Console()
