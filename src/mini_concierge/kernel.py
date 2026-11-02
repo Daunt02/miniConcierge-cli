@@ -192,6 +192,31 @@ from mini_concierge.mvp.miniforge import (
     verify_forge_receipt_signature,
 )
 
+# --- X08: governed git operations (miniGit) ---
+# NOTE: `mini_concierge.mvp.minigit` (governed contracts, this slice) is
+# distinct from `mini_concierge.cli.core.minigit` (the rebased authority).
+from mini_concierge.adapters.git_adapter import MiniGitAdapter
+from mini_concierge.mvp.minigit import (
+    GIT_SCOPE_PREFIX,
+    MUTATING_CAPABILITIES as GIT_MUTATING_CAPABILITIES,
+    READ_ONLY_CAPABILITIES as GIT_READ_ONLY_CAPABILITIES,
+    GitAccessDenied,
+    GitCapabilityMismatch,
+    GitOperationFailed,
+    GitScopeMismatch,
+    ProvenanceReceipt,
+    bind_git_operation,
+    git_scope,
+    git_receipts_from_log,
+    derive_idempotency_key as git_derive_idempotency_key,
+    execute_git_operation,
+    observe_git_state,
+    record_git_effect,
+    resolve_repo as git_resolve_repo,
+    verify_git_receipt_signature,
+    verify_provenance_integrity,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -277,6 +302,17 @@ __all__ = [
     "ForgeReceipt", "verify_forge_receipt_signature", "verify_forge_integrity",
     "forge_content_hash", "forge_derive_idempotency_key",
     "record_forge_effect", "forge_receipts_from_log",
+    # X08: governed git operations (miniGit) — proven this slice only
+    "MiniGitAdapter",
+    "GIT_SCOPE_PREFIX", "git_scope", "git_resolve_repo",
+    "GIT_MUTATING_CAPABILITIES", "GIT_READ_ONLY_CAPABILITIES",
+    "GitAccessDenied", "GitScopeMismatch", "GitCapabilityMismatch",
+    "GitOperationFailed",
+    "bind_git_operation", "execute_git_operation", "observe_git_state",
+    "ProvenanceReceipt", "verify_git_receipt_signature",
+    "verify_provenance_integrity",
+    "git_derive_idempotency_key",
+    "record_git_effect", "git_receipts_from_log",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7

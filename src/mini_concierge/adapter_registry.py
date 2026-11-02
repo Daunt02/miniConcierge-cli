@@ -15,6 +15,7 @@ from .adapters.test_adapter import TestAdapter
 from .adapters.data_adapter import DataAdapter
 from .adapters.build_adapter import BuildAdapter
 from .adapters.forge_adapter import MiniForgeAdapter
+from .adapters.git_adapter import MiniGitAdapter
 
 # Registry mapping a short identifier to the adapter class.
 _registry: Dict[str, Type] = {
@@ -22,6 +23,7 @@ _registry: Dict[str, Type] = {
     "data_adapter": DataAdapter,  # MVP-X05 (miniData): deterministic governed data operations
     "build_adapter": BuildAdapter,  # MVP-X06 (miniBuild): governed build operations
     "forge_adapter": MiniForgeAdapter,  # MVP-X07 (miniForge): governed forge operations (real forging)
+    "git_adapter": MiniGitAdapter,  # MVP-X08 (miniGit): governed git operations (real authority)
     # Future adapters can be added here, e.g., "mqtt_adapter": MqttAdapter,
     # NOTE (ruled Q-X05-1, 2026-10-15): sql_adapter retired — non-AdapterBase
     # print stub; DataAdapter is the governed data vehicle.

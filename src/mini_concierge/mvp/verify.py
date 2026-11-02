@@ -179,6 +179,41 @@ def _check_forge_integrity(
     }
 
 
+def _check_provenance_integrity(
+    git_receipts: list[dict[str, Any]],
+    public_key_pem: Optional[str] = None,
+    *,
+    ledger_path: Optional[str] = None,
+    authority_receipts: Optional[list[dict[str, Any]]] = None,
+) -> dict[str, Any]:
+    """X08 (miniGit): provenance integrity of git-operation receipts.
+
+    Local import keeps verify.py decoupled from minigit at import time.
+    Each receipt is verified WITH execution binding (R2, Q-A form (a)
+    BIND): its Ed25519 signature must verify and its
+    `authority_receipt_hash` must hash-match a receipt the authority
+    actually emitted into the configured receipt source (``ledger_path``
+    — the governed seam's MiniGitLedger — and/or ``authority_receipts``),
+    in terminal VERIFIED state, whose post-state HEAD equals the claimed
+    commit SHA. With NO receipt source configured the check FAILS:
+    a provenance claim cannot verify on signature + existence alone.
+    """
+    from .minigit import verify_provenance_integrity
+
+    results = [
+        verify_provenance_integrity(
+            r, public_key_pem,
+            ledger_path=ledger_path, authority_receipts=authority_receipts,
+        )
+        for r in git_receipts
+    ]
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -199,6 +234,9 @@ def verify_evidence(
     build_sources: Optional[dict[str, str]] = None,
     forge_receipts: Optional[list[dict[str, Any]]] = None,
     forge_artifacts: Optional[dict[str, bytes]] = None,
+    git_receipts: Optional[list[dict[str, Any]]] = None,
+    git_ledger_path: Optional[str] = None,
+    git_authority_receipts: Optional[list[dict[str, Any]]] = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
@@ -215,6 +253,14 @@ def verify_evidence(
     ``forge_integrity`` check recomputes each receipt's output hash
     against the artifact's forged bytes (``forge_artifacts`` maps
     artifact_id -> bytes).
+
+    X08 (miniGit): when ``git_receipts`` is provided, an eighth
+    ``provenance_integrity`` check verifies each receipt WITH execution
+    binding (R2): signature + hash-match against a receipt the authority
+    actually emitted into the configured receipt source —
+    ``git_ledger_path`` (the governed seam's MiniGitLedger) and/or
+    ``git_authority_receipts``. With no source configured the check
+    fails closed: provenance never verifies on existence alone.
 
     All optional checks are omitted by default — existing callers see
     byte-identical behavior (exactly the four §6 checks).
@@ -233,6 +279,11 @@ def verify_evidence(
         checks["build_integrity"] = _check_build_integrity(build_receipts, build_sources)
     if forge_receipts is not None:
         checks["forge_integrity"] = _check_forge_integrity(forge_receipts, forge_artifacts)
+    if git_receipts is not None:
+        checks["provenance_integrity"] = _check_provenance_integrity(
+            git_receipts, grant_public_key_pem,
+            ledger_path=git_ledger_path, authority_receipts=git_authority_receipts,
+        )
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
