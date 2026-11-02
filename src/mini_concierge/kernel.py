@@ -134,6 +134,25 @@ from mini_concierge.mvp.invoke import (
 from mini_concierge.adapters.test_adapter import TestAdapter
 from mini_concierge.adapter_registry import get_adapter
 
+# --- X05: governed data-access contracts (miniData) ---
+from mini_concierge.adapters.data_adapter import DataAdapter
+from mini_concierge.mvp.minidata import (
+    DATA_SCOPE_PREFIX,
+    DataAccessDenied,
+    DataCapabilityMismatch,
+    DataReceipt,
+    DataScopeMismatch,
+    bind_data_operation,
+    content_hash,
+    data_scope,
+    data_receipts_from_log,
+    derive_idempotency_key,
+    execute_data_operation,
+    record_data_effect,
+    verify_data_integrity,
+    verify_data_receipt_signature,
+)
+
 # --- C6: idempotency + recovery ---
 from mini_concierge.mvp.idempotency import (
     IdempotencyStore,
@@ -194,6 +213,14 @@ __all__ = [
     "invoke_admitted", "UnadmittedInvocation", "DualControlHalt",
     # C5c
     "TestAdapter", "get_adapter",
+    # X05: governed data-access contracts (miniData) — proven this slice only
+    "DataAdapter",
+    "DATA_SCOPE_PREFIX", "data_scope",
+    "DataAccessDenied", "DataScopeMismatch", "DataCapabilityMismatch",
+    "bind_data_operation", "execute_data_operation",
+    "DataReceipt", "verify_data_receipt_signature", "verify_data_integrity",
+    "content_hash", "derive_idempotency_key", "record_data_effect",
+    "data_receipts_from_log",
     # C6
     "IdempotencyStore", "duplicate_rejection_receipt", "recovery_scan",
     # C7

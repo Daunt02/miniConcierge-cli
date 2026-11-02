@@ -34,7 +34,7 @@ class VerificationReport(BaseModel):
     run_id: str = Field(..., min_length=1)
     mission_id: str = Field(..., min_length=1)
     checks: dict[str, dict[str, Any]] = Field(
-        ..., description="outcome / receipt_integrity / authz_context / audit_continuity"
+        ..., description="outcome / receipt_integrity / authz_context / audit_continuity (+ data_integrity when data receipts are provided)"
     )
     all_ok: bool
     verified_at: str = Field(default_factory=_utcnow)
@@ -104,6 +104,25 @@ def _check_audit_continuity(event_log: EventLog, expected_run_hash: Optional[str
     }
 
 
+def _check_data_integrity(data_receipts: list[dict[str, Any]], data_adapter: Any) -> dict[str, Any]:
+    """X05 (miniData): content-hash integrity of data-operation receipts.
+
+    Local import keeps verify.py decoupled from minidata at import time.
+    Each receipt's content hash is recomputed from the live adapter store
+    (delete receipts verify by tombstone absence).
+    """
+    from .minidata import verify_data_integrity
+
+    if data_adapter is None:
+        return {"ok": False, "detail": "data receipts provided without a data adapter to verify against"}
+    results = [verify_data_integrity(r, data_adapter) for r in data_receipts]
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -118,8 +137,16 @@ def verify_evidence(
     grant_public_key_pem: Optional[str] = None,
     admission_public_key_pem: Optional[str] = None,
     signer_key_pem: Optional[str] = None,
+    data_receipts: Optional[list[dict[str, Any]]] = None,
+    data_adapter: Any = None,
 ) -> VerificationReport:
-    """Run the four §6 checks and emit a signed verification receipt."""
+    """Run the four §6 checks and emit a signed verification receipt.
+
+    X05 (miniData): when ``data_receipts`` is provided, a fifth
+    ``data_integrity`` check recomputes each receipt's content hash against
+    the live ``data_adapter`` store. Omitted by default — existing callers
+    see byte-identical behavior (exactly four checks).
+    """
     checks = {
         "outcome": _check_outcome(outcome),
         "receipt_integrity": _check_receipt_integrity(queue, grant_ledger, grant_id, grant_public_key_pem),
@@ -128,6 +155,8 @@ def verify_evidence(
         ),
         "audit_continuity": _check_audit_continuity(event_log, expected_run_hash),
     }
+    if data_receipts is not None:
+        checks["data_integrity"] = _check_data_integrity(data_receipts, data_adapter)
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
