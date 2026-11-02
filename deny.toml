@@ -1,25 +1,18 @@
 [advisories]
 # The advisory database URL
-db-urls = ["https://github.com/rustsec/advisory-db/raw/main/advisory-db.toml"]
-# How to handle crates with security vulnerabilities
-vulnerability = "deny"
-# How to handle unmaintained crates
-unmaintained = "warn"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# Scope of unmaintained-advisory checks. cargo-deny >= 0.19 removed the warn
+# level for this field; "none" preserves this config's original non-blocking
+# posture (unmaintained advisories are skipped instead of failing the check).
+unmaintained = "none"
 # How to handle crates that have been yanked from crates.io
 yanked = "warn"
-# A list of advisory IDs to ignore. Note that this should only be used for
-# security issues that have been manually reviewed
-notice = "warn"
-# A list of patterns for crates which will be allowed even if they have a security vulnerability
-allow = []
-# Lint level for security issues on the advisory database
-deny = []
-# Lint level used when no advisory applies
-default = "warn"
+# NOTE (cargo-deny >= 0.19 schema): the `vulnerability`, `notice`, `allow`,
+# `deny`, and `default` fields were removed upstream — vulnerability, unsound,
+# and notice advisories now always emit errors. Per-advisory exceptions belong
+# in `ignore`.
 
 [licenses]
-# How to handle crates which do not have a detectable license
-unlicensed = "deny"
 # List of explicitly allowed licenses
 allow = [
     "MIT",
@@ -28,26 +21,15 @@ allow = [
     "ISC",
     "Unicode-DFS-2016",
 ]
-# List of explicitly denied licenses
-deny = []
-# Lint level used when no other predicates are matched
-copyleft = "warn"
-# Blanket approval or denial for OSI-approved or FSF Free/Libre licenses
-allow-osi-fsf-free = "both"
-# Lint level used when no other predicates are matched
-default = "deny"
 # The confidence threshold for detecting a license from license text.
 confidence-threshold = 0.8
+# NOTE (cargo-deny >= 0.19 schema): `unlicensed`, `deny`, `copyleft`,
+# `allow-osi-fsf-free`, and `default` were removed upstream — all licenses are
+# now denied unless explicitly allowed, which matches this config's intent.
 
 [bans]
 # Lint level for when multiple versions of the same crate are detected
 multiple-versions = "warn"
-# Lint level used when a crate marked with 'publish = false' is detected
-publish = "warn"
-# Lint level used for crates which have been marked as 'deprecated'
-deprecated = "warn"
-# Lint level used for crates which have been marked as 'unmaintained'
-unmaintained = "warn"
 # The graph highlighting used when creating dotgraphs
 highlight = "all"
 # List of explicitly allowed duplicate crates
@@ -58,6 +40,8 @@ deny = []
 skip = []
 # Similarly named crates that are allowed to coexist
 skip-tree = []
+# NOTE (cargo-deny >= 0.19 schema): `publish`, `deprecated`, and `unmaintained`
+# were removed from the bans section upstream.
 
 [sources]
 # Lint level for what to happen when a crate from a crate registry that is not in the allow list is detected
