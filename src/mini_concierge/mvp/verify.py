@@ -151,6 +151,34 @@ def _check_build_integrity(
     }
 
 
+def _check_forge_integrity(
+    forge_receipts: list[dict[str, Any]], forge_artifacts: dict[str, bytes] | None
+) -> dict[str, Any]:
+    """X07 (miniForge): content-hash integrity of forge-operation receipts.
+
+    Local import keeps verify.py decoupled from miniforge at import time.
+    Each receipt's output hash is recomputed from the artifact's forged
+    bytes (tampered bytes after forging fail verification).
+    ``forge_artifacts`` maps receipt artifact_id -> forged bytes.
+    """
+    from .miniforge import verify_forge_integrity
+
+    if not forge_artifacts:
+        return {"ok": False, "detail": "forge receipts provided without artifacts to verify against"}
+    results = []
+    for r in forge_receipts:
+        data = forge_artifacts.get(r.get("artifact_id", ""))
+        if data is None:
+            results.append({"ok": False, "detail": f"no forged bytes for artifact {r.get('artifact_id')!r}"})
+        else:
+            results.append(verify_forge_integrity(r, data))
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -169,18 +197,27 @@ def verify_evidence(
     data_adapter: Any = None,
     build_receipts: Optional[list[dict[str, Any]]] = None,
     build_sources: Optional[dict[str, str]] = None,
+    forge_receipts: Optional[list[dict[str, Any]]] = None,
+    forge_artifacts: Optional[dict[str, bytes]] = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
     X05 (miniData): when ``data_receipts`` is provided, a fifth
     ``data_integrity`` check recomputes each receipt's content hash against
-    the live ``data_adapter`` store. Omitted by default — existing callers
-    see byte-identical behavior (exactly four checks).
+    the live ``data_adapter`` store.
 
     X06 (miniBuild): when ``build_receipts`` is provided, a sixth
     ``build_integrity`` check recomputes each receipt's geometry hash
     against its target's live source tree (``build_sources`` maps
-    target -> source dir). Omitted by default.
+    target -> source dir).
+
+    X07 (miniForge): when ``forge_receipts`` is provided, a seventh
+    ``forge_integrity`` check recomputes each receipt's output hash
+    against the artifact's forged bytes (``forge_artifacts`` maps
+    artifact_id -> bytes).
+
+    All optional checks are omitted by default — existing callers see
+    byte-identical behavior (exactly the four §6 checks).
     """
     checks = {
         "outcome": _check_outcome(outcome),
@@ -194,6 +231,8 @@ def verify_evidence(
         checks["data_integrity"] = _check_data_integrity(data_receipts, data_adapter)
     if build_receipts is not None:
         checks["build_integrity"] = _check_build_integrity(build_receipts, build_sources)
+    if forge_receipts is not None:
+        checks["forge_integrity"] = _check_forge_integrity(forge_receipts, forge_artifacts)
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
