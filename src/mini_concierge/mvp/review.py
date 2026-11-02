@@ -1,7 +1,7 @@
 """Operator review/close — backend functions (Mission 02 / C8).
 
 The §6 "Review and close" step as backend functions over the mission store:
-the operator inspects outcome, provenance, failures, and remaining work,
+the operator inspects outcome, refs, failures, and remaining work,
 then operator-signed close transitions the lifecycle. CLI commands are
 deferred (UI/CLI exposure is a separate follow-on authorization).
 """
@@ -35,7 +35,7 @@ _REMAINING_WORK: dict[MissionState, list[str]] = {
 
 
 def get_review(mission_id: str, store: MissionStore) -> dict[str, Any]:
-    """Operator review surface: outcome, provenance, failures, remaining work."""
+    """Operator review surface: outcome, refs, failures, remaining work."""
     rec = store.get(mission_id)
     failures = [
         h for h in rec.history
@@ -53,7 +53,7 @@ def get_review(mission_id: str, store: MissionStore) -> dict[str, Any]:
         "title": rec.title,
         "state": rec.state.value,
         "outcome": outcome,
-        "provenance": {
+        "refs": {
             "plan_ref": rec.refs.get("plan_ref"),
             "grant_refs": rec.refs.get("grant_refs", []),
             "admission_refs": rec.refs.get("admission_refs", []),

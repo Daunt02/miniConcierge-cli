@@ -33,7 +33,7 @@ def test_get_review_structure(tmp_path):
     assert review["mission_id"] == rec.mission_id
     assert review["state"] == "VERIFIED"
     assert review["outcome"] == "verified (ref: VER-1)"
-    assert review["provenance"]["grant_refs"] == ["GRANT-1"]
+    assert review["refs"]["grant_refs"] == ["GRANT-1"]
     assert review["failures"] == []
     assert review["remaining_work"] == ["review and close"]
 

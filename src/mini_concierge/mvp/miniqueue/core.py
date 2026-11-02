@@ -113,6 +113,10 @@ class QueueEntry:
     capability: Optional[str] = None  # subsystem capability this work item invokes
     payload: dict = field(default_factory=dict)  # input payload for the capability
     expires_at: Optional[str] = None  # ISO-8601 work-item deadline; null => no deadline
+    # X03 (miniQueue consolidation) additive fields. Optional with defaults:
+    # entries persisted without these fields load unchanged.
+    handoff: Optional[dict] = None  # ExecutionHandoff dict (slice-2 brief #1); null => none issued
+    forked_from: Optional[str] = None  # entry_id this entry was forked from on requeue; null => original
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -160,10 +160,21 @@ def run_reference_mission(
         expires_at=grant.not_after,
         source=f"grant:{grant.grant_id} admission:{admission.admission_id}",
     )
-    queue.authorize_entry(entry.entry_id, auth_record, actor="mvp-runner", now=now)
-    claimed = queue.claim_next("mvp-runner", auth_record, now=now)
+    queue.authorize_entry(entry.entry_id, auth_record, actor="mvp-runner", now=now,
+                          grant_ledger=grant_ledger, grant_public_key_pem=public_key_pem,
+                          signer_key_pem=private_key_pem)
+    # X03 / R-2: claim re-validates the grant against the LIVE ledger.
+    claimed = queue.claim_next("mvp-runner", auth_record, now=now,
+                               grant_ledger=grant_ledger,
+                               grant_public_key_pem=public_key_pem,
+                               signer_key_pem=private_key_pem)
     assert claimed is not None and claimed.entry_id == entry.entry_id
-    queue.transition(entry.entry_id, "EXECUTING", "mvp-runner", reason="invoking test adapter")
+    # X03 / slice-2 brief #1: bounded execution context; EXECUTING requires it.
+    handoff = queue.issue_handoff(entry.entry_id, "mvp-runner", auth_record, now=now,
+                                  grant_ledger=grant_ledger,
+                                  grant_public_key_pem=public_key_pem,
+                                  signer_key_pem=private_key_pem)
+    queue.begin_execution(entry.entry_id, handoff, "mvp-runner", now=now)
     log(EventType.TOOL_CALL.value, "mvp-runner",
         {"step": "schedule+execute", "entry_id": entry.entry_id, "capability": capability})
 
@@ -199,6 +210,9 @@ def run_reference_mission(
             "capability": capability,
             "grant_id": grant.grant_id,
             "admission_id": admission.admission_id,
+            # X03 / brief #3: the receipt closes the chain (handoff + grant + holder).
+            "handoff_id": handoff["handoff_id"],
+            "holder": "mvp-runner",
             "outcome": outcome_payload,
             "issued_at": _utcnow().isoformat(),
             "issuer": "miniConcierge-backend",
@@ -231,7 +245,8 @@ def run_reference_mission(
         raise RuntimeError(f"reference mission verification failed: {report.checks}")
     queue.verify_entry(entry.entry_id, "miniConcierge-verify",
                        verification=f"verify_evidence {report.verification_id} all_ok")
-    queue.receipt_entry(entry.entry_id, "miniConcierge-verify", receipt_ref=receipt["receipt_id"])
+    queue.receipt_entry(entry.entry_id, "miniConcierge-verify", receipt_ref=receipt["receipt_id"],
+                        receipt=receipt)
     mission_store.transition(mission.mission_id, MissionState.VERIFIED, "miniConcierge-verify",
                              reason=f"verify_evidence {report.verification_id} all_ok")
     mission.refs["verification_ref"] = report.verification_id
