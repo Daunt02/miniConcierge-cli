@@ -34,6 +34,16 @@ Determinism honesty: forged artifacts are CONTENT-HASH verifiable.
 Determinism of the BYTES themselves is guaranteed only for forge
 adapters declaring `determinism="deterministic"` (enforced at the
 adapter); nondeterministic adapters are refused.
+
+Mission linkage (X12): every governed forge operation must carry
+`mission_id` / `node_id` in its payload. `execute_forge_operation`
+validates presence fail-fast (`ForgeLinkageMissing`) before the adapter
+ever runs; the adapter binds both onto the forge `ArtifactSpec`, which
+the hardened forge engine admits fail-closed (`ENVELOPE_INCOMPLETE`
+when absent). `mission_id` is the authorizing mission (the MVP's own
+concept: the queue entry's `mission_id`, or the operator's current
+mission). `node_id` is caller-supplied; the recommended convention is
+the executing queue `slice_id` — documented, not defaulted.
 """
 
 from __future__ import annotations
@@ -82,6 +92,17 @@ class ForgeCapabilityMismatch(ForgeAccessDenied):
     """The invoked capability does not match the admitted capability."""
 
 
+class ForgeLinkageMissing(ForgeAccessDenied):
+    """The payload lacks the mission linkage the governed forge path requires.
+
+    X12: `mission_id` / `node_id` must be present and non-empty in the
+    payload. This fails fast at the MVP seam so callers get the MVP's
+    typed signal instead of the forge engine's `ENVELOPE_INCOMPLETE`
+    (which would fire later, inside the engine's contract admission).
+    Zero side effects on denial, like every `ForgeAccessDenied`.
+    """
+
+
 def forge_scope(artifact_id: str) -> str:
     """Canonical scope string for a forged artifact: ``forge:<artifact_id>``."""
     if not isinstance(artifact_id, str) or not artifact_id:
@@ -124,6 +145,37 @@ def bind_forge_operation(
             f"(scope {expected!r}), admitted scope {admission.scope!r}"
         )
     return artifact_id
+
+
+def _validate_mission_linkage(payload: dict[str, Any]) -> tuple[str, str]:
+    """Fail fast when the payload lacks mission linkage (X12).
+
+    Returns `(mission_id, node_id)`. Raises `ForgeLinkageMissing` on any
+    absence — the governed path never forwards an unlinked spec to the
+    forge engine.
+
+    Convention (per miniJudge J2, mapping confirmed by his ruling):
+    `mission_id` is the authorizing mission — the MVP's own concept, as
+    carried by the queue entry (`QueueEntry.mission_id`, X03) or the
+    operator's current mission. `node_id` is caller-supplied; the
+    recommended convention is the executing queue `slice_id`. The mapping
+    is DOCUMENTED, not defaulted — the caller must supply both values
+    explicitly; silently deriving `node_id` would be gap-filling.
+    """
+    mission_id = payload.get("mission_id")
+    if not isinstance(mission_id, str) or not mission_id:
+        raise ForgeLinkageMissing(
+            "forge operation payload missing non-empty 'mission_id' "
+            "(mission linkage required: thread the authorizing mission's id)"
+        )
+    node_id = payload.get("node_id")
+    if not isinstance(node_id, str) or not node_id:
+        raise ForgeLinkageMissing(
+            "forge operation payload missing non-empty 'node_id' "
+            "(mission linkage required: caller-supplied; recommended "
+            "convention is the executing queue slice_id)"
+        )
+    return mission_id, node_id
 
 
 def content_hash(
@@ -322,12 +374,19 @@ def _preflight_resolve_forge_adapter(payload: dict[str, Any]) -> None:
     check. The adapter's in-execution checks remain as defense in depth.
     Payloads without a `forge_adapter_id` skip the pre-flight — the adapter
     raises its own error for those, as before.
+
+    FP20 completion (item C-1): the resolver's signature is the X13 form
+    `(forge_adapter_id, factory)` — the pre-flight builds the factory via
+    the real `create_default_forge()` and passes it through, exactly as
+    the resolver's own X07 form built it internally; the registry read is
+    the same object and the refusal messages stay single-sourced.
     """
     forge_adapter_id = payload.get("forge_adapter_id")
     if isinstance(forge_adapter_id, str) and forge_adapter_id:
         from mini_concierge.adapters.forge_adapter import _resolve_forge_adapter
+        from mini_concierge.forge import create_default_forge
 
-        _resolve_forge_adapter(forge_adapter_id)
+        _resolve_forge_adapter(forge_adapter_id, create_default_forge())
 
 
 def execute_forge_operation(
@@ -346,7 +405,8 @@ def execute_forge_operation(
 ) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
     """The governed forge-operation path.
 
-    bind (access control) → adapter pre-flight resolution (FP20 DRIFT-1:
+    bind (access control) → mission-linkage validation (fail fast, X12) →
+    adapter pre-flight resolution (FP20 DRIFT-1:
     unknown / nondeterministic forge adapters refuse here, at the seam) →
     idempotency → `invoke_admitted` (admission
     re-checked at invoke, C5b) → signed content-hashed receipt → ledgered
@@ -357,6 +417,7 @@ def execute_forge_operation(
     cases the adapter never executes.
     """
     artifact_id = bind_forge_operation(admission, capability_id, payload)
+    _validate_mission_linkage(payload)
     _preflight_resolve_forge_adapter(payload)
 
     idem_key = derive_idempotency_key(capability_id, payload)

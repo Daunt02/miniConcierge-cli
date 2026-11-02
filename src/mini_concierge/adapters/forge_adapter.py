@@ -35,10 +35,20 @@ from typing import Any, Dict
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 
 
+class ForgeCapabilityRegistryUnavailable(Exception):
+    """K5 fail-closed: the hardened forge contract is present but no REAL
+    capability registry is honestly available from `create_default_forge()`.
+
+    A fabricated registry would make the fail-closed admission gates
+    decorative — the refusal is the correct outcome. Never caught and
+    replaced with a hand-built context."""
+
+
 def _forge_schema() -> Dict[str, Any]:
     return {
         "type": "object",
-        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version"],
+        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version",
+                     "mission_id", "node_id"],
         "properties": {
             "artifact_id": {"type": "string"},
             "forge_adapter_id": {"type": "string"},
@@ -47,6 +57,13 @@ def _forge_schema() -> Dict[str, Any]:
             "version": {"type": "string"},
             "source": {"type": "object"},
             "config": {"type": "object"},
+            # X12 mission linkage: the governed forge path requires both.
+            # mission_id: the authorizing mission (MVP: queue entry
+            # mission_id, or the operator's current mission).
+            # node_id: caller-supplied; recommended convention is the
+            # executing queue slice_id (documented, not defaulted).
+            "mission_id": {"type": "string"},
+            "node_id": {"type": "string"},
         },
     }
 
@@ -54,7 +71,8 @@ def _forge_schema() -> Dict[str, Any]:
 def _verify_schema() -> Dict[str, Any]:
     return {
         "type": "object",
-        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version", "artifact_bytes"],
+        "required": ["artifact_id", "forge_adapter_id", "type", "format", "version",
+                     "artifact_bytes", "mission_id", "node_id"],
         "properties": {
             "artifact_id": {"type": "string"},
             "forge_adapter_id": {"type": "string"},
@@ -65,12 +83,28 @@ def _verify_schema() -> Dict[str, Any]:
             "config": {"type": "object"},
             "artifact_bytes": {},
             "expected_output_hash": {"type": "string"},
+            # X12 mission linkage (same semantics as forge.forge above).
+            "mission_id": {"type": "string"},
+            "node_id": {"type": "string"},
         },
     }
 
 
 def _build_spec(payload: Dict[str, Any]):
-    """Build a forge ArtifactSpec from an MVP payload (no forging here)."""
+    """Build a forge ArtifactSpec from an MVP payload (no forging here).
+
+    X12 mission linkage: `mission_id` / `node_id` are read from the payload
+    and bound onto the spec. They are bound via `object.__setattr__`
+    (not constructor kwargs): the pre-hardening ArtifactSpec is
+    `@dataclass(frozen=True)` and declares no such fields, while the
+    hardened ArtifactSpec declares them as `Optional[str]` fields —
+    attribute binding works against both generations, and the hardened
+    engine reads them via plain attribute access before failing closed
+    with ENVELOPE_INCOMPLETE when absent. Presence is validated
+    fail-fast at the MVP seam (`execute_forge_operation`), so the
+    governed path never forwards an unlinked spec — binding here only
+    carries values the seam already required.
+    """
     from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget
 
     source_cfg = payload.get("source") or {}
@@ -85,7 +119,7 @@ def _build_spec(payload: Dict[str, Any]):
     config = payload.get("config") or {}
     if not isinstance(config, dict):
         raise ValueError("forge payload 'config' must be an object")
-    return ArtifactSpec(
+    spec = ArtifactSpec(
         id=payload["artifact_id"],
         type=payload["type"],
         category=payload.get("category", "data"),
@@ -98,13 +132,21 @@ def _build_spec(payload: Dict[str, Any]):
         metadata={},
         createdAt=0,
     )
+    # Mission linkage binding (X12). object.__setattr__ is the
+    # frozen-dataclass-safe binding; see docstring for the rationale.
+    object.__setattr__(spec, "mission_id", payload.get("mission_id"))
+    object.__setattr__(spec, "node_id", payload.get("node_id"))
+    return spec
 
 
-def _resolve_forge_adapter(forge_adapter_id: str):
-    """Resolve a real forge adapter by id, enforcing determinism."""
-    from mini_concierge.forge import create_default_forge
+def _resolve_forge_adapter(forge_adapter_id: str, factory: Dict[str, Any]):
+    """Resolve a real forge adapter by id, enforcing determinism.
 
-    registry = create_default_forge()["adapters"]
+    `factory` is the `create_default_forge()` mapping (callers hold it so
+    the registry can be reused for the execution context without
+    reconstructing the factory twice per call).
+    """
+    registry = factory["adapters"]
     adapter = registry.get(forge_adapter_id)
     if adapter is None:
         raise ValueError(f"MiniForgeAdapter: unknown forge adapter {forge_adapter_id!r}")
@@ -115,6 +157,57 @@ def _resolve_forge_adapter(forge_adapter_id: str):
             "forge path admits deterministic adapters only)"
         )
     return adapter
+
+
+def _execution_ctx(adapter, factory: Dict[str, Any]) -> Dict[str, Any]:
+    """Build the adapter execution context (X13 / P3 choke point).
+
+    Hardened contract: the single choke point is
+    `build_execution_context(adapter, capability_registry)` fed by the
+    REAL frozen CapabilityRegistry from `create_default_forge()`. The
+    admission path consults the registry read-only ("P3 never mutates
+    lifecycle semantics").
+
+    K1 (his ruling 2026-10-16): the MVP forge path fails closed on
+    main's P0/P2 capability demotion decisions. Accepted behavior —
+    a demoted adapter blocks here with SIMULATION_TOKEN_BLOCKED,
+    which is the honest outcome, not a bug to work around.
+
+    K5: never fabricate a registry. If the hardened contract is present
+    but the real registry is honestly unavailable, fail closed.
+
+    FP20 completion (SHIM-1): the stack generation's pre-hardening
+    fallback (hand-built ctx when `build_execution_context` is absent)
+    is dropped — the integrated tree's engine IS the hardened
+    generation and the choke point is present, so the fallback was
+    unreachable; if it were ever absent here, that would mean the
+    engine changed under this slice, and hand-building a context is
+    precisely the bypass vector the hardened contract names. Absence
+    therefore fails closed with `ForgeCapabilityRegistryUnavailable`.
+    """
+    from mini_concierge.forge import adapter_contract
+
+    build_execution_context = getattr(adapter_contract, "build_execution_context", None)
+    if build_execution_context is None:
+        raise ForgeCapabilityRegistryUnavailable(
+            "MiniForgeAdapter: the forge contract's build_execution_context "
+            "choke point is absent — refusing to hand-build an execution "
+            "context (bypass vector); failing closed"
+        )
+    capability_states = factory.get("capability_states")
+    if capability_states is None:
+        raise ForgeCapabilityRegistryUnavailable(
+            "MiniForgeAdapter: hardened forge contract is present but "
+            "create_default_forge() provided no real capability registry — "
+            "refusing to fabricate one (K5); failing closed"
+        )
+    # P3 choke point. permissions=[] preserves the MVP's declared posture
+    # (required_permissions=[]; effect_types=["NONE"]); simulation stays
+    # False (simulation_support=False) so a demoted adapter fails closed.
+    choke_ctx: Dict[str, Any] = build_execution_context(
+        adapter, capability_states, permissions=[]
+    )
+    return choke_ctx
 
 
 class MiniForgeAdapter(AdapterBase):
@@ -150,18 +243,14 @@ class MiniForgeAdapter(AdapterBase):
 
     def _forge(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         spec = _build_spec(payload)
-        adapter = _resolve_forge_adapter(payload["forge_adapter_id"])
+        from mini_concierge.forge import create_default_forge
+
+        factory = create_default_forge()
+        adapter = _resolve_forge_adapter(payload["forge_adapter_id"], factory)
         valid = asyncio.run(adapter.validate(spec))
         if not valid["valid"]:
             raise ValueError(f"forge validation failed: {valid['errors']}")
-        ctx = {
-            "adapterId": adapter.id,
-            "version": adapter.version,
-            "schemaHash": adapter.schema_hash,
-            "executionMode": "portable",
-            "dryRun": False,
-            "permissions": [],
-        }
+        ctx = _execution_ctx(adapter, factory)
         result = asyncio.run(adapter.execute(spec, ctx))
         manifest = asdict(result["manifest"])
         verification = asdict(result["verification"])
@@ -185,7 +274,12 @@ class MiniForgeAdapter(AdapterBase):
         forge adapter's checks against them and recomputes the output hash.
         """
         spec = _build_spec(payload)
-        adapter = _resolve_forge_adapter(payload["forge_adapter_id"])
+        from mini_concierge.forge import create_default_forge
+
+        adapter = _resolve_forge_adapter(
+            payload["forge_adapter_id"],
+            create_default_forge(),
+        )
         data = payload.get("artifact_bytes")
         if not isinstance(data, (bytes, bytearray)):
             raise ValueError("forge.verify payload 'artifact_bytes' must be bytes")
