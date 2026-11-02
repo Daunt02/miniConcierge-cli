@@ -178,6 +178,9 @@ def run_reference_mission(
             adapter, capability, {}, admission, grant_ledger,
             now=now, grant_public_key_pem=public_key_pem,
             admission_public_key_pem=public_key_pem, signer_key_pem=private_key_pem,
+            # FP12: the canonical sealed history for this run lands with
+            # the run's other durable state.
+            lifecycle_store_dir=str(workdir / "lifecycle"),
         )
     except UnadmittedInvocation as exc:
         raise RuntimeError(f"reference mission invocation denied: {exc}") from exc

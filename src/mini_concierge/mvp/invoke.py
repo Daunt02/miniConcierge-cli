@@ -11,6 +11,14 @@ seam — the single `adapter.execute()` call site in this package. The hook
 runs the SENTINEL-canonical pre-execution gates C0 (Schema) → C1
 (Capability) → ADMISSION; any gate failure denies and the adapter never
 executes.
+
+FP12 COMPOSITION (ruled 2026-10-21): after the SENTINEL gates pass, the
+admitted call does NOT execute directly. It delegates to the canonical
+governed lifecycle (`cli/core/lifecycle.run_s1_lifecycle`) via
+`lifecycle_delegation.execute_via_lifecycle` — the adapter executes only
+inside that boundary, under a signed canonical governance decision, and
+its result is returned only from a verified, sealed run. There is no
+direct-execution path and no flag to skip the delegation.
 """
 
 from __future__ import annotations
@@ -22,6 +30,7 @@ from mini_concierge.adapter_base import AdapterBase
 
 from .admission import AdmissionRecord
 from .grants import GrantLedger
+from .lifecycle_delegation import LifecycleDelegationDenied, execute_via_lifecycle
 from .sentinel_gates import GateDenied, pre_execution_hook
 
 
@@ -45,8 +54,13 @@ def invoke_admitted(
     grant_public_key_pem: Optional[str] = None,
     admission_public_key_pem: Optional[str] = None,
     signer_key_pem: Optional[str] = None,
+    lifecycle_store_dir: Optional[str] = None,
+    lifecycle_policy_path: Optional[str] = None,
+    lifecycle_key_path: Optional[str] = None,
+    lifecycle_ceiling: str = "READ",
 ) -> dict[str, Any]:
-    """Invoke `adapter.execute` only with valid admission.
+    """Invoke `adapter.execute` only with valid admission, executed via
+    the canonical governed lifecycle.
 
     SENTINEL-canonical pre-execution gates (Q3-ruled) run first via
     `pre_execution_hook`: C0 (Schema) → C1 (Capability) → ADMISSION. The
@@ -55,6 +69,18 @@ def invoke_admitted(
     a presented DENY record never proceeds. Any gate failure denies and the
     adapter never executes. ADMISSION failures raise UnadmittedInvocation
     carrying the signed DENY record; C0/C1 failures raise GateDenied.
+
+    On gate success the call delegates to the canonical lifecycle
+    (`lifecycle_delegation.execute_via_lifecycle`): the adapter executes
+    inside `run_s1_lifecycle` under a signed canonical governance
+    decision, and its result is returned only from a verified, sealed
+    run. A canonical DENY or failed run raises LifecycleDelegationDenied
+    (adapter errors are contained by the lifecycle as governed failure
+    evidence, sealed as a tombstone — they no longer propagate raw).
+    `lifecycle_store_dir` selects the canonical sealed-history store
+    (default: an ephemeral store per call); `lifecycle_policy_path` /
+    `lifecycle_key_path` / `lifecycle_ceiling` pass through to the
+    canonical lifecycle.
     """
     try:
         _fresh_admission, _trace = pre_execution_hook(
@@ -73,4 +99,18 @@ def invoke_admitted(
             raise UnadmittedInvocation(str(exc), exc.deny_record) from exc
         raise
 
-    return adapter.execute(capability_id, payload)
+    # FP12 delegation: the admitted call executes ONLY inside the
+    # canonical governed lifecycle. There is no direct adapter call here.
+    result, _lifecycle_result = execute_via_lifecycle(
+        adapter,
+        capability_id,
+        payload,
+        _fresh_admission,
+        store_dir=lifecycle_store_dir,
+        policy_path=lifecycle_policy_path,
+        key_path=lifecycle_key_path,
+        ceiling=lifecycle_ceiling,
+        signer_key_pem=signer_key_pem,
+        admission_public_key_pem=admission_public_key_pem,
+    )
+    return result

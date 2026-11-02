@@ -1,9 +1,16 @@
-"""miniQueueLedger — queue-specific provenance.
+"""miniQueueLedger — the queue's append-only transition record.
 
 Implements MINIQUEUE-v0.1-SPEC.md §10 (ledger portion):
 every transition appends to the durable, append-only ledger. The ledger
 records WHICH authorization permitted WHICH claim and WHICH verification
 closed WHICH slice. Append-only: no update / delete API exists.
+
+R2 NOTE (ruled 2026-10-21; FP12 STOP-2): this record is an audit log,
+NOT provenance in the R2 sense — its records carry no hash/signature
+binding to an authority-issued receipt, and `verify_chain()` checks
+sequence contiguity only. It must not be cited as execution provenance
+until a future slice binds it (or the remaining claims are relabeled);
+see FP12 DELEGATION-DESIGN-NOTE.md, STOP-2.
 """
 
 from __future__ import annotations
