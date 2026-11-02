@@ -1,3 +1,17 @@
+"""Legacy deontic compliance pipeline (C0–C4) for DAG self-checks.
+
+SCOPE NOTE (ruled 2026-10-13, Benjamin's tap "gate_engine: retain, explicitly
+scoped"; see expansion/x01-minigovern/FATE-DECISION-NEEDED.md):
+- This module is NOT the MVP authority boundary.
+- Its C0–C4 are the legacy deontic vocabulary (intake / integrity / budget /
+  execute / finalize), DISTINCT from the ruled-canonical SENTINEL C0–C5
+  (Schema / Capability / Resource / Security / Determinism / Auditing).
+- The series is FROZEN: no new stages, no new consumers.
+- New authority work goes through ``mini_concierge.mvp.admission`` and
+  ``mini_concierge.mvp.sentinel_gates``.
+- Retained for ``minitest_engine.py`` ("Compliance Gates Check") self-checks.
+"""
+
 from __future__ import annotations
 import hashlib
 import json

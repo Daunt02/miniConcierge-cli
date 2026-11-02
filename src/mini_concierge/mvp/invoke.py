@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Optional
+from typing import TYPE_CHECKING
 
 from mini_concierge.adapter_base import AdapterBase
 
@@ -32,6 +33,9 @@ from .admission import AdmissionRecord
 from .grants import GrantLedger
 from .lifecycle_delegation import LifecycleDelegationDenied, execute_via_lifecycle
 from .sentinel_gates import GateDenied, pre_execution_hook
+
+if TYPE_CHECKING:  # X01: avoid import cycles; duck-typed at runtime
+    from mini_concierge.sentinel.epistemic_causal import DualControlGate
 
 
 class UnadmittedInvocation(Exception):
@@ -41,6 +45,20 @@ class UnadmittedInvocation(Exception):
     def __init__(self, message: str, deny_record: AdmissionRecord):
         super().__init__(message)
         self.deny_record = deny_record
+
+
+class DualControlHalt(Exception):
+    """Raised when a required dual-control gate does not pass.
+
+    X01 (miniGovern consolidation): distinct from UnadmittedInvocation —
+    admission passed; the multi-party halt is a *complementary* constraint
+    evaluated behind the admission boundary, reusing the proven
+    DualControlGate mechanism unchanged. The adapter never executes.
+    """
+
+    def __init__(self, message: str, gate_result: dict):
+        super().__init__(message)
+        self.gate_result = gate_result
 
 
 def invoke_admitted(
@@ -58,6 +76,8 @@ def invoke_admitted(
     lifecycle_policy_path: Optional[str] = None,
     lifecycle_key_path: Optional[str] = None,
     lifecycle_ceiling: str = "READ",
+    dual_control_gate: Optional["DualControlGate"] = None,
+    dual_control_tx: Optional[str] = None,
 ) -> dict[str, Any]:
     """Invoke `adapter.execute` only with valid admission, executed via
     the canonical governed lifecycle.
@@ -81,6 +101,15 @@ def invoke_admitted(
     (default: an ephemeral store per call); `lifecycle_policy_path` /
     `lifecycle_key_path` / `lifecycle_ceiling` pass through to the
     canonical lifecycle.
+
+    X01 (miniGovern consolidation): when ``dual_control_gate`` is
+    provided, the proven multi-party halt is evaluated behind the
+    admission boundary after ADMISSION passes and before the lifecycle
+    delegation — the caller decides when dual control applies by
+    providing the gate (no grant schema change). Insufficient approvals
+    raise DualControlHalt and the call never enters the lifecycle, so
+    the adapter never executes. Omitted by default; existing callers
+    unaffected.
     """
     try:
         _fresh_admission, _trace = pre_execution_hook(
@@ -98,6 +127,22 @@ def invoke_admitted(
         if exc.deny_record is not None:
             raise UnadmittedInvocation(str(exc), exc.deny_record) from exc
         raise
+
+    # X01: optional dual-control halt behind the admission boundary,
+    # evaluated before the FP12 lifecycle delegation. A halt means the
+    # call never enters the canonical lifecycle and never executes.
+    if dual_control_gate is not None:
+        if dual_control_tx is None:
+            raise DualControlHalt(
+                "dual-control gate provided without a transaction id",
+                {"passed": False, "reason": "missing transaction id"},
+            )
+        gate_result = dual_control_gate.evaluate_gate(dual_control_tx, "TRANSACT")
+        if not gate_result.get("passed"):
+            raise DualControlHalt(
+                f"dual-control halt: {gate_result.get('reason')}",
+                gate_result,
+            )
 
     # FP12 delegation: the admitted call executes ONLY inside the
     # canonical governed lifecycle. There is no direct adapter call here.
