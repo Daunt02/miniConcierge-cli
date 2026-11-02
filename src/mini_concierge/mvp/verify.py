@@ -235,6 +235,29 @@ def _check_transfer_integrity(
     }
 
 
+def _check_organize_integrity(
+    organize_receipts: list[dict[str, Any]],
+    public_key_pem: Optional[str] = None,
+) -> dict[str, Any]:
+    """X10 (miniOrganize): receipt integrity of organize receipts.
+
+    Local import keeps verify.py decoupled from miniorganize at import time.
+    Each receipt's Ed25519 signature is verified, its policy and placement
+    hashes recomputed, and placement deterministically re-classified from
+    the receipt's carried policy + artifacts. The live-registry agreement
+    check is skipped here (it needs the adapter instance) — the result's
+    ``checks`` list says exactly what ran.
+    """
+    from .miniorganize import verify_organize_integrity
+
+    results = [verify_organize_integrity(r, public_key_pem) for r in organize_receipts]
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -259,6 +282,7 @@ def verify_evidence(
     git_ledger_path: Optional[str] = None,
     git_authority_receipts: Optional[list[dict[str, Any]]] = None,
     transfer_receipts: Optional[list[dict[str, Any]]] = None,
+    organize_receipts: Optional[list[dict[str, Any]]] = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
@@ -289,6 +313,12 @@ def verify_evidence(
     against its live destination file — binding receipts to REAL bytes
     on disk.
 
+    X10 (miniOrganize): when ``organize_receipts`` is provided, a tenth
+    ``organize_integrity`` check verifies each receipt's signature,
+    policy/placement hashes, and deterministic re-classification from the
+    receipt's carried policy + artifacts — binding receipts to REAL
+    organization state.
+
     All optional checks are omitted by default — existing callers see
     byte-identical behavior (exactly the four §6 checks).
     """
@@ -313,6 +343,8 @@ def verify_evidence(
         )
     if transfer_receipts is not None:
         checks["transfer_integrity"] = _check_transfer_integrity(transfer_receipts, grant_public_key_pem)
+    if organize_receipts is not None:
+        checks["organize_integrity"] = _check_organize_integrity(organize_receipts, grant_public_key_pem)
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
