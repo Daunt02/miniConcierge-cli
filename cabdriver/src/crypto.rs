@@ -1,21 +1,31 @@
-use p256::ecdsa::{signature::Signer, signature::Verifier, Signature, SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
+use p256::ecdsa::{signature::Signer, signature::Verifier, Signature};
+pub use p256::ecdsa::{SigningKey, VerifyingKey};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
 
 pub fn generate_keypair() -> Result<(SigningKey, VerifyingKey), String> {
-    let signing_key = SigningKey::random(&mut OsRng);
-    let verifying_key = VerifyingKey::from(&signing_key);
-    Ok((signing_key, verifying_key))
+    // NOTE (p256 0.14): the crate now pulls rand_core 0.10, for which no
+    // standalone OsRng exists, so p256's RNG entry points are avoided —
+    // OS randomness is drawn directly via getrandom and the key is built
+    // from bytes (rejection-sampled, as SigningKey::random does internally).
+    for _ in 0..16 {
+        let mut bytes = [0u8; 32];
+        getrandom::fill(&mut bytes).map_err(|e| format!("OS randomness unavailable: {}", e))?;
+        if let Ok(signing_key) = SigningKey::from_slice(&bytes) {
+            let verifying_key = VerifyingKey::from(&signing_key);
+            return Ok((signing_key, verifying_key));
+        }
+    }
+    Err("Failed to generate a valid signing key".to_string())
 }
 
 pub fn save_keys<P: AsRef<Path>>(private_path: P, public_path: P, signing_key: &SigningKey) -> Result<(), String> {
     let verifying_key = VerifyingKey::from(signing_key);
 
     let priv_bytes = signing_key.to_bytes();
-    let pub_bytes = verifying_key.to_encoded_point(true).as_bytes().to_vec();
+    let pub_bytes = verifying_key.to_sec1_point(true).as_bytes().to_vec();
 
     let mut priv_file = File::create(private_path).map_err(|e| format!("Failed to create private key file: {}", e))?;
     priv_file.write_all(&priv_bytes).map_err(|e| format!("Failed to write private key bytes: {}", e))?;
@@ -43,7 +53,7 @@ pub fn load_verifying_key<P: AsRef<Path>>(path: P) -> Result<VerifyingKey, Strin
 }
 
 pub fn compute_fingerprint(verifying_key: &VerifyingKey) -> String {
-    let bytes = verifying_key.to_encoded_point(true).as_bytes().to_vec();
+    let bytes = verifying_key.to_sec1_point(true).as_bytes().to_vec();
     let mut hasher = Sha256::new();
     hasher.update(&bytes);
     let result = hasher.finalize();
