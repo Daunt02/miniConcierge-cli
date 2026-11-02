@@ -34,7 +34,7 @@ class VerificationReport(BaseModel):
     run_id: str = Field(..., min_length=1)
     mission_id: str = Field(..., min_length=1)
     checks: dict[str, dict[str, Any]] = Field(
-        ..., description="outcome / receipt_integrity / authz_context / audit_continuity (+ data_integrity when data receipts are provided)"
+        ..., description="outcome / receipt_integrity / authz_context / audit_continuity (+ data_integrity / build_integrity when receipts are provided)"
     )
     all_ok: bool
     verified_at: str = Field(default_factory=_utcnow)
@@ -123,6 +123,34 @@ def _check_data_integrity(data_receipts: list[dict[str, Any]], data_adapter: Any
     }
 
 
+def _check_build_integrity(
+    build_receipts: list[dict[str, Any]], build_sources: dict[str, str] | None
+) -> dict[str, Any]:
+    """X06 (miniBuild): content-hash integrity of build-operation receipts.
+
+    Local import keeps verify.py decoupled from minibuild at import time.
+    Each receipt's geometry hash is recomputed from its target's live source
+    tree (source drift after the build fails verification). ``build_sources``
+    maps receipt target -> source directory.
+    """
+    from .minibuild import verify_build_integrity
+
+    if not build_sources:
+        return {"ok": False, "detail": "build receipts provided without source dirs to verify against"}
+    results = []
+    for r in build_receipts:
+        src = build_sources.get(r.get("target", ""))
+        if src is None:
+            results.append({"ok": False, "detail": f"no source dir for target {r.get('target')!r}"})
+        else:
+            results.append(verify_build_integrity(r, src))
+    failures = [r["detail"] for r in results if not r["ok"]]
+    return {
+        "ok": not failures,
+        "detail": {"receipts_checked": len(results), "failures": failures},
+    }
+
+
 def verify_evidence(
     *,
     run_id: str,
@@ -139,6 +167,8 @@ def verify_evidence(
     signer_key_pem: Optional[str] = None,
     data_receipts: Optional[list[dict[str, Any]]] = None,
     data_adapter: Any = None,
+    build_receipts: Optional[list[dict[str, Any]]] = None,
+    build_sources: Optional[dict[str, str]] = None,
 ) -> VerificationReport:
     """Run the four §6 checks and emit a signed verification receipt.
 
@@ -146,6 +176,11 @@ def verify_evidence(
     ``data_integrity`` check recomputes each receipt's content hash against
     the live ``data_adapter`` store. Omitted by default — existing callers
     see byte-identical behavior (exactly four checks).
+
+    X06 (miniBuild): when ``build_receipts`` is provided, a sixth
+    ``build_integrity`` check recomputes each receipt's geometry hash
+    against its target's live source tree (``build_sources`` maps
+    target -> source dir). Omitted by default.
     """
     checks = {
         "outcome": _check_outcome(outcome),
@@ -157,6 +192,8 @@ def verify_evidence(
     }
     if data_receipts is not None:
         checks["data_integrity"] = _check_data_integrity(data_receipts, data_adapter)
+    if build_receipts is not None:
+        checks["build_integrity"] = _check_build_integrity(build_receipts, build_sources)
     all_ok = all(c["ok"] for c in checks.values())
     fields: dict[str, Any] = {
         "verification_id": f"VER-{uuid4().hex[:12]}",
