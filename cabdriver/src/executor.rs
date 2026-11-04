@@ -1,7 +1,7 @@
 use crate::manifest::{Manifest, Node};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use chrono::{Utc, DateTime};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ExecutionTrace {
@@ -23,8 +23,10 @@ pub struct TraceEntry {
     pub correlation_id: String,
 }
 
-
-pub fn execute_manifest(manifest: &Manifest, correlation_id: &str) -> Result<ExecutionTrace, String> {
+pub fn execute_manifest(
+    manifest: &Manifest,
+    correlation_id: &str,
+) -> Result<ExecutionTrace, String> {
     let start_time = Utc::now();
     let mut trace_entries = Vec::new();
     let mut variables = HashMap::new();
@@ -153,7 +155,8 @@ fn redact_pii(text: &str) -> String {
     // Redact common patterns (emails, phone numbers, auth keys) with [REDACTED]
     let mut redacted = text.to_string();
     // Simulate email replacement
-    let email_re = regex_lite::Regex::new(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}").unwrap();
+    let email_re =
+        regex_lite::Regex::new(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}").unwrap();
     redacted = email_re.replace_all(&redacted, "[REDACTED]").to_string();
     redacted
 }

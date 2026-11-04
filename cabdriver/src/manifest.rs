@@ -1,6 +1,6 @@
+use semver::Version;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
-use semver::Version;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Manifest {
@@ -68,7 +68,10 @@ impl Manifest {
             return Err("Manifest must contain at least one node".to_string());
         }
         if self.nodes.len() > 25 {
-            return Err(format!("Manifest contains {} nodes, exceeding max constraint of 25", self.nodes.len()));
+            return Err(format!(
+                "Manifest contains {} nodes, exceeding max constraint of 25",
+                self.nodes.len()
+            ));
         }
 
         // 3. Node uniqueness and ID verification
@@ -95,10 +98,16 @@ impl Manifest {
 
         for edge in &self.edges {
             if !node_ids.contains(&edge.from) {
-                return Err(format!("Edge references missing source node: '{}'", edge.from));
+                return Err(format!(
+                    "Edge references missing source node: '{}'",
+                    edge.from
+                ));
             }
             if !node_ids.contains(&edge.to) {
-                return Err(format!("Edge references missing target node: '{}'", edge.to));
+                return Err(format!(
+                    "Edge references missing target node: '{}'",
+                    edge.to
+                ));
             }
 
             adj.get_mut(&edge.from).unwrap().push(edge.to.clone());
@@ -108,7 +117,10 @@ impl Manifest {
             let out_count = fan_out.entry(edge.from.clone()).or_insert(0);
             *out_count += 1;
             if *out_count > 3 {
-                return Err(format!("Node '{}' fan-out exceeds maximum constraint of 3", edge.from));
+                return Err(format!(
+                    "Node '{}' fan-out exceeds maximum constraint of 3",
+                    edge.from
+                ));
             }
 
             // Validate edge condition mini-grammar
@@ -140,7 +152,10 @@ impl Manifest {
 
             let curr_depth = *depth.get(&curr).unwrap();
             if curr_depth > 3 {
-                return Err(format!("DAG depth exceeds maximum constraint of 3 starting at node '{}'", curr));
+                return Err(format!(
+                    "DAG depth exceeds maximum constraint of 3 starting at node '{}'",
+                    curr
+                ));
             }
 
             for neighbor in adj.get(&curr).unwrap() {
@@ -164,7 +179,10 @@ impl Manifest {
         // Final depth verification across all nodes
         for (id, d) in &depth {
             if *d > 3 {
-                return Err(format!("DAG depth of node '{}' is {}, exceeding maximum constraint of 3", id, d));
+                return Err(format!(
+                    "DAG depth of node '{}' is {}, exceeding maximum constraint of 3",
+                    id, d
+                ));
             }
         }
 
@@ -185,7 +203,11 @@ fn validate_edge_condition(cond: &str) -> Result<(), String> {
         if parts.len() == 2 {
             let expr = parts[1].trim();
             // Operator checks
-            if expr.starts_with("==") || expr.starts_with("!=") || expr.starts_with(">") || expr.starts_with("<") {
+            if expr.starts_with("==")
+                || expr.starts_with("!=")
+                || expr.starts_with(">")
+                || expr.starts_with("<")
+            {
                 return Ok(());
             }
         }

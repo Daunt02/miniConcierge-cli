@@ -1,15 +1,15 @@
-use std::fs;
-use std::path::Path;
 use crate::capsule::SealedCapsule;
 use crate::crypto::load_verifying_key;
+use std::fs;
+use std::path::Path;
 
 pub fn execute(capsule_path: &str, pubkey_path: &str) -> Result<(), String> {
     let capsule_file = Path::new(capsule_path);
     if !capsule_file.exists() {
         return Err(format!("Capsule file not found: '{}'", capsule_path));
     }
-    let capsule_content = fs::read_to_string(capsule_file)
-        .map_err(|e| format!("Failed to read capsule: {}", e))?;
+    let capsule_content =
+        fs::read_to_string(capsule_file).map_err(|e| format!("Failed to read capsule: {}", e))?;
     let capsule: SealedCapsule = serde_json::from_str(&capsule_content)
         .map_err(|e| format!("Invalid capsule JSON: {}", e))?;
 

@@ -1,9 +1,9 @@
+use crate::crypto::load_signing_key;
+use crate::executor::execute_manifest;
+use crate::manifest::Manifest;
+use crate::receipt::Receipt;
 use std::fs;
 use std::path::Path;
-use crate::manifest::Manifest;
-use crate::executor::execute_manifest;
-use crate::receipt::Receipt;
-use crate::crypto::load_signing_key;
 
 pub fn execute(
     manifest_path: &str,
@@ -21,8 +21,8 @@ pub fn execute(
         return Err(format!("Manifest file not found: '{}'", manifest_path));
     }
 
-    let content = fs::read_to_string(manifest_file)
-        .map_err(|e| format!("Failed to read manifest: {}", e))?;
+    let content =
+        fs::read_to_string(manifest_file).map_err(|e| format!("Failed to read manifest: {}", e))?;
 
     let manifest: Manifest = serde_json::from_str(&content)
         .map_err(|e| format!("Invalid JSON manifest structure: {}", e))?;
@@ -31,7 +31,10 @@ pub fn execute(
 
     let key_file = Path::new(key_path);
     if !key_file.exists() {
-        return Err(format!("Private key not found at '{}'. Run keygen first.", key_path));
+        return Err(format!(
+            "Private key not found at '{}'. Run keygen first.",
+            key_path
+        ));
     }
     let signing_key = load_signing_key(key_file)?;
 
@@ -47,6 +50,9 @@ pub fn execute(
     fs::write(output_path, receipt_json)
         .map_err(|e| format!("Failed to write receipt output: {}", e))?;
 
-    println!("✔ Run completed successfully. Signed receipt written to '{}'", output_path);
+    println!(
+        "✔ Run completed successfully. Signed receipt written to '{}'",
+        output_path
+    );
     Ok(())
 }

@@ -1,9 +1,9 @@
-use serde::{Deserialize, Serialize};
+use crate::crypto::{compute_fingerprint, verify_signature, VerifyingKey};
+use crate::executor::execute_manifest;
 use crate::manifest::Manifest;
 use crate::receipt::Receipt;
-use crate::executor::execute_manifest;
-use crate::crypto::{compute_fingerprint, verify_signature, VerifyingKey};
-use chrono::{Utc, DateTime};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -44,7 +44,11 @@ impl SealedCapsule {
             "{}|{}|{}",
             self.receipt.manifest_id, self.receipt.trace_hash, self.receipt.x_correlation_id
         );
-        verify_signature(verifying_key, sign_input.as_bytes(), &self.receipt.signature)?;
+        verify_signature(
+            verifying_key,
+            sign_input.as_bytes(),
+            &self.receipt.signature,
+        )?;
 
         // 3. Replay execution deterministically to check for drift
         let replay_trace = execute_manifest(&self.manifest, &self.receipt.x_correlation_id)?;
