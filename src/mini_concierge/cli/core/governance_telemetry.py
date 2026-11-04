@@ -78,6 +78,20 @@ MISSION_TYPES = frozenset(
         "mission.execution_finished",
         "mission.retry",
         "mission.dependency_depth",
+        # NATIVE-SESSION-TRACKING-001 (governance ruling 2026-10-17: APPROVE
+        # all three types). Additive only; the 19 pre-existing types above
+        # are untouched.
+        "mission.decision",
+    }
+)
+
+# NATIVE-SESSION-TRACKING-001 (governance ruling 2026-10-17: APPROVE all
+# three types). New family for native session-tracking events. Additive
+# only; unknown-type ValueError rejection is unchanged.
+EXECUTION_TYPES = frozenset(
+    {
+        "execution.tool_call",
+        "execution.file_observation",
     }
 )
 
@@ -115,7 +129,12 @@ SYSTEM_TYPES = frozenset(
 )
 
 EVENT_TYPES = (
-    MISSION_TYPES | AUTHORITY_TYPES | SAFETY_TYPES | INTEGRITY_TYPES | SYSTEM_TYPES
+    MISSION_TYPES
+    | AUTHORITY_TYPES
+    | SAFETY_TYPES
+    | INTEGRITY_TYPES
+    | SYSTEM_TYPES
+    | EXECUTION_TYPES
 )
 
 FAMILY_OF = {t: "MISSION" for t in MISSION_TYPES}
@@ -123,6 +142,7 @@ FAMILY_OF.update({t: "AUTHORITY" for t in AUTHORITY_TYPES})
 FAMILY_OF.update({t: "SAFETY" for t in SAFETY_TYPES})
 FAMILY_OF.update({t: "INTEGRITY" for t in INTEGRITY_TYPES})
 FAMILY_OF.update({t: "SYSTEM" for t in SYSTEM_TYPES})
+FAMILY_OF.update({t: "EXECUTION" for t in EXECUTION_TYPES})
 
 TERMINAL_STATES = frozenset({"SUCCEEDED", "FAILED", "DENIED", "ABORTED", "QUARANTINED"})
 
