@@ -31,7 +31,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Verify Python Syntax
-        run: python -m py_compile src/mini_concierge tests/
+        run: python -m compileall -q src/mini_concierge tests/
 
       - name: Run Ruff Linter
         run: ruff check src/mini_concierge tests/
