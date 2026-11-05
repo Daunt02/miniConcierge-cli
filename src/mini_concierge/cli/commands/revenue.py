@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -91,7 +90,7 @@ def inspect_opp(
 @app.command("qualify")
 def qualify(
     opp_id: str = typer.Argument(..., help="Opportunity id (OPP-<ULID>)"),
-    key_path: Optional[str] = typer.Option(
+    key_path: str | None = typer.Option(
         None, "--key-path", help="Path to Ed25519 private key for C4 sealing"),
     store: str = typer.Option(DEFAULT_STORE, "--store",
                               help="Mission store directory"),
@@ -122,7 +121,7 @@ def qualify(
 @app.command("propose")
 def propose(
     opp_id: str = typer.Argument(..., help="Opportunity id (OPP-<ULID>)"),
-    key_path: Optional[str] = typer.Option(
+    key_path: str | None = typer.Option(
         None, "--key-path", help="Path to Ed25519 private key for signing"),
     store: str = typer.Option(DEFAULT_STORE, "--store",
                               help="Mission store directory"),
@@ -190,7 +189,7 @@ def link(
     except ValueError as exc:
         _emit({"linked": False, "opportunity_id": opp_id, "run_id": run_id,
                "reason": str(exc)}, json_output)
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from exc
     _emit(result, json_output)
 
 

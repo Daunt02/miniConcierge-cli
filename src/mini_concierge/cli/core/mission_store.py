@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 def _utcnow() -> str:
@@ -50,12 +50,12 @@ class MissionStore:
 
     # -- missions ------------------------------------------------------
 
-    def save_mission(self, mission: Dict[str, Any]) -> None:
+    def save_mission(self, mission: dict[str, Any]) -> None:
         (self.missions_dir / f"{mission['mission_id']}.json").write_text(
             json.dumps(mission, indent=2), encoding="utf-8"
         )
 
-    def get_mission(self, mission_id: str) -> Optional[Dict[str, Any]]:
+    def get_mission(self, mission_id: str) -> dict[str, Any] | None:
         path = self.missions_dir / f"{mission_id}.json"
         if not path.is_file():
             return None
@@ -63,14 +63,14 @@ class MissionStore:
 
     # -- registry (append-only) ----------------------------------------
 
-    def append_registry(self, event: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def append_registry(self, event: str, payload: dict[str, Any]) -> dict[str, Any]:
         entry = {"event": event, "at": _utcnow(), **payload}
         with self.registry_path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
         return entry
 
-    def read_registry(self) -> List[Dict[str, Any]]:
-        entries: List[Dict[str, Any]] = []
+    def read_registry(self) -> list[dict[str, Any]]:
+        entries: list[dict[str, Any]] = []
         for line in self.registry_path.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line:
@@ -79,40 +79,40 @@ class MissionStore:
 
     # -- runs ----------------------------------------------------------
 
-    def save_run(self, record: Dict[str, Any]) -> None:
+    def save_run(self, record: dict[str, Any]) -> None:
         (self.runs_dir / f"{record['run_id']}.json").write_text(
             json.dumps(record, indent=2), encoding="utf-8"
         )
 
-    def get_run(self, run_id: str) -> Optional[Dict[str, Any]]:
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
         path = self.runs_dir / f"{run_id}.json"
         if not path.is_file():
             return None
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def runs_for_mission(self, mission_id: str) -> List[Dict[str, Any]]:
-        out: List[Dict[str, Any]] = []
+    def runs_for_mission(self, mission_id: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
         for path in sorted(self.runs_dir.glob("*.json")):
             record = json.loads(path.read_text(encoding="utf-8"))
             if record.get("mission_id") == mission_id:
                 out.append(record)
         return out
 
-    def find_by_receipt(self, receipt_id: str) -> Optional[Dict[str, Any]]:
+    def find_by_receipt(self, receipt_id: str) -> dict[str, Any] | None:
         for path in self.runs_dir.glob("*.json"):
             record = json.loads(path.read_text(encoding="utf-8"))
             if record.get("receipt_id") == receipt_id:
                 return record
         return None
 
-    def find_by_tubz_digest(self, tubz_digest: str) -> Optional[Dict[str, Any]]:
+    def find_by_tubz_digest(self, tubz_digest: str) -> dict[str, Any] | None:
         for path in self.runs_dir.glob("*.json"):
             record = json.loads(path.read_text(encoding="utf-8"))
             if record.get("tubz_digest") == tubz_digest:
                 return record
         return None
 
-    def all_runs(self) -> List[Dict[str, Any]]:
+    def all_runs(self) -> list[dict[str, Any]]:
         return [
             json.loads(p.read_text(encoding="utf-8"))
             for p in sorted(self.runs_dir.glob("*.json"))
@@ -120,18 +120,18 @@ class MissionStore:
 
     # -- opportunities (revenue corridor; additive) ----------------------
 
-    def save_opportunity(self, opportunity: Dict[str, Any]) -> None:
+    def save_opportunity(self, opportunity: dict[str, Any]) -> None:
         (self.opportunities_dir / f"{opportunity['id']}.json").write_text(
             json.dumps(opportunity, indent=2), encoding="utf-8"
         )
 
-    def get_opportunity(self, opp_id: str) -> Optional[Dict[str, Any]]:
+    def get_opportunity(self, opp_id: str) -> dict[str, Any] | None:
         path = self.opportunities_dir / f"{opp_id}.json"
         if not path.is_file():
             return None
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def list_opportunities(self) -> List[Dict[str, Any]]:
+    def list_opportunities(self) -> list[dict[str, Any]]:
         return [
             json.loads(p.read_text(encoding="utf-8"))
             for p in sorted(self.opportunities_dir.glob("*.json"))
@@ -140,13 +140,13 @@ class MissionStore:
     # -- mission receipts ----------------------------------------------
 
     def save_mission_receipt(
-        self, run_id: str, receipt: Dict[str, Any]
+        self, run_id: str, receipt: dict[str, Any]
     ) -> Path:
         path = self.receipts_dir / f"{run_id}.json"
         path.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
         return path
 
-    def get_mission_receipt(self, run_id: str) -> Optional[Dict[str, Any]]:
+    def get_mission_receipt(self, run_id: str) -> dict[str, Any] | None:
         path = self.receipts_dir / f"{run_id}.json"
         if not path.is_file():
             return None

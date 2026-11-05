@@ -20,9 +20,9 @@ Rules enforced here:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable
 
 from .muse_adapter import (
     Checker,
@@ -30,7 +30,6 @@ from .muse_adapter import (
     build_request,
     submit,
 )
-
 
 # --------------------------------------------------------------------------
 # Interpretation
@@ -40,11 +39,11 @@ from .muse_adapter import (
 class Interpretation:
     """Muse's reading of a natural-language intent. Produced by an injected
     interpreter; the bridge never interprets intent itself."""
-    operation: Optional[str]
-    scope: Dict[str, Any] = field(default_factory=dict)
-    parameters: Dict[str, Any] = field(default_factory=dict)
+    operation: str | None
+    scope: dict[str, Any] = field(default_factory=dict)
+    parameters: dict[str, Any] = field(default_factory=dict)
     deterministic: bool = False
-    missing_information: List[str] = field(default_factory=list)
+    missing_information: list[str] = field(default_factory=list)
     reason: str = ""
 
 
@@ -52,12 +51,12 @@ class Interpretation:
 class ClarificationRequest:
     """Returned instead of a receipt when deterministic execution cannot be
     established. No execution, no governance consumption, no receipt."""
-    interpreted_operation: Optional[str]
-    inferred_scope: Dict[str, Any]
-    missing_information: List[str]
+    interpreted_operation: str | None
+    inferred_scope: dict[str, Any]
+    missing_information: list[str]
     reason: str
 
-    def as_dict(self) -> Dict[str, Any]:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -72,14 +71,14 @@ def interpret_and_route(intent: str,
                         *,
                         interpreter: Interpreter,
                         verdict_dir: str,
-                        manifest_rows: List[Dict[str, Any]],
-                        executor: Optional[Executor] = None,
-                        capability_checker: Optional[Checker] = None,
-                        receipts_dir: Optional[str] = None,
-                        governance_context: Optional[Dict[str, str]] = None,
-                        request_id: Optional[str] = None,
-                        authority_keyring: Optional[Dict[str, bytes]] = None,
-                        now: Optional[datetime] = None) -> Dict[str, Any]:
+                        manifest_rows: list[dict[str, Any]],
+                        executor: Executor | None = None,
+                        capability_checker: Checker | None = None,
+                        receipts_dir: str | None = None,
+                        governance_context: dict[str, str] | None = None,
+                        request_id: str | None = None,
+                        authority_keyring: dict[str, bytes] | None = None,
+                        now: datetime | None = None) -> dict[str, Any]:
     """Interpret a natural-language intent and route it.
 
     Returns {"type": "clarification", "clarification": {...}} when the
@@ -106,7 +105,7 @@ def interpret_and_route(intent: str,
         )
         return {"type": "clarification", "clarification": clar.as_dict()}
 
-    raw: Dict[str, Any] = {
+    raw: dict[str, Any] = {
         "operation": interp.operation,
         "parameters": dict(interp.parameters),
         "scope": dict(interp.scope),

@@ -56,14 +56,14 @@ def E(*vals):
 BOOL = ("bool",)
 
 
-def I(lo, hi):
+def IntRange(lo, hi):
     return ("int", lo, hi)
 
 
 DT = ("datetime",)
 
 
-def O(level):
+def Obj(level):
     return ("obj", level)
 
 
@@ -85,12 +85,12 @@ LEVELS = {
             "command": S(min_l=1, max_l=2000),
             "intake_type": E("mission", "task", "prompt_pack", "analysis", "spec", "run_request"),
             "interpreted_goal": S(max_l=1200),
-            "constraints": O("constraints"),
-            "environment": O("environment"),
+            "constraints": Obj("constraints"),
+            "environment": Obj("environment"),
             "requested_deliverables": A(
-                O("deliverable"), 1, 32, "Expected 1..32 deliverables"),
-            "payload": O("payload"),
-            "meta": O("meta"),
+                Obj("deliverable"), 1, 32, "Expected 1..32 deliverables"),
+            "payload": Obj("payload"),
+            "meta": Obj("meta"),
         },
     },
     "constraints": {
@@ -99,8 +99,8 @@ LEVELS = {
         "fields": {
             "allow_web": BOOL,
             "allow_tools": BOOL,
-            "max_nodes": I(1, 256),
-            "max_checkpoints": I(0, 16),
+            "max_nodes": IntRange(1, 256),
+            "max_checkpoints": IntRange(0, 16),
             "deterministic_policy": E("strict", "best_effort", "none"),
         },
     },
@@ -111,7 +111,7 @@ LEVELS = {
             "os": E("windows", "linux", "macos", "ios", "android", "unknown"),
             "timezone": S(),
             "locale": S(),
-            "app": O("app"),
+            "app": Obj("app"),
         },
     },
     "app": {
@@ -136,7 +136,7 @@ LEVELS = {
             "arena": E("aistudio", "github_copilot", "chat_only", "wearables",
                        "api_only", "custom"),
             "data": ANYOBJ,
-            "attachments": A(O("attachment"), None, 16,
+            "attachments": A(Obj("attachment"), None, 16,
                              "Expected at most 16 attachments"),
         },
     },

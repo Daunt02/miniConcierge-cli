@@ -26,14 +26,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-
 from cryptography.hazmat.primitives import serialization
 
 from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.execution_surfaces import (
     GOVERNED_LIFECYCLE_MARK,
-    UNGOVERNED_SURFACE_MARK,
     SURFACE_INVENTORY,
+    UNGOVERNED_SURFACE_MARK,
     classify_surface,
     is_governed_muse_executor,
     make_governed_muse_executor,

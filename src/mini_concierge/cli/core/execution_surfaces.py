@@ -45,7 +45,7 @@ from __future__ import annotations
 import functools
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable
 
 from mini_concierge.cli.core.dag_ir import DagNode, ExecutionDag
 from mini_concierge.cli.core.orchestrator import (
@@ -105,8 +105,8 @@ class InnerLifecycleFailed(RuntimeError):
 
 
 def _project_inner_outcome(
-    inner: Dict[str, Any], mc_request: Any
-) -> Dict[str, Any]:
+    inner: dict[str, Any], mc_request: Any
+) -> dict[str, Any]:
     """Project the inner S1 lifecycle outcome onto the outer result channel.
 
     GATE C: the sanctioned executor owned the inner-lifecycle invocation
@@ -133,7 +133,7 @@ def _project_inner_outcome(
 
 CLASSIFICATIONS = ("A", "B", "C", "D", "E")
 
-SURFACE_INVENTORY: List[Dict[str, Any]] = [
+SURFACE_INVENTORY: list[dict[str, Any]] = [
     {
         "name": "run_s1_lifecycle",
         "location": "mini_concierge.cli.core.lifecycle:run_s1_lifecycle",
@@ -320,7 +320,7 @@ SURFACE_INVENTORY: List[Dict[str, Any]] = [
 ]
 
 
-def classify_surface(name: str) -> Optional[Dict[str, Any]]:
+def classify_surface(name: str) -> dict[str, Any] | None:
     """Return the inventory entry for a surface name, or None."""
     for entry in SURFACE_INVENTORY:
         if entry["name"] == name:
@@ -330,7 +330,7 @@ def classify_surface(name: str) -> Optional[Dict[str, Any]]:
 
 # Known ungoverned kernel entry points: (owner class, method name). Compared
 # by underlying-function identity after unwrapping bound methods/partials.
-_KNOWN_UNGOVERNED_ENTRYPOINTS: Tuple[Tuple[type, str], ...] = (
+_KNOWN_UNGOVERNED_ENTRYPOINTS: tuple[tuple[type, str], ...] = (
     (ExecutorAgent, "execute_dag"),
     (BoundedAgentOrchestrator, "run_workflow"),
     (DAGExecutor, "execute_plan"),
@@ -344,7 +344,7 @@ def _underlying_function(fn: Any) -> Any:
     return getattr(target, "__func__", target)
 
 
-def ungoverned_bypass_reason(executor: Any) -> Optional[str]:
+def ungoverned_bypass_reason(executor: Any) -> str | None:
     """Return a refusal reason if ``executor`` is a known ungoverned kernel
     entry point, else None.
 
@@ -407,9 +407,9 @@ def make_governed_muse_executor(
     *,
     store_dir: str | Path,
     policy_path: str | Path = "policy.toml",
-    key_path: Optional[str | Path] = None,
-    compile_dag: Optional[Callable[[Any], ExecutionDag]] = None,
-) -> Callable[[Any], Dict[str, Any]]:
+    key_path: str | Path | None = None,
+    compile_dag: Callable[[Any], ExecutionDag] | None = None,
+) -> Callable[[Any], dict[str, Any]]:
     """Build the sanctioned executor for Muse-originated kernel execution.
 
     The returned closure has the ``muse_adapter.Executor`` signature
@@ -429,7 +429,7 @@ def make_governed_muse_executor(
 
     _compile = compile_dag or _default_compile_dag
 
-    def _governed_executor(mc_request: Any) -> Dict[str, Any]:
+    def _governed_executor(mc_request: Any) -> dict[str, Any]:
         dag = _compile(mc_request)
         inner = run_s1_lifecycle(
             intent=(

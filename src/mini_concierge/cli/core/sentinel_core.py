@@ -10,14 +10,15 @@ Safety-net fixes (GBUF Quick-Start):
 """
 from __future__ import annotations
 
-import time
-import math
-import uuid
 import json
-import hashlib
+import math
+import time
+import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from mini_concierge.cli.core.crypto import sign_payload, verify_payload
+from typing import Any
+
+from mini_concierge.cli.core.crypto import sign_payload
+
 
 class HybridLogicalClock:
     """
@@ -27,7 +28,7 @@ class HybridLogicalClock:
         self.physical = int(time.time())
         self.logical = 0
 
-    def tick(self) -> Dict[str, int]:
+    def tick(self) -> dict[str, int]:
         current_phys = int(time.time())
         if current_phys > self.physical:
             self.physical = current_phys
@@ -48,8 +49,8 @@ class SentinelCore:
         self.sequence = 0
         self.source_id = str(uuid.uuid4())
         self.version = "1.2.0"
-        self.exporter_buffer: List[Dict[str, Any]] = []
-        
+        self.exporter_buffer: list[dict[str, Any]] = []
+
         # Load config
         self.config: dict[str, Any] = {
             "kairos": {"enabled": True, "threshold": 0.85, "hdc_dimensionality": 10240},
@@ -59,20 +60,20 @@ class SentinelCore:
         cfg_path = Path(config_path)
         if cfg_path.exists():
             try:
-                with open(cfg_path, "r", encoding="utf-8") as f:
+                with open(cfg_path, encoding="utf-8") as f:
                     manifest = json.load(f)
                     if "sentinel" in manifest:
                         self.config.update(manifest["sentinel"])
             except Exception:
                 pass
 
-    def build_envelope(self, payload_type: str, payload_data: Dict[str, Any]) -> Dict[str, Any]:
+    def build_envelope(self, payload_type: str, payload_data: dict[str, Any]) -> dict[str, Any]:
         """
         Builds and signs a telemetry Envelope.
         """
         self.sequence += 1
         timestamp = self.hlc.tick()
-        
+
         envelope = {
             "sequence": self.sequence,
             "source_id": self.source_id,
@@ -81,12 +82,12 @@ class SentinelCore:
             "payload_type": payload_type,
             "payload": payload_data
         }
-        
+
         # Canonical header + payload string for signing
         header_str = f"{self.sequence}|{self.source_id}|{timestamp['seconds']}|{timestamp['nanos']}|{self.version}"
         payload_str = json.dumps(payload_data, sort_keys=True)
-        sign_input = f"{header_str}||{payload_str}".encode("utf-8")
-        
+        sign_input = f"{header_str}||{payload_str}".encode()
+
         # Try signing; fail closed if no Ed25519 key is registered.
         # The SHA-256 mock-signature fallback is removed: an envelope must
         # never be emitted with a non-cryptographic signature that could be
@@ -99,7 +100,7 @@ class SentinelCore:
                 "no Ed25519 key is registered and the mock-signature "
                 "fallback is disabled."
             ) from exc
-            
+
         envelope["signature"] = signature
         self.exporter_buffer.append(envelope)
         return envelope
@@ -108,11 +109,11 @@ class SentinelCore:
         self,
         component: str,
         operation: str,
-        current_vector: List[float],
-        prev_vector: List[float],
+        current_vector: list[float],
+        prev_vector: list[float],
         gate_stage: str = "unspecified",
         rule_id: str = "KAIROS-001",
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Computes the state-potential delta. Emits a KairosEvent if the threshold is exceeded.
         Also checks critical state kinematics for dynamic phase-shift evaluation.
@@ -123,15 +124,15 @@ class SentinelCore:
 
         if not self.config["kairos"]["enabled"]:
             return None
-            
+
         # Euclidean norm of state-change vector
         if len(current_vector) != len(prev_vector):
             return None
-            
+
         sq_sum = sum((c - p) ** 2 for c, p in zip(current_vector, prev_vector))
         potential = math.sqrt(sq_sum)
         threshold = self.config["kairos"]["threshold"]
-        
+
         if potential > threshold:
             event = {
                 "component": component,
@@ -151,7 +152,7 @@ class SentinelCore:
             return self.build_envelope("kairos", event)
         return None
 
-    def evaluate_state_kinematics(self, component: str, operation: str, current_vector: List[float], prev_vector: List[float], threshold_multiplier: float = 3.0) -> Optional[Dict[str, Any]]:
+    def evaluate_state_kinematics(self, component: str, operation: str, current_vector: list[float], prev_vector: list[float], threshold_multiplier: float = 3.0) -> dict[str, Any] | None:
         """
         Evaluates the Euclidean norm of state-change vector (||dV/dt||) against θ * threshold_multiplier.
         If exceeded, fires an instantaneous Kairos Trigger that bypasses polling.
@@ -184,28 +185,28 @@ class SentinelCore:
         self,
         component: str,
         expected_artifact: str,
-        current_vector: List[float],
-        baseline_vector: List[float],
+        current_vector: list[float],
+        baseline_vector: list[float],
         gate_stage: str = "unspecified",
         rule_id: str = "INVERSE-ART-001",
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Checks similarity to baseline vector and reports Inverse-Artifact if deviation exceeds margin.
         Enriched reject payload includes rule_id, gate_stage, and policy_source for traceability.
         """
         if not self.config["inverse_artifact"]["enabled"]:
             return None
-            
+
         if len(current_vector) != len(baseline_vector):
             return None
-            
+
         # Cosine similarity
         dot_product = sum(c * b for c, b in zip(current_vector, baseline_vector))
         norm_c = math.sqrt(sum(c**2 for c in current_vector)) or 1.0
         norm_b = math.sqrt(sum(b**2 for b in baseline_vector)) or 1.0
         similarity = dot_product / (norm_c * norm_b)
         deviation = 1.0 - similarity
-        
+
         margin = self.config["inverse_artifact"]["margin"]
         if deviation > margin:
             import hashlib
@@ -226,7 +227,7 @@ class SentinelCore:
             return self.build_envelope("artifact", event)
         return None
 
-    def evaluate_documentation_rules(self, component: str, context: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def evaluate_documentation_rules(self, component: str, context: dict[str, Any]) -> list[dict[str, Any]]:
         """
         Executes the 10 documentation-based telemetry checks against the active context.
         Returns a list of generated signed telemetry envelopes.
@@ -315,23 +316,23 @@ class SentinelCore:
 
         return emitted_envelopes
 
-    def project_system_state(self) -> List[float]:
+    def project_system_state(self) -> list[float]:
         """
         Collects real system resource metrics and projects them into a high-dimensional state hypervector.
         """
-        import threading
-        import os
         import math
-        
+        import os
+        import threading
+
         # 1. Collect metrics
         metrics = {
             "active_threads": float(threading.active_count()),
             "pid_mod": float(os.getpid() % 100),
             "user_cpu": float(os.times().user if hasattr(os, 'times') else time.time() % 100)
         }
-        
+
         dim = self.config["kairos"]["hdc_dimensionality"]
-        
+
         # 2. Project into high-dimensional space
         summed = [0.0] * dim
         for key, val in metrics.items():
@@ -344,12 +345,12 @@ class SentinelCore:
             # Normalize base
             norm = math.sqrt(sum(x**2 for x in base_vec)) or 1.0
             base_vec = [x / norm for x in base_vec]
-            
+
             # Add weighted to summed
             weight = math.sin(val)  # non-linear projection weight
             for i in range(dim):
                 summed[i] += base_vec[i] * weight
-                
+
         # Normalize final bundled vector
         norm_final = math.sqrt(sum(x**2 for x in summed)) or 1.0
         return [x / norm_final for x in summed]

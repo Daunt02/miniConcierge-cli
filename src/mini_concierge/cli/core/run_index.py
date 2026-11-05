@@ -18,10 +18,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core.mission_store import MissionStore
 
 try:
@@ -30,7 +28,7 @@ except Exception:  # pragma: no cover -- vector_store import is optional
     QDRANT_AVAILABLE = False
 
 
-def _index_doc(record: Dict[str, Any]) -> Dict[str, Any]:
+def _index_doc(record: dict[str, Any]) -> dict[str, Any]:
     """Deterministic index document derived from a canonical RunRecord.
 
     Carries references (never canonical content): run_id, mission_id,
@@ -73,7 +71,7 @@ class RunIndex:
         # when the client library happens to be importable.
         self.production_ready = False
         self.qdrant_available = bool(QDRANT_AVAILABLE)
-        self._docs: Dict[str, Dict[str, Any]] = {}
+        self._docs: dict[str, dict[str, Any]] = {}
         self.load()
 
     # -- persistence ---------------------------------------------------
@@ -91,14 +89,14 @@ class RunIndex:
 
     # -- contract ------------------------------------------------------
 
-    def index_run(self, record: Dict[str, Any]) -> Dict[str, Any]:
+    def index_run(self, record: dict[str, Any]) -> dict[str, Any]:
         """Index one canonical run record.  Returns the index document."""
         doc = _index_doc(record)
         self._docs[doc["run_id"]] = doc
         self._persist()
         return doc
 
-    def rebuild(self, store: Optional[MissionStore] = None) -> Dict[str, Any]:
+    def rebuild(self, store: MissionStore | None = None) -> dict[str, Any]:
         """Deterministically rebuild the whole index from canonical records.
 
         The previous index is discarded first: a rebuild after index loss
@@ -119,20 +117,20 @@ class RunIndex:
 
     # -- lookup --------------------------------------------------------
 
-    def lookup(self, run_id: str) -> Optional[Dict[str, Any]]:
+    def lookup(self, run_id: str) -> dict[str, Any] | None:
         return self._docs.get(run_id)
 
-    def lookup_by_mission(self, mission_id: str) -> List[Dict[str, Any]]:
+    def lookup_by_mission(self, mission_id: str) -> list[dict[str, Any]]:
         return [d for d in self._docs.values()
                 if d.get("mission_id") == mission_id]
 
-    def lookup_by_tubz_digest(self, tubz_digest: str) -> Optional[Dict[str, Any]]:
+    def lookup_by_tubz_digest(self, tubz_digest: str) -> dict[str, Any] | None:
         for d in self._docs.values():
             if d.get("tubz_digest") == tubz_digest:
                 return d
         return None
 
-    def status(self) -> Dict[str, Any]:
+    def status(self) -> dict[str, Any]:
         return {
             "backend": self.backend,
             "qdrant_available": self.qdrant_available,
@@ -145,6 +143,6 @@ class RunIndex:
             ),
         }
 
-    def snapshot(self) -> List[Dict[str, Any]]:
+    def snapshot(self) -> list[dict[str, Any]]:
         """Deterministic ordered snapshot of all index documents."""
         return [self._docs[k] for k in sorted(self._docs)]

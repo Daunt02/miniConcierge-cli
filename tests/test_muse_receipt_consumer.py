@@ -8,7 +8,6 @@ Success requires the canonical VERIFIED + RECORDED receipt state.
 Also proves GOVERNANCE_DENIED is never flattened, and verification
 failures are never hidden.
 """
-import pytest
 
 from mini_concierge.muse_receipt_consumer import (
     CAPABILITY_DENIED,

@@ -22,17 +22,15 @@ from __future__ import annotations
 import binascii
 import hashlib
 import io
-import json
 import os
 import re
 import struct
 import subprocess
-import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-from .types import ForgeError, VerificationCheck
 from .hash_utils import stable_stringify
+from .types import ForgeError, VerificationCheck
 
 MISSION_ID = "MC-GAME-PRODUCTION-001-P5-ART-001"
 RASTERIZER_NAME = "cairosvg"
@@ -62,7 +60,7 @@ _NAMING_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{0,63}\.(png|jpg|jpeg|webp)$")
 # Rasterizer provisioning (honest toolchain)
 # ---------------------------------------------------------------------------
 
-def find_rasterizer() -> Optional[Dict[str, str]]:
+def find_rasterizer() -> dict[str, str] | None:
     """Locate a real SVG rasterizer. Returns a descriptor or None.
 
     Resolution order: FORGE_RASTERIZER_OFF=1 (test hook, forces absence) ->
@@ -72,8 +70,9 @@ def find_rasterizer() -> Optional[Dict[str, str]]:
     if os.environ.get("FORGE_RASTERIZER_OFF") == "1":
         return None
     try:
-        import cairosvg  # noqa: F401
         import importlib.metadata as md
+
+        import cairosvg  # noqa: F401
         ver = md.version("cairosvg")
         return {"name": RASTERIZER_NAME, "version": ver, "mode": "in-process"}
     except Exception:
@@ -160,7 +159,7 @@ def sha256_hex(data: bytes) -> str:
 _PNG_SIG = bytes([137, 80, 78, 71, 13, 10, 26, 10])
 
 
-def parse_png_chunks(data: bytes) -> List[Tuple[str, bytes]]:
+def parse_png_chunks(data: bytes) -> list[tuple[str, bytes]]:
     """Walk PNG chunks, verifying CRC32 of each. Raises ValueError on any
     structural defect. Returns [(type, payload), ...]."""
     if data[:8] != _PNG_SIG:
@@ -187,7 +186,7 @@ def parse_png_chunks(data: bytes) -> List[Tuple[str, bytes]]:
     return chunks
 
 
-def png_info(data: bytes) -> Dict[str, Any]:
+def png_info(data: bytes) -> dict[str, Any]:
     chunks = parse_png_chunks(data)
     types = [t for t, _ in chunks]
     if types[0] != "IHDR":
@@ -203,7 +202,7 @@ def png_info(data: bytes) -> Dict[str, Any]:
             "color_type": colortype, "chunks": types}
 
 
-def parse_jpeg(data: bytes) -> Dict[str, Any]:
+def parse_jpeg(data: bytes) -> dict[str, Any]:
     """Walk JPEG markers. Raises ValueError on structural defects. Returns
     SOF-derived width/height/components."""
     if len(data) < 4 or data[0] != 0xFF or data[1] != 0xD8:
@@ -266,7 +265,7 @@ def parse_jpeg(data: bytes) -> Dict[str, Any]:
     return sof
 
 
-def parse_webp(data: bytes) -> Dict[str, Any]:
+def parse_webp(data: bytes) -> dict[str, Any]:
     """Parse the WebP RIFF container. Raises ValueError on defects. Returns
     width/height/alpha for VP8/VP8L/VP8X payloads."""
     if len(data) < 12 or data[0:4] != b"RIFF" or data[8:12] != b"WEBP":
@@ -276,7 +275,7 @@ def parse_webp(data: bytes) -> Dict[str, Any]:
         raise ValueError("RIFF size exceeds file length")
     off = 12
     first = None
-    info: Dict[str, Any] = {"container": "RIFF/WEBP"}
+    info: dict[str, Any] = {"container": "RIFF/WEBP"}
     while off + 8 <= len(data):
         tag = data[off:off + 4]
         (csize,) = struct.unpack("<I", data[off + 4:off + 8])
@@ -352,7 +351,7 @@ def check_structure(fmt: str, data: bytes) -> VerificationCheck:
                   actual=f"unknown format {fmt}", expected="png|jpeg|webp")
 
 
-def _parsed_dims(fmt: str, data: bytes) -> Tuple[int, int]:
+def _parsed_dims(fmt: str, data: bytes) -> tuple[int, int]:
     if fmt == "png":
         i = png_info(data)
         return i["width"], i["height"]
@@ -469,7 +468,7 @@ def check_hash(data: bytes) -> VerificationCheck:
 def run_raster_checks(fmt: str, data: bytes, *, width: int, height: int,
                       require_alpha: bool, max_bytes: int,
                       bound_w: int, bound_h: int,
-                      name: str) -> List[VerificationCheck]:
+                      name: str) -> list[VerificationCheck]:
     """Run all eight validator classes for one raster artifact."""
     return [
         check_structure(fmt, data),
@@ -487,7 +486,7 @@ def run_raster_checks(fmt: str, data: bytes, *, width: int, height: int,
 # SVG input coercion (scene dict -> SVG, mirroring SvgAdapter's primitive set)
 # ---------------------------------------------------------------------------
 
-def scene_to_svg(scene: Dict[str, Any], width: int, height: int) -> str:
+def scene_to_svg(scene: dict[str, Any], width: int, height: int) -> str:
     """Build SVG from a scene dict (rect/circle/text/path primitives + bg),
     the same primitive contract the genuine SvgAdapter implements."""
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
@@ -541,7 +540,7 @@ def coerce_svg_bytes(spec, width: int, height: int) -> bytes:
 # ---------------------------------------------------------------------------
 
 def assemble_asset_manifest(mission_id: str, node_id: str,
-                            entries: List[Dict[str, Any]]) -> Dict[str, Any]:
+                            entries: list[dict[str, Any]]) -> dict[str, Any]:
     """Assemble the canonical Asset Manifest. entries carry name/format/width/
     height/sha256/size_bytes/has_alpha/color_space/source. The manifest hash
     covers the canonical manifest minus itself (no self-reference)."""
@@ -573,11 +572,11 @@ def assemble_asset_manifest(mission_id: str, node_id: str,
     return manifest
 
 
-def verify_asset_manifest(manifest: Dict[str, Any],
-                          name_to_bytes: Dict[str, bytes]) -> Tuple[bool, List[str]]:
+def verify_asset_manifest(manifest: dict[str, Any],
+                          name_to_bytes: dict[str, bytes]) -> tuple[bool, list[str]]:
     """Recompute every recorded hash from the actual bytes. Returns
     (ok, issues). Any tampering or missing asset fails."""
-    issues: List[str] = []
+    issues: list[str] = []
     seen = set()
     for a in manifest.get("assets", []):
         name = a["name"]
@@ -603,7 +602,7 @@ def verify_asset_manifest(manifest: Dict[str, Any],
 # Promotion via the machine-enforced lifecycle (P0/P2 transition API)
 # ---------------------------------------------------------------------------
 
-def promote_raster_adapters(forge, evidence: Dict[str, str]):
+def promote_raster_adapters(forge, evidence: dict[str, str]):
     """Promote forge.graphics.png/jpeg/webp SIMULATION_TOKEN -> ARTIFACT_PRODUCING
     through CapabilityRegistry.transition() — one rung at a time, reason and
     evidence mandatory at every step. The demotion record stays in

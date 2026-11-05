@@ -91,15 +91,14 @@ import subprocess
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable
 
 from mini_concierge.cli.core.minigit_ledger import (
     MiniGitLedger,
-    MiniGitLedgerError,
 )
 
 AUTHORITY = "miniGit/0.1.0"
@@ -125,7 +124,7 @@ FAILED = "FAILED"
 # at import) so a corrupted pattern list fails loudly inside the
 # scanner -- fail-closed -- instead of at import time.
 # ----------------------------------------------------------------------
-SECRET_SCAN_PATTERNS: Tuple[Tuple[str, str], ...] = (
+SECRET_SCAN_PATTERNS: tuple[tuple[str, str], ...] = (
     ("private_key_header",
      r"-----BEGIN (?:RSA |DSA |EC |OPENSSH )?PRIVATE KEY-----"),
     ("github_token",
@@ -155,7 +154,7 @@ DESTRUCTIVE_OP_GATE = (
     "existing op."
 )
 
-DESTRUCTIVE_OP_POLICY: Dict[str, Dict[str, Any]] = {}
+DESTRUCTIVE_OP_POLICY: dict[str, dict[str, Any]] = {}
 for _op_name, _op_note in (
     ("reset", "No git reset implementation exists in MiniGitAuthority."),
     ("clean", "No git clean implementation exists in MiniGitAuthority."),
@@ -176,7 +175,7 @@ for _op_name, _op_note in (
 del _op_name, _op_note
 
 
-def query_destructive_op_policy(op: Optional[str] = None) -> Dict[str, Any]:
+def query_destructive_op_policy(op: str | None = None) -> dict[str, Any]:
     """Queryable destructive-op policy registry (D6, MS-2).
 
     Returns the full registry (``{"ops": {...}, "gate": ...}``), or the
@@ -198,7 +197,7 @@ class MiniGitError(RuntimeError):
     and (not) executed -- failure is evidence, never silence.
     """
 
-    def __init__(self, message: str, receipt: Dict[str, Any]):
+    def __init__(self, message: str, receipt: dict[str, Any]):
         super().__init__(message)
         self.receipt = receipt
 
@@ -223,7 +222,7 @@ def _utcnow() -> str:
 # the SENTINEL payload never carry secret material, only the verdict
 # that a pattern matched (recorded by the §36 gate itself).
 # ----------------------------------------------------------------------
-_SANITIZE_RES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = tuple(
+_SANITIZE_RES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern)) for name, pattern in SECRET_SCAN_PATTERNS
 )
 
@@ -262,7 +261,7 @@ def _canonical_json(obj: Any) -> bytes:
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def _traced(op_name: str, arg_names: Tuple[str, ...]):
+def _traced(op_name: str, arg_names: tuple[str, ...]):
     """Decorate a public op with the L1 invocation envelope.
 
     ``arg_names`` names the positional parameters (in order) so the
@@ -287,12 +286,12 @@ class MiniGitAuthority:
 
     def __init__(self, repo_path: str | Path, mission_id: str = "unspecified",
                  slice_id: str = "unspecified",
-                 on_receipt: Optional[Callable[[Dict[str, Any]], None]] = None,
-                 correlation_id: Optional[str] = None,
-                 trace_id: Optional[str] = None,
-                 ledger_path: Optional[str | Path] = None,
+                 on_receipt: Callable[[dict[str, Any]], None] | None = None,
+                 correlation_id: str | None = None,
+                 trace_id: str | None = None,
+                 ledger_path: str | Path | None = None,
                  ledger_mandatory: bool = False,
-                 sentinel_store: Optional[str | Path] = None):
+                 sentinel_store: str | Path | None = None):
         self.repo = Path(repo_path).expanduser().resolve()
         self.mission_id = mission_id
         self.slice_id = slice_id
@@ -320,7 +319,7 @@ class MiniGitAuthority:
                                 if sentinel_store is not None else None)
         # Emission log: every receipt this authority produces, in order.
         # Read-only introspection for miniEval; never consulted for control.
-        self.emitted: List[Dict[str, Any]] = []
+        self.emitted: list[dict[str, Any]] = []
         # §36 pre-stage secret scan gate (MS-2). Rollback: set False to
         # disable the gate; the stage op then behaves as before MS-2.
         self.secret_scan_enabled: bool = True
@@ -373,7 +372,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # receipts
     # ------------------------------------------------------------------
-    def _derive_event_id(self, receipt: Dict[str, Any]) -> str:
+    def _derive_event_id(self, receipt: dict[str, Any]) -> str:
         """Content-derived receipt ID (L1).
 
         sha256 over canonical JSON of authority + sequence + operation +
@@ -393,7 +392,7 @@ class MiniGitAuthority:
         digest = hashlib.sha256(_canonical_json(core)).hexdigest()
         return "MGEVT-" + digest[:32]
 
-    def _ensure_identity(self, receipt: Dict[str, Any]) -> Dict[str, Any]:
+    def _ensure_identity(self, receipt: dict[str, Any]) -> dict[str, Any]:
         """Assign sequence + content-derived event_id if not yet present.
 
         Idempotent: a receipt that already carries an event_id is left
@@ -406,7 +405,7 @@ class MiniGitAuthority:
         receipt["event_id"] = self._derive_event_id(receipt)
         return receipt
 
-    def _emit(self, receipt: Dict[str, Any]) -> Dict[str, Any]:
+    def _emit(self, receipt: dict[str, Any]) -> dict[str, Any]:
         """Append a receipt to the emission log and the optional sink.
 
         L1: assigns sequence + content-derived event_id, then persists
@@ -424,7 +423,7 @@ class MiniGitAuthority:
             self.on_receipt(receipt)
         return receipt
 
-    def _emit_locked(self, receipt: Dict[str, Any]) -> Dict[str, Any]:
+    def _emit_locked(self, receipt: dict[str, Any]) -> dict[str, Any]:
         """_emit body; assumes ``self._emit_lock`` is held."""
         self._ensure_identity(receipt)
         if self._ledger is not None:
@@ -447,19 +446,19 @@ class MiniGitAuthority:
                         "miniGit ledger write failed "
                         "(fail-closed: ledger_mandatory)",
                         receipt,
-                    )
+                    ) from None
         else:
             receipt["ledger_persistence"] = "DISABLED"
         self.emitted.append(receipt)
         return receipt
 
-    def _linkage(self, state: str, result: Dict[str, Any]) -> Dict[str, Any]:
+    def _linkage(self, state: str, result: dict[str, Any]) -> dict[str, Any]:
         """§22 association tuple.  Fields miniGit can observe are
         populated; ``queue_entry`` / ``authorization`` / ``execution`` /
         ``artifacts`` are reserved for the S5 miniCube wrapper (contract
         §4) and stay None/empty here -- miniGit never mints authority
         (§1.1), so their absence is by design, not by omission."""
-        commits: List[str] = []
+        commits: list[str] = []
         for key in ("commit_sha", "new_head"):
             sha = result.get(key)
             if sha and sha not in commits:
@@ -483,10 +482,10 @@ class MiniGitAuthority:
             "receipt": "self",
         }
 
-    def _receipt(self, operation: str, pre_state: Dict[str, Any],
-                 requested: Dict[str, Any], state: str,
-                 result: Dict[str, Any],
-                 post_state: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _receipt(self, operation: str, pre_state: dict[str, Any],
+                 requested: dict[str, Any], state: str,
+                 result: dict[str, Any],
+                 post_state: dict[str, Any] | None = None) -> dict[str, Any]:
         # L1: linkage is computed from the RAW result (commit SHAs are
         # unaffected by sanitization, but the ordering makes the intent
         # explicit); the stored copies are sanitized for the audit
@@ -514,9 +513,9 @@ class MiniGitAuthority:
             "linkage": self._linkage(state, result),
         }
 
-    def _fail(self, operation: str, pre_state: Dict[str, Any],
-              requested: Dict[str, Any], reason: str,
-              detail: Optional[Dict[str, Any]] = None) -> MiniGitError:
+    def _fail(self, operation: str, pre_state: dict[str, Any],
+              requested: dict[str, Any], reason: str,
+              detail: dict[str, Any] | None = None) -> MiniGitError:
         receipt = self._receipt(
             operation, pre_state, requested, BLOCKED,
             {"reason": reason, **(detail or {})})
@@ -529,7 +528,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     @contextmanager
     def _invocation(self, op: str,
-                    args: Dict[str, Any]) -> Iterator[None]:
+                    args: dict[str, Any]) -> Iterator[None]:
         """Wrap one public op invocation.
 
         Emits ``invocation_started`` (OBSERVED) at entry and
@@ -586,10 +585,10 @@ class MiniGitAuthority:
             if self.on_receipt is not None:
                 self.on_receipt(completed)
 
-    def _sentinel_emit(self, op: str, completed_receipt: Dict[str, Any],
+    def _sentinel_emit(self, op: str, completed_receipt: dict[str, Any],
                        terminal_state: str, duration_ms: int,
-                       started_receipt: Dict[str, Any],
-                       sanitized_args: Dict[str, Any]) -> str:
+                       started_receipt: dict[str, Any],
+                       sanitized_args: dict[str, Any]) -> str:
         """Bridge one invocation to SENTINEL governance telemetry.
 
         One ``mission.execution_finished`` event per invocation, reusing
@@ -642,9 +641,9 @@ class MiniGitAuthority:
         except Exception:
             return "FAILED"
 
-    def _check_expected_head(self, pre_state: Dict[str, Any], operation: str,
-                             requested: Dict[str, Any],
-                             expected_head: Optional[str]) -> None:
+    def _check_expected_head(self, pre_state: dict[str, Any], operation: str,
+                             requested: dict[str, Any],
+                             expected_head: str | None) -> None:
         """Concurrency guard (§53): refuse before any substrate call when
         the observed HEAD no longer matches the caller's expectation."""
         if expected_head is not None and expected_head != pre_state["HEAD"]:
@@ -655,14 +654,14 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     # secret scanning (§36 pre-stage gate, MS-2)
     # ------------------------------------------------------------------
-    def _scan_text(self, text: str) -> List[Dict[str, Any]]:
+    def _scan_text(self, text: str) -> list[dict[str, Any]]:
         """Scan one text blob against SECRET_SCAN_PATTERNS.
 
         Returns [{pattern, lines, truncated}]. Patterns compile per call
         so a corrupted pattern list raises re.error HERE -- fail-closed
         at the scanner, never silently skipped.
         """
-        hits: List[Dict[str, Any]] = []
+        hits: list[dict[str, Any]] = []
         for name, pattern in SECRET_SCAN_PATTERNS:
             rx = re.compile(pattern)
             lines = [i + 1 for i, line in enumerate(text.splitlines())
@@ -673,7 +672,7 @@ class MiniGitAuthority:
                              "truncated": len(lines) > 5})
         return hits
 
-    def _scan_file(self, full: Path) -> List[Dict[str, Any]]:
+    def _scan_file(self, full: Path) -> list[dict[str, Any]]:
         """Scan one worktree file. Binary files (NUL in first 8 KiB) are
         a deterministic skip, not an error. Strict UTF-8 decode: undecodable
         bytes are a scanner failure (fail-closed), not a pass."""
@@ -683,7 +682,7 @@ class MiniGitAuthority:
         text = data.decode("utf-8", errors="strict")
         return self._scan_text(text)
 
-    def secret_scan(self, paths: List[str]) -> Dict[str, List[Dict[str, Any]]]:
+    def secret_scan(self, paths: list[str]) -> dict[str, list[dict[str, Any]]]:
         """Gate helper: scan worktree content of ``paths``.
 
         Returns {relpath: [hits]}. Directories are walked (files only,
@@ -692,13 +691,13 @@ class MiniGitAuthority:
         ANY scanner failure -- the caller must convert that to a
         BLOCKED receipt, never a pass-through.
         """
-        findings: Dict[str, List[Dict[str, Any]]] = {}
+        findings: dict[str, list[dict[str, Any]]] = {}
         try:
             for p in paths:
                 full = self.repo / p
                 if full.is_symlink():
                     continue
-                targets: List[Path] = []
+                targets: list[Path] = []
                 if full.is_dir():
                     targets = sorted(
                         f for f in full.rglob("*")
@@ -732,14 +731,14 @@ class MiniGitAuthority:
         out = self._run("branch", "--show-current").stdout.strip()
         return out or "(detached)"
 
-    def _porcelain(self) -> List[str]:
+    def _porcelain(self) -> list[str]:
         out = self._run("status", "--porcelain").stdout.strip()
         return out.splitlines() if out else []
 
     def _index_locked(self) -> bool:
         return (self.repo / ".git" / "index.lock").exists()
 
-    def _snapshot(self) -> Dict[str, Any]:
+    def _snapshot(self) -> dict[str, Any]:
         return {
             "HEAD": self._head(),
             "branch": self._branch(),
@@ -751,7 +750,7 @@ class MiniGitAuthority:
     # op: status (read-only)
     # ------------------------------------------------------------------
     @_traced("status", ())
-    def status(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def status(self) -> tuple[dict[str, Any], dict[str, Any]]:
         snap = self._snapshot()
         result = {"clean": not snap["worktree"], **snap}
         receipt = self._receipt("status", snap, {}, OBSERVED, result, snap)
@@ -762,13 +761,13 @@ class MiniGitAuthority:
     # op: branch (list | create)
     # ------------------------------------------------------------------
     @_traced("branch", ("name", "create", "expected_head"))
-    def branch(self, name: Optional[str] = None,
+    def branch(self, name: str | None = None,
                create: bool = False,
-               expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         if not create:
             proc = self._run("branch", "--format=%(refname:short)|%(objectname:short)")
-            branches = [l for l in proc.stdout.strip().splitlines() if l]
+            branches = [line for line in proc.stdout.strip().splitlines() if line]
             result = {"branches": branches, "current": pre["branch"]}
             receipt = self._receipt("branch", pre, {"list": True},
                                     OBSERVED, result, pre)
@@ -810,8 +809,8 @@ class MiniGitAuthority:
     # op: stage
     # ------------------------------------------------------------------
     @_traced("stage", ("paths", "expected_head"))
-    def stage(self, paths: List[str],
-              expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def stage(self, paths: list[str],
+              expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"paths": paths, "expected_head": expected_head}
         if not paths:
@@ -832,7 +831,7 @@ class MiniGitAuthority:
                 findings = self.secret_scan(paths)
             except _ScannerError as exc:
                 raise self._fail("stage", pre, requested, "scanner_error",
-                                 {"error": str(exc)[:200]})
+                                 {"error": str(exc)[:200]}) from exc
             if findings:
                 raise self._fail("stage", pre, requested, "secret_detected",
                                  {"findings": findings})
@@ -864,7 +863,7 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     @_traced("commit", ("message", "expected_head"))
     def commit(self, message: str,
-               expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+               expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"message": message, "expected_head": expected_head}
         if pre["branch"] in PROTECTED_BRANCHES:
@@ -904,9 +903,9 @@ class MiniGitAuthority:
     # op: tag (version/tag)
     # ------------------------------------------------------------------
     @_traced("tag", ("name", "message", "target", "expected_head"))
-    def tag(self, name: str, message: Optional[str] = None,
+    def tag(self, name: str, message: str | None = None,
             target: str = "HEAD",
-            expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+            expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"name": name, "message": message, "target": target,
                      "expected_head": expected_head}
@@ -946,7 +945,7 @@ class MiniGitAuthority:
     @_traced("integrate", ("source", "strategy", "expected_head"))
     def integrate(self, source: str,
                   strategy: str = "no-ff",
-                  expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+                  expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         requested = {"source": source, "strategy": strategy,
                      "expected_head": expected_head}
@@ -1005,8 +1004,8 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     @_traced("push", ("remote", "ref", "expected_head"))
     def push(self, remote: str = "origin",
-             ref: Optional[str] = None,
-             expected_head: Optional[str] = None) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+             ref: str | None = None,
+             expected_head: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
         pre = self._snapshot()
         branch = pre["branch"]
         ref = ref or branch
@@ -1055,12 +1054,12 @@ class MiniGitAuthority:
     # op: inspect (read-only)
     # ------------------------------------------------------------------
     @_traced("inspect", ())
-    def inspect(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def inspect(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """Read-only repository discovery: remotes, upstream tracking,
         active (non-sample) hooks (§38 -- surfaced, never executed),
         merge/rebase state.  Never mutates."""
         pre = self._snapshot()
-        remotes: Dict[str, List[str]] = {}
+        remotes: dict[str, list[str]] = {}
         for line in self._run("remote", "-v").stdout.strip().splitlines():
             parts = line.split()
             if len(parts) >= 2:
@@ -1093,9 +1092,9 @@ class MiniGitAuthority:
     # op: diff (read-only)
     # ------------------------------------------------------------------
     @_traced("diff", ("rev_range", "staged", "stat"))
-    def diff(self, rev_range: Optional[str] = None,
+    def diff(self, rev_range: str | None = None,
              staged: bool = False,
-             stat: bool = False) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+             stat: bool = False) -> tuple[dict[str, Any], dict[str, Any]]:
         """Read-only diff: worktree (default), staged (``staged=True``),
         or a revision range (``rev_range="A..B"``).  Never mutates."""
         pre = self._snapshot()
@@ -1129,8 +1128,8 @@ class MiniGitAuthority:
     # ------------------------------------------------------------------
     @_traced("fetch", ("remote", "refspecs"))
     def fetch(self, remote: str = "origin",
-              refspecs: Optional[List[str]] = None,
-              ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+              refspecs: list[str] | None = None,
+              ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Fetch from a known remote.  NETWORK_READ: both the remote
         resolution and the fetch itself touch the network and must be
         visible to SENTINEL policy (S6).  Updates remote-tracking refs
@@ -1157,9 +1156,9 @@ class MiniGitAuthority:
     # op: revert (forward-only safe mutation)
     # ------------------------------------------------------------------
     @_traced("revert", ("target", "message", "expected_head"))
-    def revert(self, target: str, message: Optional[str] = None,
-               expected_head: Optional[str] = None,
-               ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    def revert(self, target: str, message: str | None = None,
+               expected_head: str | None = None,
+               ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Revert a commit by applying its inverse as a NEW commit.
         Forward-only: history is never rewritten (no amend, no reset).
         Merge commits are refused (``revert -m`` is out of scope)."""
@@ -1223,7 +1222,7 @@ class MiniGitAuthority:
         return result, receipt
 
 
-def save_receipt(receipt: Dict[str, Any], path: str | Path) -> Path:
+def save_receipt(receipt: dict[str, Any], path: str | Path) -> Path:
     """Persist a receipt as JSON.  The caller chooses the destination;
     the authority never picks a receipt location on its own."""
     p = Path(path)

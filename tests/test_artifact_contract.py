@@ -14,18 +14,30 @@ Proves the brief §7 acceptance criteria:
 - Describe/Execute/Verify conformance is machine-checkable for all 33 adapters.
 """
 from __future__ import annotations
+
 import asyncio
-import pytest
 from dataclasses import asdict, replace
+
+import pytest
+
 from mini_concierge.forge import create_default_forge
 from mini_concierge.forge.adapter_contract import (
-    build_execution_context, validate_envelope, validate_envelope_linkage,
-    envelope_identity_hash, receipt_identity_hash,
-    describe_adapter, check_contract_conformance,
+    build_execution_context,
+    check_contract_conformance,
+    describe_adapter,
+    envelope_identity_hash,
+    receipt_identity_hash,
+    validate_envelope,
+    validate_envelope_linkage,
 )
 from mini_concierge.forge.types import (
-    ArtifactSpec, ArtifactSource, ArtifactTarget, ArtifactEnvelope, ForgeError,
-    ARTIFACT_ENVELOPE_CONTRACT_VERSION, ENVELOPE_REQUIRED_FIELDS,
+    ARTIFACT_ENVELOPE_CONTRACT_VERSION,
+    ENVELOPE_REQUIRED_FIELDS,
+    ArtifactEnvelope,
+    ArtifactSource,
+    ArtifactSpec,
+    ArtifactTarget,
+    ForgeError,
 )
 
 
@@ -86,13 +98,18 @@ def test_envelope_validator_rejects_incomplete():
             bad = dict(good)
             bad[field_name] = "" if isinstance(good[field_name], str) else {} if isinstance(good[field_name], dict) else 0
             cases.append((f"empty {field_name}", bad))
-        bad_hash = dict(good); bad_hash["output_hash"] = "not-a-hash"
+        bad_hash = dict(good)
+        bad_hash["output_hash"] = "not-a-hash"
         cases.append(("malformed output_hash", bad_hash))
-        bad_state = dict(good); bad_state["capability_state"] = "MAKE_BELIEVE"
+        bad_state = dict(good)
+        bad_state["capability_state"] = "MAKE_BELIEVE"
         cases.append(("unknown capability_state", bad_state))
-        bad_schema = dict(good); bad_schema["schema"] = dict(good["schema"]); bad_schema["schema"]["contract_version"] = "0.0.0"
+        bad_schema = dict(good)
+        bad_schema["schema"] = dict(good["schema"])
+        bad_schema["schema"]["contract_version"] = "0.0.0"
         cases.append(("wrong contract_version", bad_schema))
-        bad_ts = dict(good); bad_ts["timestamp"] = 0
+        bad_ts = dict(good)
+        bad_ts["timestamp"] = 0
         cases.append(("zero timestamp", bad_ts))
         for label, bad in cases:
             env = ArtifactEnvelope(**bad)
@@ -243,7 +260,8 @@ def test_envelope_identity_hash_deterministic():
         assert len(h1) == 64
         # timestamps differ in wall-clock but never enter the hash
         d1, d2 = asdict(r1["envelope"]), asdict(r2["envelope"])
-        d1.pop("timestamp"); d2.pop("timestamp")
+        d1.pop("timestamp")
+        d2.pop("timestamp")
         assert d1 == d2
         # receipt identity hash likewise excludes timestamp+signature
         assert receipt_identity_hash(r1["receipt"]) == receipt_identity_hash(r2["receipt"])

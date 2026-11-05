@@ -27,7 +27,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-
 from cryptography.hazmat.primitives import serialization
 
 from mini_concierge.cli.core.crypto import generate_keypair

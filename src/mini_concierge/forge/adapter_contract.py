@@ -1,18 +1,28 @@
 """Universal Forge Adapter Contract — FORGE-02 (extended by P3: Artifact Contract)."""
 from __future__ import annotations
+
 import time
 from abc import ABC, abstractmethod
 from dataclasses import asdict
-from typing import Dict, List, Optional, Any
-from .types import (
-    ArtifactSpec, ArtifactManifest, ArtifactVerification, VerificationCheck,
-    ArtifactReceipt, AdapterCapability, ForgeError, ArtifactEnvelope,
-    CapabilityState, ARTIFACT_ENVELOPE_CONTRACT_VERSION,
-    ENVELOPE_REQUIRED_FIELDS, ENVELOPE_EXTENSION_FIELDS,
-)
-from .hash_utils import canonical_hash, stable_stringify, content_hash
+from typing import Any
 
-AdapterContext = Dict[str, Any]
+from .hash_utils import canonical_hash, content_hash, stable_stringify
+from .types import (
+    ARTIFACT_ENVELOPE_CONTRACT_VERSION,
+    ENVELOPE_EXTENSION_FIELDS,
+    ENVELOPE_REQUIRED_FIELDS,
+    AdapterCapability,
+    ArtifactEnvelope,
+    ArtifactManifest,
+    ArtifactReceipt,
+    ArtifactSpec,
+    ArtifactVerification,
+    CapabilityState,
+    ForgeError,
+    VerificationCheck,
+)
+
+AdapterContext = dict[str, Any]
 
 # Known P0/P2 capability states (imported read-only; P3 never mutates
 # lifecycle semantics — it only consults them).
@@ -26,7 +36,7 @@ def build_execution_context(adapter, capability_registry, *,
                             simulation: bool = False,
                             execution_mode: str = "portable",
                             dry_run: bool = False,
-                            permissions: Optional[List[str]] = None) -> AdapterContext:
+                            permissions: list[str] | None = None) -> AdapterContext:
     """Single choke point for building an adapter execution context (P3).
 
     Every caller of ForgeAdapter.execute() must build its context here so
@@ -52,13 +62,13 @@ def _is_hex64(value: Any) -> bool:
         c in "0123456789abcdef" for c in value.lower())
 
 
-def validate_envelope(envelope: Any) -> Dict[str, Any]:
+def validate_envelope(envelope: Any) -> dict[str, Any]:
     """Machine validator for the canonical artifact envelope (P3 choke point).
 
     Fail-closed: any missing or malformed field → {"valid": False, errors}.
     Returns {"valid": True, "errors": []} only for a complete envelope.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     if not isinstance(envelope, ArtifactEnvelope):
         return {"valid": False,
                 "errors": [f"envelope must be ArtifactEnvelope, got {type(envelope).__name__}"]}
@@ -125,7 +135,7 @@ def validate_envelope(envelope: Any) -> Dict[str, Any]:
 
 def validate_envelope_linkage(envelope: ArtifactEnvelope,
                               receipt: ArtifactReceipt,
-                              verification: ArtifactVerification) -> Dict[str, Any]:
+                              verification: ArtifactVerification) -> dict[str, Any]:
     """Validate verification ↔ receipt ↔ artifact linkage in both directions.
 
     - envelope → receipt: envelope.verification_receipt.receipt_id == receipt.receiptId
@@ -134,7 +144,7 @@ def validate_envelope_linkage(envelope: ArtifactEnvelope,
       and verification.outputHash == envelope.output_hash == receipt.outputHash
     - mission/node linkage consistent across envelope and receipt.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     if envelope.artifact_id != receipt.artifactId:
         errors.append(f"receipt.artifactId {receipt.artifactId!r} != envelope.artifact_id "
                       f"{envelope.artifact_id!r}")
@@ -170,7 +180,7 @@ def envelope_identity_hash(envelope: ArtifactEnvelope) -> str:
     return canonical_hash(data)
 
 
-def receipt_identity_hash(receipt: "ArtifactReceipt") -> str:
+def receipt_identity_hash(receipt: ArtifactReceipt) -> str:
     """Canonical identity hash of a receipt.
 
     Same determinism rule: the receipt's wall-clock timestamp and its
@@ -185,7 +195,7 @@ def receipt_identity_hash(receipt: "ArtifactReceipt") -> str:
     return canonical_hash(data)
 
 
-def describe_adapter(adapter: "ForgeAdapter") -> Dict[str, Any]:
+def describe_adapter(adapter: ForgeAdapter) -> dict[str, Any]:
     """Describe stage of the contract: machine-readable adapter description."""
     cap = adapter.capability
     return {
@@ -203,7 +213,7 @@ def describe_adapter(adapter: "ForgeAdapter") -> Dict[str, Any]:
     }
 
 
-def check_contract_conformance(adapter: "ForgeAdapter") -> Dict[str, Any]:
+def check_contract_conformance(adapter: ForgeAdapter) -> dict[str, Any]:
     """Machine-checkable Describe/Execute/Verify conformance (P3).
 
     Structural check: the adapter exposes every contract member with the
@@ -211,7 +221,7 @@ def check_contract_conformance(adapter: "ForgeAdapter") -> Dict[str, Any]:
     abstract placeholder). Behavioral conformance (envelope production) is
     proven by the execute() tests, not by this function.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     describe_members = ("capability", "discover", "validate", "plan", "can_handle")
     execute_members = ("execute", "materialize", "prepare", "dry_run", "rollback")
     verify_members = ("verify", "run_verification_checks", "receipt")
@@ -240,15 +250,17 @@ class ForgeAdapter(ABC):
     async def discover(self): return {"available": True}
     async def validate(self, spec: ArtifactSpec):
         errors=[]
-        if spec.type not in self.capability.inputArtifacts: errors.append(f"Adapter {self.id} does not support {spec.type}")
-        if spec.format not in self.capability.supportedFormats: errors.append(f"Adapter {self.id} does not support {spec.format}")
+        if spec.type not in self.capability.inputArtifacts:
+            errors.append(f"Adapter {self.id} does not support {spec.type}")
+        if spec.format not in self.capability.supportedFormats:
+            errors.append(f"Adapter {self.id} does not support {spec.format}")
         return {"valid": len(errors)==0, "errors": errors}
     async def plan(self, spec: ArtifactSpec): return {"adapterId": self.id, "version": self.version, "schemaHash": self.schema_hash, "deterministic": self.capability.determinism!="nondeterministic"}
-    async def prepare(self, spec: ArtifactSpec, ctx: AdapterContext): pass
+    async def prepare(self, spec: ArtifactSpec, ctx: AdapterContext): pass  # noqa: B027
     @abstractmethod
     async def materialize(self, spec: ArtifactSpec, ctx: AdapterContext) -> bytes: ...
 
-    async def run_verification_checks(self, spec: ArtifactSpec, data: bytes) -> List[VerificationCheck]:
+    async def run_verification_checks(self, spec: ArtifactSpec, data: bytes) -> list[VerificationCheck]:
         return [VerificationCheck(name="hash-present", status="passed")]
 
     async def verify(self, spec: ArtifactSpec, data: bytes) -> ArtifactVerification:
@@ -268,7 +280,7 @@ class ForgeAdapter(ABC):
         rid = "rcpt-" + canonical_hash(sig_payload)[:16]
         return ArtifactReceipt(receiptId=rid, artifactId=spec.id, adapterId=self.id, adapterVersion=self.version, schemaHash=self.schema_hash, inputHash=input_hash, outputHash=output_hash, configHash=config_hash, verificationStatus=verification.status, provenance=provenance, lineage=lineage, timestamp=int(time.time()*1000), signature=sig, mission_id=spec.mission_id or "", node_id=spec.node_id or "")
 
-    def _contract_admission(self, spec: ArtifactSpec, ctx: AdapterContext) -> Dict[str, Any]:
+    def _contract_admission(self, spec: ArtifactSpec, ctx: AdapterContext) -> dict[str, Any]:
         """P3 contract-level production-pathway admission (no bypass).
 
         Relocates the P0/P2 SIMULATION_TOKEN exclusion from the CLI into the
@@ -371,17 +383,19 @@ class ForgeAdapter(ABC):
             production_pathway=production_pathway,
         )
 
-    async def rollback(self, spec: ArtifactSpec): pass
+    async def rollback(self, spec: ArtifactSpec): pass  # noqa: B027
     async def dry_run(self, spec: ArtifactSpec, ctx: AdapterContext):
         v=await self.validate(spec)
-        if not v["valid"]: return {"wouldSucceed": False, "estimatedBytes": 0, "errors": v["errors"]}
+        if not v["valid"]:
+            return {"wouldSucceed": False, "estimatedBytes": 0, "errors": v["errors"]}
         return {"wouldSucceed": True, "estimatedBytes": 1024, "errors": []}
 
     async def execute(self, spec: ArtifactSpec, ctx: AdapterContext):
         # P3: contract-level admission — no bypass via direct invocation.
         admission = self._contract_admission(spec, ctx)
         v=await self.validate(spec)
-        if not v["valid"]: raise ForgeError(f"Validation failed: {'; '.join(v['errors'])}", "VALIDATION_FAILED", spec.id)
+        if not v["valid"]:
+            raise ForgeError(f"Validation failed: {'; '.join(v['errors'])}", "VALIDATION_FAILED", spec.id)
         await self.prepare(spec, ctx)
         if ctx.get("dryRun"):
             verification = ArtifactVerification(artifactId=spec.id, status="skipped", checks=[VerificationCheck(name="dry-run", status="skipped")], outputHash="dry-run", verifiedAt=int(time.time()*1000), verifierVersion="dry-run")
@@ -391,7 +405,8 @@ class ForgeAdapter(ABC):
             return {"artifactId": spec.id, "bytes": b"", "manifest": manifest, "verification": verification, "receipt": receipt}
         data = await self.materialize(spec, ctx)
         verification = await self.verify(spec, data)
-        if verification.status=="failed": raise ForgeError(f"Verification failed for {spec.id}", "VERIFICATION_FAILED", spec.id)
+        if verification.status=="failed":
+            raise ForgeError(f"Verification failed for {spec.id}", "VERIFICATION_FAILED", spec.id)
         receipt = await self.receipt(spec, data, verification, ctx)
         manifest = self._build_manifest(spec, data, ctx, verification, receipt,
                                         admission["capability_state"], admission["simulation"])
@@ -411,7 +426,9 @@ class ForgeAdapter(ABC):
     def _build_manifest(self, spec: ArtifactSpec, data: bytes, ctx: AdapterContext,
                         verification: ArtifactVerification, receipt: ArtifactReceipt,
                         capability_state: str, simulation: bool) -> ArtifactManifest:
-        output_hash = content_hash(data); input_hash = canonical_hash({"id": spec.id, "type": spec.type}); config_hash = canonical_hash(spec.config)
+        output_hash = content_hash(data)
+        input_hash = canonical_hash({"id": spec.id, "type": spec.type})
+        config_hash = canonical_hash(spec.config)
         return ArtifactManifest(manifestId=f"mfst-{spec.id}", artifactId=spec.id, type=spec.type, format=spec.format, version=spec.version, inputHash=input_hash, outputHash=output_hash, configHash=config_hash, adapterId=self.id, adapterVersion=self.version, schemaHash=self.schema_hash, dependencies=list(spec.dependencies), provenance={"sourceHash": input_hash, "buildPlanId": f"plan-{spec.id}", "parentArtifacts": [d.artifactId for d in spec.dependencies], "toolVersions": {self.id: self.version}, "permissions": list(ctx.get("permissions",[]))}, createdAt=int(time.time()*1000),
             # P3 — envelope linkage (required fields; no defaults).
             mission_id=spec.mission_id or "", node_id=spec.node_id or "",
@@ -421,42 +438,54 @@ class ForgeAdapter(ABC):
             capability_state=capability_state,
             production_pathway=(not simulation) and verification.status == "passed")
 
-    def can_handle(self, type_: str, fmt: str, mode: Optional[str]=None) -> bool:
+    def can_handle(self, type_: str, fmt: str, mode: str | None=None) -> bool:
         type_ok = type_ in self.capability.inputArtifacts
         fmt_ok = fmt in self.capability.supportedFormats
         mode_ok = (mode is None) or (mode in self.capability.executionModes)
         return type_ok and fmt_ok and mode_ok
 
 class AdapterCapabilityRegistry:
-    def __init__(self): self._adapters: Dict[str, ForgeAdapter] = {}
+    def __init__(self): self._adapters: dict[str, ForgeAdapter] = {}
     def register(self, adapter: ForgeAdapter): self._adapters[adapter.id]=adapter
     def get(self, adapter_id: str): return self._adapters.get(adapter_id)
     def adapter_ids(self): return sorted(self._adapters.keys())
     def list(self): return [a.capability for a in self._adapters.values()]
-    def resolve(self, type_: str, fmt: str, mode: Optional[str]=None):
+    def resolve(self, type_: str, fmt: str, mode: str | None=None):
         for a in self._adapters.values():
-            if a.can_handle(type_, fmt, mode): return a
+            if a.can_handle(type_, fmt, mode):
+                return a
         return None
     def check_compatibility(self, spec: ArtifactSpec, adapter_id: str):
         a=self._adapters.get(adapter_id)
-        if not a: return {"compatible": False, "reason": f"Adapter {adapter_id} not registered"}
-        if not a.can_handle(spec.type, spec.format): return {"compatible": False, "reason": f"Adapter {adapter_id} cannot handle {spec.type} -> {spec.format}"}
+        if not a:
+            return {"compatible": False, "reason": f"Adapter {adapter_id} not registered"}
+        if not a.can_handle(spec.type, spec.format):
+            return {"compatible": False, "reason": f"Adapter {adapter_id} cannot handle {spec.type} -> {spec.format}"}
         return {"compatible": True}
     def hash(self): return canonical_hash(sorted([{"id": a.id, "v": a.version, "h": a.schema_hash} for a in self._adapters.values()], key=lambda x: x["id"]))
 
-def validate_adapter_capability(cap: AdapterCapability): 
+def validate_adapter_capability(cap: AdapterCapability):
     errors=[]
-    if not cap.adapterId: errors.append("adapterId required")
-    if not cap.version: errors.append("version required")
-    if not cap.schemaHash: errors.append("schemaHash required")
-    if not cap.inputArtifacts: errors.append("inputArtifacts required")
-    if not cap.supportedFormats: errors.append("supportedFormats required")
-    if not cap.executionModes: errors.append("executionModes required")
+    if not cap.adapterId:
+        errors.append("adapterId required")
+    if not cap.version:
+        errors.append("version required")
+    if not cap.schemaHash:
+        errors.append("schemaHash required")
+    if not cap.inputArtifacts:
+        errors.append("inputArtifacts required")
+    if not cap.supportedFormats:
+        errors.append("supportedFormats required")
+    if not cap.executionModes:
+        errors.append("executionModes required")
     return {"valid": len(errors)==0, "errors": errors}
 
 def validate_artifact_spec(spec: ArtifactSpec):
     errors=[]
-    if not spec.id: errors.append("id required")
-    if not spec.type: errors.append("type required")
-    if not spec.format: errors.append("format required")
+    if not spec.id:
+        errors.append("id required")
+    if not spec.type:
+        errors.append("type required")
+    if not spec.format:
+        errors.append("format required")
     return {"valid": len(errors)==0, "errors": errors}

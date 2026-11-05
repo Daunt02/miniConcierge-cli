@@ -1,26 +1,60 @@
 """Forge — Artifact Builder + Deliverable Compiler."""
-from .hash_utils import stable_stringify, canonical_hash, content_hash
-from .types import *
-from .registry import artifact_registry, format_registry, ArtifactRegistry, FormatRegistry
-from .adapter_contract import ForgeAdapter, AdapterCapabilityRegistry, validate_adapter_capability
 from .adapter_contract import (  # P3 — artifact contract surface
-    build_execution_context, validate_envelope, validate_envelope_linkage,
-    envelope_identity_hash, describe_adapter, check_contract_conformance)
+    AdapterCapabilityRegistry,
+    ForgeAdapter,
+    build_execution_context,
+    check_contract_conformance,
+    describe_adapter,
+    envelope_identity_hash,
+    validate_adapter_capability,
+    validate_envelope,
+    validate_envelope_linkage,
+)
 from .capability import CapabilityRegistry, CapabilityResolver, apply_capability_freeze
-from .planner import ForgePlanner
-from .deliverable import DeliverableCompiler
-from .materializers import (
-    CsvAdapter, TsvAdapter, JsonAdapter, JsonlAdapter, YamlAdapter, XmlAdapter, SqlAdapterForge,
-    MarkdownAdapter, HtmlAdapter, XlsxAdapter, PdfAdapter, DocxAdapter, PptxAdapter,
-    SvgAdapter, PngAdapter, JpegAdapter, WebpAdapter,
-    WavAdapter, Mp4Adapter, WebmAdapter,
-    GltfAdapter, GlbAdapter, ObjAdapter, StlAdapter,
-    StepAdapter, DxfAdapter, UnrealAdapter, UnityAdapter, BlenderAdapter,
-)
 from .codegen import (  # P4 — code forge
-    GameDomainAdapter, CSharpAdapter, TestsAdapter, ProjectAdapter,
+    CSharpAdapter,
+    GameDomainAdapter,
+    ProjectAdapter,
+    TestsAdapter,
 )
+from .deliverable import DeliverableCompiler
+from .hash_utils import canonical_hash, content_hash, stable_stringify
 from .hash_utils import canonical_hash as _ch
+from .materializers import (
+    BlenderAdapter,
+    CsvAdapter,
+    DocxAdapter,
+    DxfAdapter,
+    GlbAdapter,
+    GltfAdapter,
+    HtmlAdapter,
+    JpegAdapter,
+    JsonAdapter,
+    JsonlAdapter,
+    MarkdownAdapter,
+    Mp4Adapter,
+    ObjAdapter,
+    PdfAdapter,
+    PngAdapter,
+    PptxAdapter,
+    SqlAdapterForge,
+    StepAdapter,
+    StlAdapter,
+    SvgAdapter,
+    TsvAdapter,
+    UnityAdapter,
+    UnrealAdapter,
+    WavAdapter,
+    WebmAdapter,
+    WebpAdapter,
+    XlsxAdapter,
+    XmlAdapter,
+    YamlAdapter,
+)
+from .planner import ForgePlanner
+from .registry import ArtifactRegistry, FormatRegistry, artifact_registry, format_registry
+from .types import *  # noqa: F403
+
 
 def create_default_forge():
     reg = AdapterCapabilityRegistry()
@@ -64,5 +98,9 @@ def create_default_forge():
 forge = create_default_forge()
 __all__ = ["forge","create_default_forge","artifact_registry","format_registry","ForgeAdapter","AdapterCapabilityRegistry","ForgePlanner","DeliverableCompiler","CapabilityRegistry","CapabilityResolver","apply_capability_freeze",
            # P3 — artifact contract surface
-           "build_execution_context","validate_envelope","validate_envelope_linkage","envelope_identity_hash","describe_adapter","check_contract_conformance",
-           "ArtifactEnvelope","ARTIFACT_ENVELOPE_CONTRACT_VERSION","ENVELOPE_REQUIRED_FIELDS"]
+           "build_execution_context","validate_envelope","validate_envelope_linkage","envelope_identity_hash","describe_adapter","check_contract_conformance","validate_adapter_capability",
+           "ArtifactEnvelope","ARTIFACT_ENVELOPE_CONTRACT_VERSION","ENVELOPE_REQUIRED_FIELDS",  # noqa: F405
+           # hash_utils re-exports
+           "canonical_hash","content_hash","stable_stringify",
+           # registry re-exports
+           "ArtifactRegistry","FormatRegistry"]

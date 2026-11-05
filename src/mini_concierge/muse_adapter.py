@@ -31,22 +31,21 @@ import hashlib
 import json
 import os
 import uuid
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable
 
-from mini_concierge.cli.core.governance_verify import (
-    GOVERNANCE_AUTHORITY_ID,
-    resolve_governance_keyring,
-    verify_decision,
-)
 from mini_concierge.cli.core.execution_surfaces import (
     InnerGovernanceDenied,
     InnerLifecycleFailed,
     is_governed_muse_executor,
-    make_governed_muse_executor,
     ungoverned_bypass_reason,
+)
+from mini_concierge.cli.core.governance_verify import (
+    GOVERNANCE_AUTHORITY_ID,
+    resolve_governance_keyring,
+    verify_decision,
 )
 
 # Note for integrators: make_governed_muse_executor (imported above) is the
@@ -118,11 +117,11 @@ class GovernanceReference:
 class MuseExecutionRequest:
     request_id: str
     operation: str
-    parameters: Dict[str, Any]
-    scope: Dict[str, Any] = field(default_factory=dict)
-    constraints: Dict[str, Any] = field(default_factory=dict)
+    parameters: dict[str, Any]
+    scope: dict[str, Any] = field(default_factory=dict)
+    constraints: dict[str, Any] = field(default_factory=dict)
     evidence_policy: str = "hash-only"
-    governance_context: Optional[GovernanceReference] = None
+    governance_context: GovernanceReference | None = None
 
     @property
     def input_hash(self) -> str:
@@ -134,7 +133,7 @@ class MiniConciergeExecutionRequest:
     """miniConcierge-side projection. trace_id := request_id (Muse)."""
     trace_id: str
     capability_id: str
-    payload: Dict[str, Any]
+    payload: dict[str, Any]
     governance_ref: GovernanceReference
 
 
@@ -170,7 +169,7 @@ class CapabilityExecutionError(RuntimeError):
 # Request construction (T14 objective 1-5)
 # --------------------------------------------------------------------------
 
-def build_request(raw: Dict[str, Any]) -> MuseExecutionRequest:
+def build_request(raw: dict[str, Any]) -> MuseExecutionRequest:
     """Normalize a raw inbound dict into a MuseExecutionRequest.
 
     Generates request_id when absent; preserves it when present.
@@ -209,11 +208,11 @@ _VERDICT_FIELDS = ("decision_id", "verdict", "request_id", "operation",
                    "scope", "issued_by", "issued_at", "authority_note")
 
 
-def _verdict_body(verdict: Dict[str, Any]) -> Dict[str, Any]:
+def _verdict_body(verdict: dict[str, Any]) -> dict[str, Any]:
     return {k: verdict[k] for k in verdict if k != "decision_hash"}
 
 
-def _scope_ceiling(scope: Dict[str, Any]) -> Optional[str]:
+def _scope_ceiling(scope: dict[str, Any]) -> str | None:
     """Derive the expected requested ceiling from the request scope.
 
     Implements the S2-02 §4 scope vocabulary.  Returns "READ", or None when
@@ -236,14 +235,14 @@ def _scope_ceiling(scope: Dict[str, Any]) -> Optional[str]:
     return "READ"
 
 
-def _v8_verify_authority(verdict: Dict[str, Any],
+def _v8_verify_authority(verdict: dict[str, Any],
                          ref: GovernanceReference,
                          *,
                          expected_run_id: str,
-                         expected_ceiling: Optional[str],
-                         expected_policy_id: Optional[str],
-                         authority_keyring: Optional[Dict[str, bytes]],
-                         v) -> Optional[str]:
+                         expected_ceiling: str | None,
+                         expected_policy_id: str | None,
+                         authority_keyring: dict[str, bytes] | None,
+                         v) -> str | None:
     """V8-authoritative: verify the governance authority's signature.
 
     Runs BEFORE the executor can be entered.  Returns None on success, else
@@ -267,7 +266,7 @@ def _v8_verify_authority(verdict: Dict[str, Any],
     if keyring is None:
         try:
             keyring = resolve_governance_keyring()
-        except Exception as exc:
+        except Exception:
             keyring = {}
     claimed_fp = ref.key_fingerprint or verdict.get("key_fingerprint") or None
     result = verify_decision(
@@ -288,11 +287,11 @@ def _v8_verify_authority(verdict: Dict[str, Any],
 
 def consume_verdict(request: MuseExecutionRequest,
                     verdict_dir: str,
-                    now: Optional[datetime] = None,
+                    now: datetime | None = None,
                     *,
-                    expected_policy_id: Optional[str] = None,
-                    authority_keyring: Optional[Dict[str, bytes]] = None
-                    ) -> Tuple[Optional[Dict[str, Any]], List[VRuleOutcome], Optional[str]]:
+                    expected_policy_id: str | None = None,
+                    authority_keyring: dict[str, bytes] | None = None
+                    ) -> tuple[dict[str, Any] | None, list[VRuleOutcome], str | None]:
     """Validate the request's GovernanceReference against the verdict file.
 
     Returns (verdict_dict_or_None, v_rule_outcomes, failure_or_None).
@@ -306,7 +305,7 @@ def consume_verdict(request: MuseExecutionRequest,
     """
     now = now or datetime.now(timezone.utc)
     ref = request.governance_context
-    outcomes: List[VRuleOutcome] = []
+    outcomes: list[VRuleOutcome] = []
 
     def v(rule: str, ok: bool, detail: str = "") -> bool:
         outcomes.append(VRuleOutcome(rule=rule,
@@ -316,7 +315,7 @@ def consume_verdict(request: MuseExecutionRequest,
 
     path = os.path.join(verdict_dir, f"{ref.decision_id}.json")
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             verdict = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
         v("V1-resolvable", False, f"{ref.decision_id}: {exc}")
@@ -393,14 +392,14 @@ def consume_verdict(request: MuseExecutionRequest,
 # Capability re-check (declaration != entitlement)
 # --------------------------------------------------------------------------
 
-def is_exec_class(row: Dict[str, Any]) -> bool:
+def is_exec_class(row: dict[str, Any]) -> bool:
     """True when the manifest row requires a governance reference at Execute."""
     return "governance_ref required" in str(row.get("approval", ""))
 
 
 def default_capability_check(operation: str,
-                             manifest_rows: List[Dict[str, Any]],
-                             now: Optional[datetime] = None) -> CapabilityCheck:
+                             manifest_rows: list[dict[str, Any]],
+                             now: datetime | None = None) -> CapabilityCheck:
     rows = {r["id"]: r for r in manifest_rows}
     row = rows.get(operation)
     checked_at = (now or datetime.now(timezone.utc)).isoformat()
@@ -417,7 +416,7 @@ def default_capability_check(operation: str,
 # Receipt sealing (write-once)
 # --------------------------------------------------------------------------
 
-def seal_receipt(receipt: Dict[str, Any], receipts_dir: str) -> str:
+def seal_receipt(receipt: dict[str, Any], receipts_dir: str) -> str:
     """Write the receipt JSON exactly once. Raises if the id already exists."""
     os.makedirs(receipts_dir, exist_ok=True)
     path = os.path.join(receipts_dir, f"{receipt['receipt_id']}.json")
@@ -433,24 +432,24 @@ def seal_receipt(receipt: Dict[str, Any], receipts_dir: str) -> str:
 # Submission: Muse -> Adapter -> miniConcierge
 # --------------------------------------------------------------------------
 
-Executor = Callable[[MiniConciergeExecutionRequest], Dict[str, Any]]
-Checker = Callable[[str, List[Dict[str, Any]]], CapabilityCheck]
+Executor = Callable[[MiniConciergeExecutionRequest], dict[str, Any]]
+Checker = Callable[[str, list[dict[str, Any]]], CapabilityCheck]
 
 
-def _check_entry(check: str, klass: str, outcome: str, detail: str = "") -> Dict[str, Any]:
+def _check_entry(check: str, klass: str, outcome: str, detail: str = "") -> dict[str, Any]:
     return {"check": check, "class": klass, "outcome": outcome, "detail": detail}
 
 
 def submit(request: MuseExecutionRequest,
            *,
            verdict_dir: str,
-           manifest_rows: List[Dict[str, Any]],
-           executor: Optional[Executor] = None,
-           capability_checker: Optional[Checker] = None,
-           receipts_dir: Optional[str] = None,
-           now: Optional[datetime] = None,
-           expected_policy_id: Optional[str] = None,
-           authority_keyring: Optional[Dict[str, bytes]] = None) -> Dict[str, Any]:
+           manifest_rows: list[dict[str, Any]],
+           executor: Executor | None = None,
+           capability_checker: Checker | None = None,
+           receipts_dir: str | None = None,
+           now: datetime | None = None,
+           expected_policy_id: str | None = None,
+           authority_keyring: dict[str, bytes] | None = None) -> dict[str, Any]:
     """Run the full pipeline and return the canonical receipt (dict).
 
     State path: DISCOVERED -> ACCEPTED -> GOVERNED -> EXECUTING ->
@@ -464,20 +463,20 @@ def submit(request: MuseExecutionRequest,
     omitted they resolve from the kernel keystore's ``governance`` family.
     """
     now = now or datetime.now(timezone.utc)
-    states: List[str] = ["DISCOVERED"]
-    checks: List[Dict[str, Any]] = []
-    evidence_refs: List[Dict[str, Any]] = []
-    verdict_info: Optional[Dict[str, Any]] = None
-    v_outcomes: List[Dict[str, Any]] = []
-    cap_check: Optional[Dict[str, Any]] = None
+    states: list[str] = ["DISCOVERED"]
+    checks: list[dict[str, Any]] = []
+    evidence_refs: list[dict[str, Any]] = []
+    verdict_info: dict[str, Any] | None = None
+    v_outcomes: list[dict[str, Any]] = []
+    cap_check: dict[str, Any] | None = None
     status = ExecutionStatus.FAILED
-    result: Optional[Dict[str, Any]] = None
-    output_hash: Optional[str] = None
-    tool_output_hash: Optional[str] = None
-    errors: List[Dict[str, Any]] = []
-    inner_governance_info: Optional[Dict[str, Any]] = None
+    result: dict[str, Any] | None = None
+    output_hash: str | None = None
+    tool_output_hash: str | None = None
+    errors: list[dict[str, Any]] = []
+    inner_governance_info: dict[str, Any] | None = None
 
-    def _finish() -> Dict[str, Any]:
+    def _finish() -> dict[str, Any]:
         failed = [c for c in checks if c["outcome"] != "pass"]
         receipt = {
             "receipt_id": f"mc-receipt-{uuid.uuid4().hex[:12]}",
@@ -572,8 +571,8 @@ def submit(request: MuseExecutionRequest,
         if verdict["verdict"] == "DENY":
             status = ExecutionStatus.GOVERNANCE_DENIED
             errors.append({"code": "GOVERNANCE_DENIED",
-                           "detail": f"referenced verdict DENY enforced at GOVERNED; "
-                                     f"EXECUTING never entered"})
+                           "detail": "referenced verdict DENY enforced at GOVERNED; "
+                                     "EXECUTING never entered"})
             states.append("GOVERNANCE_DENIED")
             checks.append(_check_entry("no invocation on DENY", "D0", "pass",
                                        "EXECUTING never entered; no mutation"))

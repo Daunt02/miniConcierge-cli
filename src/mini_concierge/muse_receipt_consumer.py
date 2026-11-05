@@ -15,8 +15,8 @@ Hard rules:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
-from typing import Any, Dict, List, Optional
+from dataclasses import asdict, dataclass
+from typing import Any
 
 # Muse-facing states. Distinct from the raw ExecutionStatus: capability
 # problems and execution problems are separate classes here.
@@ -35,10 +35,10 @@ _STATES = (GOVERNED, EXECUTING, RETURNED, VERIFIED, RECORDED,
            VERIFICATION_FAILED)
 
 
-def _muse_state(receipt: Dict[str, Any]) -> str:
+def _muse_state(receipt: dict[str, Any]) -> str:
     """Map a canonical receipt to the single Muse-facing state."""
     status = receipt.get("status")
-    states: List[str] = receipt.get("states", []) or []
+    states: list[str] = receipt.get("states", []) or []
     verification = receipt.get("verification", {}) or {}
 
     if status == "GOVERNANCE_DENIED":
@@ -83,25 +83,25 @@ def _muse_state(receipt: Dict[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class MuseFacingResult:
-    request_id: Optional[str]
-    operation: Optional[str]
-    scope: Dict[str, Any]
-    decision_id: Optional[str]
-    decision_hash: Optional[str]
-    governance_validation: Optional[Dict[str, Any]]
-    capability_result: Optional[Dict[str, Any]]
-    execution_result: Optional[Dict[str, Any]]
-    verification_result: Dict[str, Any]
-    receipt_id: Optional[str]
+    request_id: str | None
+    operation: str | None
+    scope: dict[str, Any]
+    decision_id: str | None
+    decision_hash: str | None
+    governance_validation: dict[str, Any] | None
+    capability_result: dict[str, Any] | None
+    execution_result: dict[str, Any] | None
+    verification_result: dict[str, Any]
+    receipt_id: str | None
     state: str
     may_claim_success: bool
     summary: str
 
-    def as_dict(self) -> Dict[str, Any]:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def consume_receipt(receipt: Dict[str, Any]) -> MuseFacingResult:
+def consume_receipt(receipt: dict[str, Any]) -> MuseFacingResult:
     """Derive the Muse-facing result from the canonical receipt.
 
     `may_claim_success` is True ONLY when the receipt establishes VERIFIED
@@ -109,7 +109,7 @@ def consume_receipt(receipt: Dict[str, Any]) -> MuseFacingResult:
     ALLOW verdicts, EXECUTING states, and RETURNED states.
     """
     state = _muse_state(receipt)
-    states: List[str] = receipt.get("states", []) or []
+    states: list[str] = receipt.get("states", []) or []
     verification = receipt.get("verification", {}) or {}
     governance = receipt.get("governance") or {}
 
@@ -137,7 +137,7 @@ def consume_receipt(receipt: Dict[str, Any]) -> MuseFacingResult:
     )
 
 
-def _render_summary(receipt: Dict[str, Any], state: str,
+def _render_summary(receipt: dict[str, Any], state: str,
                     may_claim_success: bool) -> str:
     op = receipt.get("operation")
     governance = receipt.get("governance") or {}

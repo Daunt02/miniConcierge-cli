@@ -17,6 +17,11 @@ import subprocess
 from datetime import datetime, timezone
 
 import pytest
+from _s2_test_authority import (
+    KEYRING,
+    governance_context_for,
+    write_signed_verdict,
+)
 
 from mini_concierge.muse_adapter import (
     CapabilityCheck,
@@ -28,11 +33,6 @@ from mini_concierge.muse_lazy_bridge import (
     interpret_and_route,
 )
 from mini_concierge.muse_receipt_consumer import consume_receipt
-from _s2_test_authority import (
-    KEYRING,
-    governance_context_for,
-    write_signed_verdict,
-)
 
 NOW = datetime(2026, 9, 23, 13, 30, 0, tzinfo=timezone.utc)
 MAIN_BASELINE = "1fb455ce"
@@ -73,7 +73,8 @@ def write_verdict(verdicts_dir, decision_id, verdict, request_id, operation,
     # authority key is pinned via authority_keyring in route().
     mutate = None
     if tamper:
-        mutate = lambda body: body.update({"operation": "shell.exec"})
+        def mutate(body):
+            body.update({"operation": "shell.exec"})
     return write_signed_verdict(
         verdicts_dir, decision_id, verdict, request_id, operation, scope,
         NOW.isoformat(), mutate=mutate)

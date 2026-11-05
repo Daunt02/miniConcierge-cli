@@ -1,9 +1,12 @@
 """Concrete Forge adapters — FORGE-04..09"""
 from __future__ import annotations
+
 import json
+
 from .adapter_contract import ForgeAdapter
-from .types import AdapterCapability, ArtifactSpec, VerificationCheck
 from .hash_utils import canonical_hash, stable_stringify
+from .types import AdapterCapability, ArtifactSpec, VerificationCheck
+
 
 def _enc(s: str) -> bytes:
     return s.encode("utf-8")
@@ -52,19 +55,22 @@ def _to_yaml(value, indent=0):
 class CsvAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.csv", version="1.0.0", schemaHash=canonical_hash("forge.data.csv-1.0.0"), inputArtifacts=["Dataset","Table","Spreadsheet","BOM","CutList"], outputArtifacts=["Dataset","Table"], supportedFormats=["csv"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["csv-generation"])
     async def materialize(self, spec, ctx):
-        rows = _rows(spec); cols = _cols(spec, rows)
+        rows = _rows(spec)
+        cols = _cols(spec, rows)
         header = ",".join(_csv_escape(c) for c in cols)
         lines = [",".join(_csv_escape(r.get(c)) for c in cols) for r in rows]
         body = "\n".join([header] + lines) + ("\n" if rows else "")
         return _enc(body)
     async def run_verification_checks(self, spec, data):
-        text = data.decode(); lines = [l for l in text.split("\n") if l]
+        text = data.decode()
+        lines = [line for line in text.split("\n") if line]
         return [VerificationCheck(name="csv-header-present", status="passed" if lines else "failed")]
 
 class TsvAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.tsv", version="1.0.0", schemaHash=canonical_hash("forge.data.tsv-1.0.0"), inputArtifacts=["Dataset","Table"], outputArtifacts=["Dataset"], supportedFormats=["tsv"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["tsv-generation"])
     async def materialize(self, spec, ctx):
-        rows = _rows(spec); cols = _cols(spec, rows)
+        rows = _rows(spec)
+        cols = _cols(spec, rows)
         header = "\t".join(cols)
         lines = ["\t".join(str(r.get(c,"")).replace("\t"," ") for c in cols) for r in rows]
         return _enc("\n".join([header] + lines) + ("\n" if rows else ""))
@@ -73,19 +79,22 @@ class JsonAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.json", version="1.0.0", schemaHash=canonical_hash("forge.data.json-1.0.0"), inputArtifacts=["Dataset","Table","Graph","KnowledgeGraph","IntakeV2","HDCState","DAG","GenericArtifact","EvidenceBundle","Report","BOM","ManufacturingPackage"], outputArtifacts=["Dataset"], supportedFormats=["json"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["json-generation"])
     async def materialize(self, spec, ctx):
         data = spec.source.inlineData if spec.source.inlineData is not None else spec.config.get("data") or spec.config
-        raw = stable_stringify(data); parsed = json.loads(raw)
+        raw = stable_stringify(data)
+        parsed = json.loads(raw)
         pretty = json.dumps(parsed, sort_keys=True, indent=2)
         return _enc(pretty)
     async def run_verification_checks(self, spec, data):
         try:
-            json.loads(data.decode()); return [VerificationCheck(name="json-valid", status="passed")]
+            json.loads(data.decode())
+            return [VerificationCheck(name="json-valid", status="passed")]
         except Exception as e:
             return [VerificationCheck(name="json-valid", status="failed", message=str(e))]
 
 class JsonlAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.jsonl", version="1.0.0", schemaHash=canonical_hash("forge.data.jsonl-1.0.0"), inputArtifacts=["Dataset"], outputArtifacts=["Dataset"], supportedFormats=["jsonl"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["jsonl-generation"])
     async def materialize(self, spec, ctx):
-        rows = _rows(spec); arr = rows if isinstance(rows, list) else [rows]
+        rows = _rows(spec)
+        arr = rows if isinstance(rows, list) else [rows]
         return _enc("\n".join(stable_stringify(r) for r in arr) + ("\n" if arr else ""))
 
 class YamlAdapter(ForgeAdapter):
@@ -97,7 +106,8 @@ class YamlAdapter(ForgeAdapter):
 class XmlAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.xml", version="1.0.0", schemaHash=canonical_hash("forge.data.xml-1.0.0"), inputArtifacts=["Dataset","Table"], outputArtifacts=["Dataset"], supportedFormats=["xml"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["xml-generation"])
     async def materialize(self, spec, ctx):
-        rows = _rows(spec); arr = rows if isinstance(rows, list) else [rows]
+        rows = _rows(spec)
+        arr = rows if isinstance(rows, list) else [rows]
         root = "rows" if (arr and isinstance(arr[0], dict) and arr[0]) else "root"
         xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<{root}>\n'
         for row in arr:
@@ -114,7 +124,8 @@ class XmlAdapter(ForgeAdapter):
 class SqlAdapterForge(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.data.sql", version="1.0.0", schemaHash=canonical_hash("forge.data.sql-1.0.0"), inputArtifacts=["Dataset","Table","Database"], outputArtifacts=["Dataset"], supportedFormats=["sql"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["sql-generation"])
     async def materialize(self, spec, ctx):
-        table = spec.config.get("table","data"); rows = _rows(spec)
+        table = spec.config.get("table","data")
+        rows = _rows(spec)
         arr = rows if isinstance(rows, list) else []
         cols = sorted(arr[0].keys()) if arr and isinstance(arr[0], dict) else ["id"]
         sql = f"-- Forge SQL dump for {table}\nCREATE TABLE IF NOT EXISTS {table} ({', '.join(cols)});\n"
@@ -126,49 +137,59 @@ class SqlAdapterForge(ForgeAdapter):
 class MarkdownAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.md", version="1.0.0", schemaHash=canonical_hash("forge.doc.md-1.0.0"), inputArtifacts=["Report","WebDocument","Book"], outputArtifacts=["Report"], supportedFormats=["md"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["markdown-generation"])
     async def materialize(self, spec, ctx):
-        title = spec.config.get("title", spec.id); body = spec.config.get("body") or (spec.source.inlineData if isinstance(spec.source.inlineData, str) else "") or ""
+        title = spec.config.get("title", spec.id)
+        body = spec.config.get("body") or (spec.source.inlineData if isinstance(spec.source.inlineData, str) else "") or ""
         return _enc(f"# {title}\n\n{body}\n")
 
 class HtmlAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.html", version="1.0.0", schemaHash=canonical_hash("forge.doc.html-1.0.0"), inputArtifacts=["Report","WebDocument","Book"], outputArtifacts=["Report"], supportedFormats=["html"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["html-generation"])
     async def materialize(self, spec, ctx):
-        title = spec.config.get("title", spec.id); body = spec.config.get("body","")
+        title = spec.config.get("title", spec.id)
+        body = spec.config.get("body","")
         return _enc(f'<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>{title}</title></head><body><h1>{title}</h1><p>{body}</p></body></html>')
 
 class XlsxAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.xlsx", version="1.0.0", schemaHash=canonical_hash("forge.doc.xlsx-1.0.0"), inputArtifacts=["Table","Spreadsheet","BOM"], outputArtifacts=["Spreadsheet"], supportedFormats=["xlsx"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["xlsx-generation"])
     async def materialize(self, spec, ctx):
-        rows = _rows(spec); arr = rows if isinstance(rows, list) else []
+        rows = _rows(spec)
+        arr = rows if isinstance(rows, list) else []
         cols = sorted(arr[0].keys()) if arr and isinstance(arr[0], dict) else ["col"]
         tsv = "\n".join(["\t".join(cols)] + ["\t".join(str(r.get(c,"")) for c in cols) for r in arr])
         return _enc(f"PK\x03\x04:XLSX:{spec.id}:{tsv}")
     async def run_verification_checks(self, s, d):
-        head = d[:2].decode(errors="ignore"); return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed", actual=head, expected="PK")]
+        head = d[:2].decode(errors="ignore")
+        return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed", actual=head, expected="PK")]
 
 class PdfAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.pdf", version="1.0.0", schemaHash=canonical_hash("forge.doc.pdf-1.0.0"), inputArtifacts=["Report","Book","Drawing","ManufacturingPackage"], outputArtifacts=["Report"], supportedFormats=["pdf"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["pdf-generation"])
     async def materialize(self, spec, ctx):
-        title = spec.config.get("title", spec.id); body = spec.config.get("body","")
+        title = spec.config.get("title", spec.id)
+        body = spec.config.get("body","")
         pdf = f"%PDF-1.4\n% Forge PDF for {spec.id}\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Contents 4 0 R >>\nendobj\n4 0 obj\n<< /Length {len(title)+len(body)} >>\nstream\nBT /F1 12 Tf ({title}: {body}) Tj ET\nendstream\nendobj\nxref\ntrailer\n%%EOF"
         return _enc(pdf)
     async def run_verification_checks(self, s, d):
-        head = d[:5].decode(errors="ignore"); return [VerificationCheck(name="pdf-header", status="passed" if head.startswith("%PDF") else "failed", actual=head, expected="%PDF-")]
+        head = d[:5].decode(errors="ignore")
+        return [VerificationCheck(name="pdf-header", status="passed" if head.startswith("%PDF") else "failed", actual=head, expected="%PDF-")]
 
 class DocxAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.docx", version="1.0.0", schemaHash=canonical_hash("forge.doc.docx-1.0.0"), inputArtifacts=["Report","Book"], outputArtifacts=["Report"], supportedFormats=["docx"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["docx-generation"])
     async def materialize(self, spec, ctx):
-        title = spec.config.get("title", spec.id); body = spec.config.get("body","")
+        title = spec.config.get("title", spec.id)
+        body = spec.config.get("body","")
         return _enc(f"PK\x03\x04:DOCX:{spec.id}:{title}:{body}")
     async def run_verification_checks(self, s, d):
-        head = d[:2].decode(errors="ignore"); return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed")]
+        head = d[:2].decode(errors="ignore")
+        return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed")]
 
 class PptxAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.doc.pptx", version="1.0.0", schemaHash=canonical_hash("forge.doc.pptx-1.0.0"), inputArtifacts=["Presentation"], outputArtifacts=["Presentation"], supportedFormats=["pptx"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["pptx-generation"])
     async def materialize(self, spec, ctx):
-        title = spec.config.get("title", spec.id); slides = spec.config.get("slides",[])
+        title = spec.config.get("title", spec.id)
+        slides = spec.config.get("slides",[])
         return _enc(f"PK\x03\x04:PPTX:{spec.id}:{title}:{'|'.join(slides)}")
     async def run_verification_checks(self, s, d):
-        head = d[:2].decode(errors="ignore"); return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed")]
+        head = d[:2].decode(errors="ignore")
+        return [VerificationCheck(name="zip-magic", status="passed" if head=="PK" else "failed")]
 
 class SvgAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.graphics.svg", version="1.0.0", schemaHash=canonical_hash("forge.graphics.svg-1.0.0"), inputArtifacts=["VectorScene","Illustration","Diagram","Drawing"], outputArtifacts=["VectorScene"], supportedFormats=["svg"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["svg-generation"])
@@ -192,10 +213,13 @@ class SvgAdapter(ForgeAdapter):
             elif t == "path":
                 svg += f'<path d="{p.get("d","")}" />'
         if not primitives:
-            title = spec.config.get("title", spec.id); svg += f'<text x="50%" y="50%" text-anchor="middle">{title}</text>'
-        svg += "</svg>"; return _enc(svg)
+            title = spec.config.get("title", spec.id)
+            svg += f'<text x="50%" y="50%" text-anchor="middle">{title}</text>'
+        svg += "</svg>"
+        return _enc(svg)
     async def run_verification_checks(self, s, d):
-        t = d.decode(errors="ignore"); return [VerificationCheck(name="svg-structure", status="passed" if "<svg" in t and "</svg>" in t else "failed")]
+        t = d.decode(errors="ignore")
+        return [VerificationCheck(name="svg-structure", status="passed" if "<svg" in t and "</svg>" in t else "failed")]
 
 class PngAdapter(ForgeAdapter):
     """P5 (MC-GAME-PRODUCTION-001-P5-ART-001): genuine SVG -> raster -> PNG.
@@ -205,14 +229,16 @@ class PngAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.png", version="2.0.0", schemaHash=canonical_hash("forge.graphics.png-2.0.0"), inputArtifacts=["RasterImage","VectorScene","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["png"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["png-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_png
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import coerce_svg_bytes, encode_png, rasterize_svg
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)  # ForgeError RASTERIZER_MISSING: fail closed
         return encode_png(img)
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.png")
         return run_raster_checks("png", data, width=w, height=h,
                                 require_alpha=bool(spec.config.get("alpha", True)),
@@ -229,14 +255,16 @@ class JpegAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.jpeg", version="2.0.0", schemaHash=canonical_hash("forge.graphics.jpeg-2.0.0"), inputArtifacts=["RasterImage","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["jpeg","jpg"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["jpeg-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_jpeg, JPEG_QUALITY
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import JPEG_QUALITY, coerce_svg_bytes, encode_jpeg, rasterize_svg
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)
         return encode_jpeg(img, quality=int(spec.config.get("jpeg_quality", JPEG_QUALITY)))
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.jpg")
         return run_raster_checks("jpeg", data, width=w, height=h, require_alpha=False,
                                 max_bytes=int(spec.config.get("max_bytes", DEFAULT_MAX_BYTES)),
@@ -252,14 +280,16 @@ class WebpAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.webp", version="2.0.0", schemaHash=canonical_hash("forge.graphics.webp-2.0.0"), inputArtifacts=["RasterImage"], outputArtifacts=["RasterImage"], supportedFormats=["webp"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["webp-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_webp, WEBP_QUALITY
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import WEBP_QUALITY, coerce_svg_bytes, encode_webp, rasterize_svg
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)
         return encode_webp(img, quality=int(spec.config.get("webp_quality", WEBP_QUALITY)))
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
-        w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
+        w = int(spec.config.get("width", 256))
+        h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.webp")
         return run_raster_checks("webp", data, width=w, height=h,
                                 require_alpha=bool(spec.config.get("alpha", True)),
@@ -271,18 +301,24 @@ class WebpAdapter(ForgeAdapter):
 class WavAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.media.wav", version="1.0.0", schemaHash=canonical_hash("forge.media.wav-1.0.0"), inputArtifacts=["Audio"], outputArtifacts=["Audio"], supportedFormats=["wav"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["wav-generation"])
     async def materialize(self, spec, ctx):
-        dur = spec.config.get("duration",1); sr = spec.config.get("sampleRate",44100)
+        dur = spec.config.get("duration",1)
+        sr = spec.config.get("sampleRate",44100)
         return _enc(f"RIFF....WAVEfmt :{spec.id}:{dur}s:{sr}Hz")
     async def run_verification_checks(self, s, d):
-        t = d[:4].decode(errors="ignore"); return [VerificationCheck(name="wav-header", status="passed" if t=="RIFF" else "failed", actual=t, expected="RIFF")]
+        t = d[:4].decode(errors="ignore")
+        return [VerificationCheck(name="wav-header", status="passed" if t=="RIFF" else "failed", actual=t, expected="RIFF")]
 
 class Mp4Adapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.media.mp4", version="1.0.0", schemaHash=canonical_hash("forge.media.mp4-1.0.0"), inputArtifacts=["Video","MediaBundle","Timeline","FrameSequence"], outputArtifacts=["Video"], supportedFormats=["mp4","m4v"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="medium", executionModes=["portable"], capabilities=["mp4-generation"])
     async def materialize(self, spec, ctx):
-        w = spec.config.get("width",1920); h = spec.config.get("height",1080); fps = spec.config.get("fps",30); dur = spec.config.get("duration",5)
+        w = spec.config.get("width",1920)
+        h = spec.config.get("height",1080)
+        fps = spec.config.get("fps",30)
+        dur = spec.config.get("duration",5)
         return _enc(f"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42Forge:{spec.id}:{w}x{h}@{fps}fps:{dur}s")
     async def run_verification_checks(self, s, d):
-        t = d.decode(errors="ignore"); return [VerificationCheck(name="mp4-ftyp", status="passed" if "ftyp" in t else "failed")]
+        t = d.decode(errors="ignore")
+        return [VerificationCheck(name="mp4-ftyp", status="passed" if "ftyp" in t else "failed")]
 
 class WebmAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.media.webm", version="1.0.0", schemaHash=canonical_hash("forge.media.webm-1.0.0"), inputArtifacts=["Video","MediaBundle"], outputArtifacts=["Video"], supportedFormats=["webm"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="medium", executionModes=["portable"], capabilities=["webm-generation"])
@@ -298,7 +334,8 @@ class GltfAdapter(ForgeAdapter):
         return _enc(stable_stringify(asset))
     async def run_verification_checks(self, s, d):
         try:
-            j = json.loads(d.decode()); ok = j.get("asset",{}).get("version")=="2.0"
+            j = json.loads(d.decode())
+            ok = j.get("asset",{}).get("version")=="2.0"
             return [VerificationCheck(name="gltf-version", status="passed" if ok else "failed")]
         except Exception as e:
             return [VerificationCheck(name="gltf-parse", status="failed", message=str(e))]
@@ -306,10 +343,12 @@ class GltfAdapter(ForgeAdapter):
 class GlbAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.scene.glb", version="1.0.0", schemaHash=canonical_hash("forge.scene.glb-1.0.0"), inputArtifacts=["Mesh","Scene","Animation"], outputArtifacts=["Scene"], supportedFormats=["glb"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["glb-generation"])
     async def materialize(self, spec, ctx):
-        gltf = await GltfAdapter().materialize(spec, ctx); header = bytes([0x67,0x6C,0x54,0x46,0x02,0,0,0])
+        gltf = await GltfAdapter().materialize(spec, ctx)
+        header = bytes([0x67,0x6C,0x54,0x46,0x02,0,0,0])
         return header + gltf
     async def run_verification_checks(self, s, d):
-        magic = d[:4].decode(errors="ignore"); return [VerificationCheck(name="glb-magic", status="passed" if magic=="glTF" else "failed", actual=magic, expected="glTF")]
+        magic = d[:4].decode(errors="ignore")
+        return [VerificationCheck(name="glb-magic", status="passed" if magic=="glTF" else "failed", actual=magic, expected="glTF")]
 
 class ObjAdapter(ForgeAdapter):
     capability = AdapterCapability(adapterId="forge.scene.obj", version="1.0.0", schemaHash=canonical_hash("forge.scene.obj-1.0.0"), inputArtifacts=["Mesh","Scene","Part"], outputArtifacts=["Mesh"], supportedFormats=["obj"], dependencies=[], runtimeDependencies=[], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="trivial", executionModes=["portable"], capabilities=["obj-generation"])

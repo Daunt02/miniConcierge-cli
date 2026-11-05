@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from mini_concierge.cli.core import governance_telemetry as gt
 from mini_concierge.cli.core.minigit import (
     BLOCKED,
     FAILED,
@@ -28,12 +29,11 @@ from mini_concierge.cli.core.minigit import (
     MiniGitError,
 )
 from mini_concierge.cli.core.minigit_ledger import (
-    MiniGitLedger,
     QUERY_DEFAULT_LIMIT,
     QUERY_MAX_LIMIT,
+    MiniGitLedger,
     join_sentinel,
 )
-from mini_concierge.cli.core import governance_telemetry as gt
 from mini_concierge.cli.core.token_ledger import RUNTIME_REPORTED
 
 MISSION = "MUSE-MINIGIT-LEDGER-001-TEST"

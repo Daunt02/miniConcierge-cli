@@ -22,7 +22,7 @@ import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core import mission as M
@@ -65,12 +65,12 @@ def new_opportunity(
     problem: str,
     requested_capability: str,
     requested_stack: str = "",
-    budget: Optional[Dict[str, Any]] = None,
+    budget: dict[str, Any] | None = None,
     urgency: str = "normal",
     recurring_potential: bool = False,
     determinism: str = "MIXED",
-    evidence: Optional[List[str]] = None,
-) -> Dict[str, Any]:
+    evidence: list[str] | None = None,
+) -> dict[str, Any]:
     """Build a validated opportunity dict. Raises ValueError on bad intake."""
     if not problem or not problem.strip():
         raise ValueError("C0-invalid intake: 'problem' is required")
@@ -114,7 +114,7 @@ def new_opportunity(
 # ---------------------------------------------------------------------------
 
 
-def classify_commercial_class(opp: Dict[str, Any]) -> Tuple[str, str]:
+def classify_commercial_class(opp: dict[str, Any]) -> tuple[str, str]:
     """Heuristic routing class for an opportunity.
 
     Returns (class, rationale).  A routing label only: it carries no revenue
@@ -160,7 +160,7 @@ def classify_commercial_class(opp: Dict[str, Any]) -> Tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 
-def compile_revenue_dag(opp: Dict[str, Any]) -> ExecutionDag:
+def compile_revenue_dag(opp: dict[str, Any]) -> ExecutionDag:
     """Compile the qualification DAG for an opportunity.
 
     n1 revenue:qualify -> n2 revenue:propose -> n3 revenue:seal-verify.
@@ -210,8 +210,8 @@ _SENTINEL_STAGES = ("OBSERVE", "EXPLAIN", "GOVERN", "VERIFY", "TRUST")
 
 
 def sentinel_pass(
-    opp: Dict[str, Any], store_dir: str | Path, key_path: Optional[str] = None
-) -> List[Dict[str, Any]]:
+    opp: dict[str, Any], store_dir: str | Path, key_path: str | None = None
+) -> list[dict[str, Any]]:
     """Run the five SENTINEL stages over an opportunity.
 
     Every stage reports what the substrate actually returned; stages that
@@ -219,7 +219,7 @@ def sentinel_pass(
     fabricated pass.
     """
     store = _store(store_dir)
-    stages: List[Dict[str, Any]] = []
+    stages: list[dict[str, Any]] = []
 
     # OBSERVE — real reads: opportunity record, repo commit, registry tail.
     observed_opp = store.get_opportunity(opp["id"])
@@ -291,7 +291,7 @@ def sentinel_pass(
     )
 
     # VERIFY — recompute against real artifacts/runs, or report pending.
-    checks: List[Dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
     if opp.get("artifact_id"):
         manifest_path = (
             store.store_dir
@@ -437,15 +437,15 @@ _GATE_OPERATIONS = {
 
 
 def gate_cards(
-    opp: Dict[str, Any], key_path: Optional[str] = None
-) -> List[Dict[str, Any]]:
+    opp: dict[str, Any], key_path: str | None = None
+) -> list[dict[str, Any]]:
     """Render the C0-C4 gate trace as explicit per-gate cards."""
     dag = compile_revenue_dag(opp)
     capsule, trace = run_gate_sequence(dag, key_path=key_path)
     trace_hash = hashlib.sha256(
         json.dumps(trace, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-    cards: List[Dict[str, Any]] = []
+    cards: list[dict[str, Any]] = []
     for gate in ("C0", "C1", "C2", "C3", "C4"):
         entry = next((t for t in trace if t.get("stage") == gate), None)
         if entry is None:
@@ -492,10 +492,10 @@ def gate_cards(
 
 
 def build_proposal_artifact(
-    opp: Dict[str, Any],
+    opp: dict[str, Any],
     store_dir: str | Path,
-    key_path: Optional[str] = None,
-) -> Dict[str, Any]:
+    key_path: str | None = None,
+) -> dict[str, Any]:
     """Build and seal the proposal artifact for an opportunity.
 
     Deterministic: the same opportunity dict always yields the same
@@ -539,7 +539,7 @@ def build_proposal_artifact(
     )
     artifact_id = f"PROP-{L.mint_ulid()}"
     digest = hashlib.sha256(proposal.encode("utf-8")).hexdigest()
-    manifest: Dict[str, Any] = {
+    manifest: dict[str, Any] = {
         "artifact_id": artifact_id,
         "opportunity_id": opp["id"],
         "commercial_class": cls,
@@ -578,7 +578,7 @@ def build_proposal_artifact(
 
 def dry_run_executor(
     dag: ExecutionDag, guard: Any
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Executor injected into run_mission for DRY-RUN execution."""
     from mini_concierge.cli.core.orchestrator import ExecutorAgent
 
@@ -591,7 +591,7 @@ def dry_run_executor(
 
 
 def _record_event(
-    opp: Dict[str, Any], event: str, detail: str = ""
+    opp: dict[str, Any], event: str, detail: str = ""
 ) -> None:
     opp.setdefault("history", []).append(
         {"at": _utcnow(), "event": event, "detail": detail}
@@ -599,15 +599,15 @@ def _record_event(
 
 
 def scan_opportunities(
-    descriptors: List[Dict[str, Any]], store_dir: str | Path
-) -> List[Dict[str, Any]]:
+    descriptors: list[dict[str, Any]], store_dir: str | Path
+) -> list[dict[str, Any]]:
     """Intake opportunity descriptors (already-parsed dicts, local only).
 
     Validates the required fields (problem, requested_capability);
     every accepted descriptor becomes an OPP-<ULID> in status INTAKE.
     """
     store = _store(store_dir)
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     for d in descriptors:
         missing = [f for f in REQUIRED_DESCRIPTOR_FIELDS if not d.get(f)]
         if missing:
@@ -635,8 +635,8 @@ def scan_opportunities(
 
 
 def qualify_opportunity(
-    opp_id: str, store_dir: str | Path, key_path: Optional[str] = None
-) -> Dict[str, Any]:
+    opp_id: str, store_dir: str | Path, key_path: str | None = None
+) -> dict[str, Any]:
     """Qualify an opportunity: SENTINEL pass + C0-C4 governance.
 
     QUALIFIED iff every gate allows; otherwise REJECTED with the gate
@@ -680,8 +680,8 @@ def qualify_opportunity(
 
 
 def propose_opportunity(
-    opp_id: str, store_dir: str | Path, key_path: Optional[str] = None
-) -> Dict[str, Any]:
+    opp_id: str, store_dir: str | Path, key_path: str | None = None
+) -> dict[str, Any]:
     """Build the signed proposal artifact; status -> PROPOSED."""
     store = _store(store_dir)
     opp = store.get_opportunity(opp_id)
@@ -719,7 +719,7 @@ def authorize_opportunity(
     by: str,
     store_dir: str | Path,
     scope: str = "revenue:execute",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create + authorize the revenue mission; status -> AUTHORIZED."""
     store = _store(store_dir)
     opp = store.get_opportunity(opp_id)
@@ -765,7 +765,7 @@ def authorize_opportunity(
     return {"opportunity": opp, "mission": mission, "authorization": authz}
 
 
-def link_run(opp_id: str, run_id: str, store_dir: str | Path) -> Dict[str, Any]:
+def link_run(opp_id: str, run_id: str, store_dir: str | Path) -> dict[str, Any]:
     """Link an executed run to an opportunity; status -> EXECUTED."""
     store = _store(store_dir)
     opp = store.get_opportunity(opp_id)
@@ -784,13 +784,13 @@ def link_run(opp_id: str, run_id: str, store_dir: str | Path) -> Dict[str, Any]:
 
 def opportunity_lineage(
     opp_id: str, store_dir: str | Path
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Reconstruct opportunity -> mission -> authz -> runs -> receipts."""
     store = _store(store_dir)
     opp = store.get_opportunity(opp_id)
     if opp is None:
         raise ValueError(f"unknown opportunity_id {opp_id!r}")
-    lineage: Dict[str, Any] = {"opportunity": opp}
+    lineage: dict[str, Any] = {"opportunity": opp}
     mission_id = opp.get("mission_id")
     if mission_id:
         mission = store.get_mission(mission_id)
@@ -892,7 +892,7 @@ TOKEN_REVENUE_SCHEMA = {
 
 def verify_and_link_run(
     opp_id: str, run_id: str, store_dir: str | Path
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Verify a run's lineage and link it to an opportunity, fail-closed.
 
     All nine checks run BEFORE any state change; any failure raises
@@ -960,7 +960,7 @@ def verify_and_link_run(
 # ---------------------------------------------------------------------------
 
 
-def canonical_revenue_receipt_bytes(record: Dict[str, Any]) -> bytes:
+def canonical_revenue_receipt_bytes(record: dict[str, Any]) -> bytes:
     """Canonical bytes a revenue receipt signature covers.
 
     The signature covers the full record EXCEPT the signature itself and the
@@ -975,7 +975,7 @@ def canonical_revenue_receipt_bytes(record: Dict[str, Any]) -> bytes:
     )
 
 
-def validate_revenue_receipt(record: Any) -> Tuple[bool, List[str]]:
+def validate_revenue_receipt(record: Any) -> tuple[bool, list[str]]:
     """Validate a revenue receipt record against the §8 contract.
 
     Returns (ok, errors).  Pure validation: no external calls, no payment
@@ -984,7 +984,7 @@ def validate_revenue_receipt(record: Any) -> Tuple[bool, List[str]]:
     integrity_hash (sha256 of the canonical bytes) and a valid Ed25519
     signature over those bytes.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     if not isinstance(record, dict):
         return False, ["record must be an object"]
     required = (
@@ -1042,9 +1042,9 @@ def advance_commercial_stage(
     to_stage: str,
     store_dir: str | Path,
     *,
-    evidence: Optional[str] = None,
-    revenue_receipt: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    evidence: str | None = None,
+    revenue_receipt: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Advance the commercial stage of an opportunity, forward-only.
 
     Strict single-step progression: None -> PROPOSED -> ACCEPTED ->
@@ -1111,13 +1111,13 @@ def advance_commercial_stage(
 # ---------------------------------------------------------------------------
 
 
-def _numeric_amount(opp: Dict[str, Any]) -> Optional[float]:
+def _numeric_amount(opp: dict[str, Any]) -> float | None:
     budget = opp.get("budget") or {}
     amount = budget.get("amount")
     return float(amount) if isinstance(amount, (int, float)) else None
 
 
-def _realization_amount(opp: Dict[str, Any]) -> Optional[float]:
+def _realization_amount(opp: dict[str, Any]) -> float | None:
     commercial = opp.get("commercial") or {}
     agreed = commercial.get("agreed_amount")
     if isinstance(agreed, (int, float)):
@@ -1125,7 +1125,7 @@ def _realization_amount(opp: Dict[str, Any]) -> Optional[float]:
     return _numeric_amount(opp)
 
 
-def compute_ledger(store_dir: str | Path) -> Dict[str, Any]:
+def compute_ledger(store_dir: str | Path) -> dict[str, Any]:
     """Compute the revenue ledger from store reads only.
 
     Distinguishes PIPELINE (proposed/accepted/delivered/invoiced) from
@@ -1192,7 +1192,7 @@ def _rate(numerator: int, denominator: int) -> Any:
     return round(numerator / denominator, 4)
 
 
-def compute_metrics(store_dir: str | Path) -> Dict[str, Any]:
+def compute_metrics(store_dir: str | Path) -> dict[str, Any]:
     """Commercial funnel metrics from real store reads.
 
     Rates return the string "UNAVAILABLE" when the denominator is zero —
@@ -1231,7 +1231,7 @@ def compute_metrics(store_dir: str | Path) -> Dict[str, Any]:
     }
 
 
-def _signing_key_resolvable() -> Tuple[bool, str]:
+def _signing_key_resolvable() -> tuple[bool, str]:
     env_priv = os.environ.get("MINICONCIERGE_PRIVATE_KEY_PEM") or os.environ.get(
         "MINICONCIERGE_PRIVATE_KEY"
     )
@@ -1245,7 +1245,7 @@ def _signing_key_resolvable() -> Tuple[bool, str]:
     )
 
 
-def compute_readiness(store_dir: str | Path) -> Dict[str, Any]:
+def compute_readiness(store_dir: str | Path) -> dict[str, Any]:
     """Deterministic first-real-opportunity readiness check.
 
     Status is READY only if every internal check passes AND payment receipt
@@ -1254,7 +1254,7 @@ def compute_readiness(store_dir: str | Path) -> Dict[str, Any]:
     never returned merely because tests pass.  A missing signing key is
     BLOCKED: internal governance cannot complete without it.
     """
-    checks: List[Dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
 
     def _check(name: str, ok: bool, detail: str, blocked: bool = False) -> None:
         checks.append({

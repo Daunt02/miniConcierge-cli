@@ -37,15 +37,14 @@ simulates the miniMuse side.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 import jsonschema
 import pytest
 
 from mini_concierge import muse_bridge_receiver as R
-from mini_concierge.muse_adapter import canon, sha
 from mini_concierge.cli.core.crypto import generate_keypair
+from mini_concierge.muse_adapter import canon, sha
 
 REPO = Path(__file__).resolve().parents[1]
 POLICY = str(REPO / "policy.toml")

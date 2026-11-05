@@ -44,7 +44,7 @@ import hashlib
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
@@ -133,7 +133,7 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _parse_ts(value: Any) -> Optional[datetime]:
+def _parse_ts(value: Any) -> datetime | None:
     if not isinstance(value, str):
         return None
     try:
@@ -166,7 +166,7 @@ def _sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _num(value: Any) -> Optional[float]:
+def _num(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
@@ -183,7 +183,7 @@ def _tokens_dir(store_dir: str | Path) -> Path:
     return Path(store_dir) / ".miniconcierge" / "tokens"
 
 
-def _ensure_layout(store_dir: str | Path) -> Dict[str, Path]:
+def _ensure_layout(store_dir: str | Path) -> dict[str, Path]:
     base = _tokens_dir(store_dir)
     receipts = base / "receipts"
     receipts.mkdir(parents=True, exist_ok=True)
@@ -204,8 +204,8 @@ def _ensure_layout(store_dir: str | Path) -> Dict[str, Path]:
 
 def default_budget_config(
     budget_total: int = DEFAULT_BUDGET_TOTAL,
-    budget_id: Optional[str] = None,
-) -> Dict[str, Any]:
+    budget_id: str | None = None,
+) -> dict[str, Any]:
     """Build the canonical budget configuration.
 
     ``budget_source`` is USER_CONFIGURED: the figure is operator configuration,
@@ -236,7 +236,7 @@ def init_budget(
     store_dir: str | Path,
     budget_total: int = DEFAULT_BUDGET_TOTAL,
     force: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Write ``budget.json`` unless one already exists (idempotent).
 
     ``force=True`` replaces the existing configuration and records the
@@ -252,7 +252,7 @@ def init_budget(
     return config
 
 
-def load_budget(store_dir: str | Path) -> Optional[Dict[str, Any]]:
+def load_budget(store_dir: str | Path) -> dict[str, Any] | None:
     paths = _ensure_layout(store_dir)
     if not paths["budget"].is_file():
         return None
@@ -268,24 +268,24 @@ REQUIRED_USAGE_FIELDS = ("timestamp", "measurement_source")
 
 def new_usage_receipt(
     *,
-    timestamp: Optional[str] = None,
+    timestamp: str | None = None,
     measurement_source: str = UNKNOWN,
-    mission_id: Optional[str] = None,
-    run_id: Optional[str] = None,
-    operation_id: Optional[str] = None,
-    model: Optional[str] = None,
-    provider: Optional[str] = None,
-    request_id: Optional[str] = None,
+    mission_id: str | None = None,
+    run_id: str | None = None,
+    operation_id: str | None = None,
+    model: str | None = None,
+    provider: str | None = None,
+    request_id: str | None = None,
     status: str = "ok",
-    retry_of: Optional[str] = None,
-    parent_mission_id: Optional[str] = None,
-    mission_depth: Optional[int] = None,
-    initial_context_tokens: Optional[float] = None,
-    current_context_tokens: Optional[float] = None,
-    context_breakdown: Optional[Dict[str, Any]] = None,
-    measurement_confidence: Optional[str] = None,
+    retry_of: str | None = None,
+    parent_mission_id: str | None = None,
+    mission_depth: int | None = None,
+    initial_context_tokens: float | None = None,
+    current_context_tokens: float | None = None,
+    context_breakdown: dict[str, Any] | None = None,
+    measurement_confidence: str | None = None,
     **token_fields: Any,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build a validated usage receipt dict.
 
     ``total_tokens`` is computed from components when absent. Sources are
@@ -295,7 +295,7 @@ def new_usage_receipt(
     if measurement_source not in SOURCES:
         raise ValueError(f"unknown measurement_source: {measurement_source!r}")
 
-    tokens: Dict[str, Optional[float]] = {
+    tokens: dict[str, float | None] = {
         field: _num(token_fields.get(field)) for field in TOKEN_FIELDS
     }
     total = _num(token_fields.get("total_tokens"))
@@ -304,7 +304,7 @@ def new_usage_receipt(
         total = sum(components) if components else None
     tokens["total_tokens"] = total
 
-    receipt: Dict[str, Any] = {
+    receipt: dict[str, Any] = {
         "usage_id": f"USE-{L.mint_ulid()}",
         "timestamp": timestamp or _utcnow(),
         "measurement_source": measurement_source,
@@ -339,7 +339,7 @@ def _default_confidence(source: str) -> str:
     }[source]
 
 
-def append_usage(store_dir: str | Path, receipt: Dict[str, Any]) -> Dict[str, Any]:
+def append_usage(store_dir: str | Path, receipt: dict[str, Any]) -> dict[str, Any]:
     """Append a usage receipt. Idempotent on ``usage_id``."""
     paths = _ensure_layout(store_dir)
     for field in REQUIRED_USAGE_FIELDS:
@@ -364,13 +364,13 @@ def append_usage(store_dir: str | Path, receipt: Dict[str, Any]) -> Dict[str, An
 def read_usage(
     store_dir: str | Path,
     *,
-    sources: Optional[List[str]] = None,
+    sources: list[str] | None = None,
     include_synthetic: bool = False,
-    mission_id: Optional[str] = None,
-) -> List[Dict[str, Any]]:
+    mission_id: str | None = None,
+) -> list[dict[str, Any]]:
     """Read usage receipts, newest last. Synthetic excluded by default."""
     paths = _ensure_layout(store_dir)
-    receipts: List[Dict[str, Any]] = []
+    receipts: list[dict[str, Any]] = []
     for line in paths["usage"].read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line:
@@ -391,7 +391,7 @@ def read_usage(
 # ---------------------------------------------------------------------------
 
 
-def _actual(receipts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _actual(receipts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         r
         for r in receipts
@@ -401,8 +401,8 @@ def _actual(receipts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _in_window(
-    receipts: List[Dict[str, Any]], now: datetime, seconds: float
-) -> List[Dict[str, Any]]:
+    receipts: list[dict[str, Any]], now: datetime, seconds: float
+) -> list[dict[str, Any]]:
     cutoff = now - timedelta(seconds=seconds)
     out = []
     for r in receipts:
@@ -413,10 +413,10 @@ def _in_window(
 
 
 def _aggregate(
-    budget: Optional[Dict[str, Any]],
-    receipts: List[Dict[str, Any]],
+    budget: dict[str, Any] | None,
+    receipts: list[dict[str, Any]],
     now: datetime,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Pure aggregation. ``receipts`` must already exclude synthetic unless
     the caller explicitly wants fixture math (see ``aggregate_fixture``)."""
     actual = _actual(receipts)
@@ -448,7 +448,7 @@ def _aggregate(
         remaining = budget_total - consumed
         utilization = consumed / budget_total
 
-    def window_sum(seconds: float) -> Optional[float]:
+    def window_sum(seconds: float) -> float | None:
         windowed = _in_window(actual, now, seconds)
         if not windowed:
             return None
@@ -480,7 +480,7 @@ def _aggregate(
         projection = exhaustion.date().isoformat()
         projection_status = "AVAILABLE"
 
-    missions: Dict[str, Dict[str, Any]] = {}
+    missions: dict[str, dict[str, Any]] = {}
     for r in receipts:
         mid = r.get("mission_id") or "UNATTRIBUTED"
         entry = missions.setdefault(
@@ -531,18 +531,18 @@ def _aggregate(
     }
 
 
-def aggregate(store_dir: str | Path, *, now: Any = None) -> Dict[str, Any]:
+def aggregate(store_dir: str | Path, *, now: Any = None) -> dict[str, Any]:
     """EXPLAIN over the store: budget.json + usage.jsonl (synthetic excluded)."""
     moment = _coerce_now(now)
     return _aggregate(load_budget(store_dir), read_usage(store_dir), moment)
 
 
 def aggregate_fixture(
-    budget: Dict[str, Any],
-    receipts: List[Dict[str, Any]],
+    budget: dict[str, Any],
+    receipts: list[dict[str, Any]],
     *,
     now: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """EXPLAIN over an explicit receipt set, synthetic included.
 
     Used for deterministic fixture validation. The result is labeled by its
@@ -575,10 +575,10 @@ CONTEXT_CLASSES = (
 )
 
 
-def context_metrics(receipts: List[Dict[str, Any]]) -> Dict[str, Any]:
+def context_metrics(receipts: list[dict[str, Any]]) -> dict[str, Any]:
     """Per (mission, run) context growth. Breakdown classes are UNAVAILABLE
     unless the receipt carries an explicit ``context_breakdown``."""
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for r in receipts:
         initial = _num(r.get("initial_context_tokens"))
         current = _num(r.get("current_context_tokens"))
@@ -608,7 +608,7 @@ def context_metrics(receipts: List[Dict[str, Any]]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _budget_state(utilization: Optional[float], thresholds: Dict[str, float]) -> str:
+def _budget_state(utilization: float | None, thresholds: dict[str, float]) -> str:
     if utilization is None:
         return "UNEVALUATED"
     if utilization >= thresholds["exhaustion"]:
@@ -627,8 +627,8 @@ def _budget_state(utilization: Optional[float], thresholds: Dict[str, float]) ->
 
 
 def _velocity_state(
-    observed_per_day: Optional[float], anomaly_cfg: Dict[str, Any]
-) -> Dict[str, Any]:
+    observed_per_day: float | None, anomaly_cfg: dict[str, Any]
+) -> dict[str, Any]:
     baseline = _num(anomaly_cfg.get("baseline_tokens_per_day"))
     if observed_per_day is None or baseline is None or baseline <= 0:
         return {
@@ -655,23 +655,23 @@ def _velocity_state(
 
 
 def detect_anomalies(
-    receipts: List[Dict[str, Any]],
-    budget: Dict[str, Any],
+    receipts: list[dict[str, Any]],
+    budget: dict[str, Any],
     *,
     now: Any = None,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Inspectable runaway detectors. Every rule, threshold, and finding is
     explicit — no hidden heuristics. Pure function over pinned inputs."""
     moment = _coerce_now(now)
     rules = (budget or {}).get("runaway_rules", {}) or {}
-    anomalies: List[Dict[str, Any]] = []
+    anomalies: list[dict[str, Any]] = []
 
     def emit(
         rule: str,
         observed: Any,
         threshold: Any,
-        mission_id: Optional[str],
-        run_id: Optional[str],
+        mission_id: str | None,
+        run_id: str | None,
         action: str,
     ) -> None:
         # Deterministic ID: derived from content so replay over pinned inputs
@@ -711,11 +711,11 @@ def detect_anomalies(
     n = int(cfg.get("threshold", 10))
     window = float(cfg.get("window_seconds", 3600))
     recent = _in_window(actual, moment, window)
-    by_op: Dict[str, List[Dict[str, Any]]] = {}
+    by_op: dict[str, list[dict[str, Any]]] = {}
     for r in recent:
         if r.get("operation_id"):
             by_op.setdefault(r["operation_id"], []).append(r)
-    for op_id, group in by_op.items():
+    for _op_id, group in by_op.items():
         if len(group) >= n:
             emit(
                 "repeated_identical_calls",
@@ -821,11 +821,11 @@ _DECISION_RANK = {
 
 
 def govern(
-    agg: Dict[str, Any],
-    budget: Optional[Dict[str, Any]],
+    agg: dict[str, Any],
+    budget: dict[str, Any] | None,
     *,
     now: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """GOVERN stage. Emits advisory decisions only — nothing here terminates
     an operation; enforcement belongs to the existing governance substrate."""
     budget = budget or {}
@@ -887,21 +887,21 @@ _NON_HASHED_FIELDS = (
 )
 
 
-def _receipt_core(receipt: Dict[str, Any]) -> Dict[str, Any]:
+def _receipt_core(receipt: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in receipt.items() if k not in _NON_HASHED_FIELDS}
 
 
-def _receipt_hash(receipt: Dict[str, Any]) -> str:
+def _receipt_hash(receipt: dict[str, Any]) -> str:
     return _sha256_hex(_canonical(_receipt_core(receipt)))
 
 
 def build_receipt(
     store_dir: str | Path,
     *,
-    mission_id: Optional[str] = None,
-    run_id: Optional[str] = None,
+    mission_id: str | None = None,
+    run_id: str | None = None,
     now: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build, hash, optionally sign, and persist the canonical metric receipt.
 
     The receipt answers: "why does the system believe this number?"
@@ -929,7 +929,7 @@ def build_receipt(
         if ts is not None and (earliest is None or ts < earliest):
             earliest = ts
 
-    receipt: Dict[str, Any] = {
+    receipt: dict[str, Any] = {
         "receipt_id": f"TRC-{L.mint_ulid()}",
         "mission_id": mission_id,
         "run_id": run_id,
@@ -984,12 +984,12 @@ def build_receipt(
     return receipt
 
 
-def verify_receipt(receipt: Dict[str, Any]) -> Dict[str, Any]:
+def verify_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
     """Verify hash integrity and, when present, the Ed25519 signature."""
     expected = receipt.get("integrity_hash")
     recomputed = _receipt_hash(receipt)
     hash_ok = expected == recomputed
-    sig_ok: Optional[bool] = None
+    sig_ok: bool | None = None
     if receipt.get("signature"):
         try:
             sig_ok = bool(
@@ -1012,8 +1012,8 @@ def verify_receipt(receipt: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def replay(
-    store_dir: str | Path, receipt: Dict[str, Any]
-) -> Dict[str, Any]:
+    store_dir: str | Path, receipt: dict[str, Any]
+) -> dict[str, Any]:
     """Deterministic replay: re-run the receipt's pinned inputs through the
     same calculation version and compare integrity hashes.
 
@@ -1091,10 +1091,10 @@ def replay(
 def trust_view(
     store_dir: str | Path,
     *,
-    receipt: Optional[Dict[str, Any]] = None,
-    replay_result: Optional[Dict[str, Any]] = None,
+    receipt: dict[str, Any] | None = None,
+    replay_result: dict[str, Any] | None = None,
     now: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Compact trust state with deterministic bases for every claim."""
     moment = _coerce_now(now)
     budget = load_budget(store_dir)
@@ -1158,7 +1158,7 @@ def trust_view(
 # ---------------------------------------------------------------------------
 
 
-def ledger_view(store_dir: str | Path, *, now: Any = None) -> Dict[str, Any]:
+def ledger_view(store_dir: str | Path, *, now: Any = None) -> dict[str, Any]:
     """Canonical machine representation. null == unavailable, 0 == measured."""
     moment = _coerce_now(now)
     budget = load_budget(store_dir)

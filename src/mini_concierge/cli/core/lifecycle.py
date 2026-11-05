@@ -45,11 +45,12 @@ import json
 import os
 import secrets
 import time
-import tomllib
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable
+
+import tomllib
 
 from mini_concierge.cli.core.crypto import (
     get_key_paths,
@@ -129,11 +130,11 @@ def make_event(
     seq: int,
     node_id: str,
     event_type: str,
-    input_ref: Optional[str],
-    output_ref: Optional[str],
+    input_ref: str | None,
+    output_ref: str | None,
     payload: Any,
     deterministic: bool = True,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build one canonical 8-field event record (payload pre-image NOT stored)."""
     if event_type not in EVENT_TYPES:
         raise ValueError(f"unknown event_type {event_type!r}")
@@ -149,7 +150,7 @@ def make_event(
     }
 
 
-def canonical_trace_hash(events: List[Dict[str, Any]]) -> str:
+def canonical_trace_hash(events: list[dict[str, Any]]) -> str:
     """Reconciled D1 derivation::
 
         hex(sha256(UTF-8(canonical JSON array of 8-field event records,
@@ -204,7 +205,7 @@ REQUIRED_GATES = ("C0", "structural", "C3")
 GATE_RESULTS = frozenset({"pass", "fail"})
 
 
-def _eval_gate_c0(intent: str) -> Dict[str, Any]:
+def _eval_gate_c0(intent: str) -> dict[str, Any]:
     """C0 — prompt-injection screen (existing IntakeV2 mechanism)."""
     from mini_concierge.mini_concierge.core.intake import IntakeV2
 
@@ -222,7 +223,7 @@ def _eval_gate_c0(intent: str) -> Dict[str, Any]:
             "detail": "prompt-injection screen clear"}
 
 
-def _eval_gate_structural(dag: ExecutionDag) -> Dict[str, Any]:
+def _eval_gate_structural(dag: ExecutionDag) -> dict[str, Any]:
     """Structural — existing DAG validator limits (<=25 nodes, acyclic, ...)."""
     try:
         DagValidator.validate_dag(dag)
@@ -240,7 +241,7 @@ def _eval_gate_structural(dag: ExecutionDag) -> Dict[str, Any]:
 
 def _eval_gate_c3(
     requested_ceiling: str, policy_path: str | Path
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """C3 — effect ceiling.  S1 grants at most READ and never escalates."""
     try:
         thresholds = _read_policy_thresholds(policy_path)
@@ -275,7 +276,7 @@ def _eval_gate_c3(
     }
 
 
-def _run_gate(name: str, evaluate: Callable[[], Any]) -> Dict[str, Any]:
+def _run_gate(name: str, evaluate: Callable[[], Any]) -> dict[str, Any]:
     """Evaluate one required gate exactly once.
 
     A gate that raises, returns nothing, or returns a malformed record is
@@ -303,7 +304,7 @@ def _run_gate(name: str, evaluate: Callable[[], Any]) -> Dict[str, Any]:
     return record
 
 
-def _all_gates_grant_allow(gates: List[Dict[str, Any]]) -> bool:
+def _all_gates_grant_allow(gates: list[dict[str, Any]]) -> bool:
     """Default-deny determination.
 
     ALLOW iff every required gate has exactly one record and that record
@@ -314,7 +315,7 @@ def _all_gates_grant_allow(gates: List[Dict[str, Any]]) -> bool:
     """
     if any(g.get("result") not in GATE_RESULTS for g in gates):
         return False
-    by_gate: Dict[Any, List[Any]] = {}
+    by_gate: dict[Any, list[Any]] = {}
     for g in gates:
         by_gate.setdefault(g.get("gate"), []).append(g.get("result"))
     return all(
@@ -323,7 +324,7 @@ def _all_gates_grant_allow(gates: List[Dict[str, Any]]) -> bool:
     )
 
 
-def _read_policy_thresholds(policy_path: str | Path) -> Dict[str, float]:
+def _read_policy_thresholds(policy_path: str | Path) -> dict[str, float]:
     with open(policy_path, "rb") as f:
         data = tomllib.load(f)
     gates = data.get("gates", {})
@@ -342,9 +343,9 @@ def decide(
     dag: ExecutionDag,
     requested_ceiling: str = "READ",
     policy_path: str | Path = "policy.toml",
-    key_path: Optional[str] = None,
+    key_path: str | None = None,
     decider: str = "lifecycle.decide",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Establish an explicit governance result for one pre-execution Run.
 
     Consumes the intent + DAG; produces a signed GovernanceDecision with
@@ -380,7 +381,7 @@ def decide(
     granted_ceiling = requested_ceiling if c3_result == "pass" else "NONE"
     decision = "ALLOW" if _all_gates_grant_allow(gates) else "DENY"
 
-    record: Dict[str, Any] = {
+    record: dict[str, Any] = {
         "run_id": run_id,
         "decision": decision,
         "requested_effect_ceiling": requested_ceiling,
@@ -400,7 +401,7 @@ def decide(
 #: ``governance_verify.DECISION_FIELD_ORDER`` (the membrane-side verifier for
 #: decisions that cross a process boundary); the two must stay identical --
 #: ``tests/test_gated_contract_closure.py`` asserts it.
-_GOVERNANCE_DECISION_FIELDS: Tuple[str, ...] = (
+_GOVERNANCE_DECISION_FIELDS: tuple[str, ...] = (
     "run_id",
     "decision",
     "requested_effect_ceiling",
@@ -414,8 +415,8 @@ _GOVERNANCE_DECISION_FIELDS: Tuple[str, ...] = (
 
 
 def verify_governance_decision(
-    decision: Dict[str, Any],
-    key_path: Optional[str] = None,
+    decision: dict[str, Any],
+    key_path: str | None = None,
 ) -> bool:
     """Verify the Ed25519 signature on a GovernanceDecision record.
 
@@ -470,10 +471,10 @@ def verify_governance_decision(
 def build_canonical_events(
     run_id: str,
     dag: ExecutionDag,
-    execution_log: List[Dict[str, Any]],
-    events: List[Dict[str, Any]],
-    payloads: Dict[int, Any],
-) -> Tuple[List[Dict[str, Any]], Dict[int, Any], List[ArtifactManifest]]:
+    execution_log: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    payloads: dict[int, Any],
+) -> tuple[list[dict[str, Any]], dict[int, Any], list[ArtifactManifest]]:
     """Translate executor output into canonical events + Forge artifacts.
 
     Node order is the deterministic topological order with lexicographic
@@ -484,17 +485,17 @@ def build_canonical_events(
     """
     log_by_node = {entry.get("node_id"): entry for entry in execution_log}
     node_by_id = {n.nodeId: n for n in dag.nodes}
-    deps: Dict[str, List[str]] = {n.nodeId: [] for n in dag.nodes}
+    deps: dict[str, list[str]] = {n.nodeId: [] for n in dag.nodes}
     for e in dag.edges:
         deps[e.targetNodeId].append(e.sourceNodeId)
 
-    artifacts: List[ArtifactManifest] = []
+    artifacts: list[ArtifactManifest] = []
 
     def emit(
         node_id: str,
         event_type: str,
-        input_ref: Optional[str],
-        output_ref: Optional[str],
+        input_ref: str | None,
+        output_ref: str | None,
         payload: Any,
     ) -> None:
         seq = len(events) + 1
@@ -609,12 +610,12 @@ def verify_run(
     *,
     run_id: str,
     dag: ExecutionDag,
-    events: List[Dict[str, Any]],
-    payloads: Dict[int, Any],
-    artifacts: List[ArtifactManifest],
-    execution_log: List[Dict[str, Any]],
+    events: list[dict[str, Any]],
+    payloads: dict[int, Any],
+    artifacts: list[ArtifactManifest],
+    execution_log: list[dict[str, Any]],
     trace_hash: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Establish the minimum condition for a successful Run.
 
     outcome == success IFF every check passes:
@@ -633,7 +634,7 @@ def verify_run(
     time; seal_run() refuses to seal unless this result is "passed" AND the
     fresh receipt signature verifies.
     """
-    checks: List[Dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
 
     def check(name: str, ok: bool, message: str = "") -> None:
         checks.append({"name": name, "status": "passed" if ok else "failed",
@@ -661,7 +662,7 @@ def verify_run(
           f"mismatched seqs: {bad_payloads}" if bad_payloads else "all bind")
 
     # 2c. Every DAG node completed; none failed.
-    seen: Dict[str, set] = {}
+    seen: dict[str, set] = {}
     for e in events:
         seen.setdefault(e["node_id"], set()).add(e["event_type"])
     missing = [n.nodeId for n in dag.nodes
@@ -677,11 +678,11 @@ def verify_run(
     log_by_node = {entry.get("node_id"): entry for entry in execution_log}
     node_by_id = {n.nodeId: n for n in dag.nodes}
     art_by_id = {a.artifactId: a for a in artifacts}
-    emitted_at_seq: Dict[str, int] = {}
+    emitted_at_seq: dict[str, int] = {}
     for e in events:
         if e["event_type"] == "artifact_emitted" and e["output_ref"]:
             emitted_at_seq[e["output_ref"]] = e["seq"]
-    hash_problems: List[str] = []
+    hash_problems: list[str] = []
     for a in artifacts:
         node_id = a.provenance.get("node_id")
         result = (log_by_node.get(node_id) or {}).get("result", {})
@@ -692,7 +693,7 @@ def verify_run(
             canonical_json_bytes(node.inputs)
         ).hexdigest():
             hash_problems.append(f"{a.artifactId}: inputHash mismatch")
-    ref_problems: List[str] = []
+    ref_problems: list[str] = []
     for e in events:
         for ref_key in ("input_ref", "output_ref"):
             ref = e[ref_key]
@@ -743,7 +744,7 @@ def verify_run(
 # ---------------------------------------------------------------------------
 
 
-def _key_fingerprint(key_path: Optional[str] = None) -> str:
+def _key_fingerprint(key_path: str | None = None) -> str:
     """Fingerprint of the Ed25519 verification key (sha256 of the public PEM).
 
     Mirrors verify_payload()'s key resolution: env override first, then the
@@ -769,7 +770,7 @@ def _key_fingerprint(key_path: Optional[str] = None) -> str:
 
 
 def _write_tombstone(store_dir: Path, run_id: str, reason: str,
-                     failed_checks: List[str], trace_hash: str) -> Path:
+                     failed_checks: list[str], trace_hash: str) -> Path:
     """Append-only failure record.  Never deletes or rewrites prior evidence."""
     tombstone = {
         "run_id": run_id,
@@ -788,16 +789,16 @@ def seal_run(
     run_id: str,
     intent: str,
     dag: ExecutionDag,
-    events: List[Dict[str, Any]],
-    payloads: Dict[int, Any],
-    artifacts: List[ArtifactManifest],
-    execution_log: List[Dict[str, Any]],
-    verification: Dict[str, Any],
-    governance: Dict[str, Any],
-    key_path: Optional[str] = None,
+    events: list[dict[str, Any]],
+    payloads: dict[int, Any],
+    artifacts: list[ArtifactManifest],
+    execution_log: list[dict[str, Any]],
+    verification: dict[str, Any],
+    governance: dict[str, Any],
+    key_path: str | None = None,
     store_dir: str | Path,
-    stage_hook: Optional[Callable[[Path, Dict[str, Any]], None]] = None,
-) -> Dict[str, Any]:
+    stage_hook: Callable[[Path, dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
     """Seal a verified run: receipt + per-run ledger + .tubz WORM capsule.
 
     Refuses to seal unless governance is an explicit ALLOW *carrying a valid
@@ -880,7 +881,7 @@ def seal_run(
     # the repo's existing precedent (dag_sealer.verify_capsule_signature pops
     # "signature" and verifies the rest).  The slot is reserved first so the
     # receipt dict keeps the exact RECEIPT_FIELDS order.
-    receipt: Dict[str, Any] = {
+    receipt: dict[str, Any] = {
         "receipt_id": f"rcpt-{run_id}",
         "run_id": run_id,
         "trace_hash": trace_hash,
@@ -995,14 +996,13 @@ def run_s1_lifecycle(
     intent: str,
     dag: ExecutionDag,
     requested_ceiling: str = "READ",
-    key_path: Optional[str] = None,
+    key_path: str | None = None,
     store_dir: str | Path,
     policy_path: str | Path = "policy.toml",
-    run_id: Optional[str] = None,
-    executor_fn: Optional[Callable[[ExecutionDag, ExecutionStateGuard],
-                                   List[Dict[str, Any]]]] = None,
-    stage_hook: Optional[Callable[[Path, Dict[str, Any]], None]] = None,
-) -> Dict[str, Any]:
+    run_id: str | None = None,
+    executor_fn: Callable[[ExecutionDag, ExecutionStateGuard], list[dict[str, Any]]] | None = None,
+    stage_hook: Callable[[Path, dict[str, Any]], None] | None = None,
+) -> dict[str, Any]:
     """Run one governed run through the complete lifecycle.
 
     NO RECORDED ALLOW -> NO EXECUTION: when decide() returns DENY the
@@ -1063,8 +1063,8 @@ def run_s1_lifecycle(
         }
 
     # Canonical event 1: the governance decision itself.
-    events: List[Dict[str, Any]] = []
-    payloads: Dict[int, Any] = {}
+    events: list[dict[str, Any]] = []
+    payloads: dict[int, Any] = {}
     gov_payload = {
         "decision": governance["decision"],
         "granted_effect_ceiling": governance["granted_effect_ceiling"],
@@ -1083,7 +1083,7 @@ def run_s1_lifecycle(
     run_executor = executor_fn or (
         lambda d, g: ExecutorAgent(dry_run=False).execute_dag(d, g)
     )
-    execution_error: Optional[str] = None
+    execution_error: str | None = None
     try:
         execution_log = run_executor(dag, guard)
     except Exception as exc:  # noqa: BLE001 -- containment boundary

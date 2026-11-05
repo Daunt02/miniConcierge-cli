@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
+from mini_concierge.cli.core import minigit as minigit_module
 from mini_concierge.cli.core.minigit import (
     AUTHORITY,
     BLOCKED,
-    DESTRUCTIVE_OP_POLICY,
     EXECUTED,
     FAILED,
     OBSERVED,
@@ -28,7 +28,6 @@ from mini_concierge.cli.core.minigit import (
     MiniGitError,
     query_destructive_op_policy,
 )
-from mini_concierge.cli.core import minigit as minigit_module
 
 MISSION = "MUSE-MINIGIT-MVP-001-TEST"
 

@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -125,7 +124,7 @@ def run_mission_cmd(
     dag_file: str = typer.Option(..., "--dag",
                                  help="Path to ExecutionDag JSON file"),
     by: str = typer.Option(..., "--by", help="Authorizing invoker"),
-    intent: Optional[str] = typer.Option(None, "--intent",
+    intent: str | None = typer.Option(None, "--intent",
                                         help="Override the mission intent"),
     scope: str = typer.Option("mission:execute", "--scope",
                               help="Authorization scope"),

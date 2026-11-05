@@ -25,19 +25,20 @@ import hashlib
 import json
 import subprocess
 import tempfile
-import tomllib
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable
+
+import tomllib
 
 from mini_concierge.cli.core import lifecycle as L
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 from mini_concierge.cli.core.dag_ir import ExecutionDag
 from mini_concierge.cli.core.fractal_manager import extract_tubz
-from mini_concierge.cli.core.mission_store import MissionStore
-from mini_concierge.cli.core.crypto import sign_payload, verify_payload
-from mini_concierge.cli.exceptions import IntegrityError
 from mini_concierge.cli.core.lifecycle import _key_fingerprint
+from mini_concierge.cli.core.mission_store import MissionStore
+from mini_concierge.cli.exceptions import IntegrityError
 
 # ---------------------------------------------------------------------------
 # Identity + versioning
@@ -87,7 +88,7 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _repo_root() -> Optional[Path]:
+def _repo_root() -> Path | None:
     """Repository root derived from this file's location (honest fallback)."""
     root = Path(__file__).resolve().parents[4]
     return root if (root / ".git").exists() else None
@@ -162,7 +163,7 @@ class Mission:
     name: str
     intent: str
     created_at: str
-    authorizations: List[Dict[str, Any]] = field(default_factory=list)
+    authorizations: list[dict[str, Any]] = field(default_factory=list)
 
 
 def create_mission(
@@ -170,7 +171,7 @@ def create_mission(
     name: str,
     intent: str,
     store_dir: str | Path,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create a mission with a stable identity and persist it."""
     store = MissionStore(store_dir)
     mission = asdict(
@@ -192,7 +193,7 @@ def authorize_mission(
     authorized_by: str,
     scope: str,
     store_dir: str | Path,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Record an operator authorization against a mission.
 
     This is mission-layer authorization (who approved the run, under what
@@ -226,8 +227,8 @@ def authorize_mission(
 
 
 def _require_authorization(
-    mission: Dict[str, Any], authorization_reference: str
-) -> Dict[str, Any]:
+    mission: dict[str, Any], authorization_reference: str
+) -> dict[str, Any]:
     """Validate an authorization reference against the mission's record.
 
     Fail closed: unknown references, forged references, and references
@@ -256,7 +257,7 @@ _EXTERNAL_ACTION_HINTS = (
 
 
 def classify_replayability(
-    dag: ExecutionDag, execution_log: List[Dict[str, Any]]
+    dag: ExecutionDag, execution_log: list[dict[str, Any]]
 ) -> tuple[str, str]:
     """Classify a run's replayability from captured evidence.
 
@@ -307,13 +308,13 @@ def build_run_manifest(
     *,
     mission_id: str,
     authorization_reference: str,
-    parent_run_id: Optional[str],
-    replay_of: Optional[str],
+    parent_run_id: str | None,
+    replay_of: str | None,
     intent: str,
     requested_ceiling: str,
     dag: ExecutionDag,
-    seal_context: Dict[str, Any],
-) -> Dict[str, Any]:
+    seal_context: dict[str, Any],
+) -> dict[str, Any]:
     """Build the §5 run-capsule manifest from seal-time evidence.
 
     Called from ``seal_run``'s ``stage_hook`` — i.e. after the S1 receipt is
@@ -396,7 +397,7 @@ def build_run_manifest(
     }
 
 
-def tubz_digest_of_manifest(manifest: Dict[str, Any]) -> str:
+def tubz_digest_of_manifest(manifest: dict[str, Any]) -> str:
     """Stable capsule identity: sha256 of the canonical manifest bytes."""
     return hashlib.sha256(L.canonical_json_bytes(manifest)).hexdigest()
 
@@ -433,9 +434,9 @@ def extract_verified_capsule(
 
 def issue_mission_receipt(
     *,
-    record: Dict[str, Any],
-    key_path: Optional[str] = None,
-) -> Dict[str, Any]:
+    record: dict[str, Any],
+    key_path: str | None = None,
+) -> dict[str, Any]:
     """Issue the signed mission receipt envelope for a sealed run.
 
     The S1 8-field receipt is embedded by reference (its id) and its digest
@@ -443,7 +444,7 @@ def issue_mission_receipt(
     altered S1 fields.  Same ``sha256+ed25519-v1`` protocol; the signature
     is verified immediately before the receipt is returned.
     """
-    receipt: Dict[str, Any] = {
+    receipt: dict[str, Any] = {
         "mission_receipt_id": f"mrcpt-{record['run_id']}",
         "mission_id": record["mission_id"],
         "run_id": record["run_id"],
@@ -482,7 +483,7 @@ def issue_mission_receipt(
 
 def _default_executor(
     dag: ExecutionDag, guard: Any
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     from mini_concierge.cli.core.orchestrator import ExecutorAgent
 
     return ExecutorAgent(dry_run=False).execute_dag(dag, guard)
@@ -493,16 +494,16 @@ def run_mission(
     mission_id: str,
     authorization_reference: str,
     dag: ExecutionDag,
-    intent: Optional[str] = None,
+    intent: str | None = None,
     requested_ceiling: str = "READ",
     store_dir: str | Path,
     policy_path: str | Path = "policy.toml",
-    key_path: Optional[str] = None,
-    executor_fn: Optional[Callable[..., List[Dict[str, Any]]]] = None,
-    parent_run_id: Optional[str] = None,
-    replay_of: Optional[str] = None,
-    run_id: Optional[str] = None,
-) -> Dict[str, Any]:
+    key_path: str | None = None,
+    executor_fn: Callable[..., list[dict[str, Any]]] | None = None,
+    parent_run_id: str | None = None,
+    replay_of: str | None = None,
+    run_id: str | None = None,
+) -> dict[str, Any]:
     """Execute a mission run through the FULL canonical S1 lifecycle.
 
     Mission-layer authorization is validated first (forged references fail
@@ -520,16 +521,16 @@ def run_mission(
     _require_authorization(mission, authorization_reference)
     intent_final = intent if intent is not None else mission["intent"]
 
-    captured: Dict[str, Any] = {}
+    captured: dict[str, Any] = {}
 
     def _capturing_executor(d, guard):
         log = (executor_fn or _default_executor)(d, guard)
         captured["execution_log"] = log
         return log
 
-    manifest_cell: Dict[str, Any] = {}
+    manifest_cell: dict[str, Any] = {}
 
-    def _stage_hook(stage: Path, seal_context: Dict[str, Any]) -> None:
+    def _stage_hook(stage: Path, seal_context: dict[str, Any]) -> None:
         manifest = build_run_manifest(
             mission_id=mission_id,
             authorization_reference=authorization_reference,
@@ -582,7 +583,7 @@ def run_mission(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     tubz_digest = tubz_digest_of_manifest(manifest)
 
-    record: Dict[str, Any] = {
+    record: dict[str, Any] = {
         "run_id": run_id,
         "mission_id": mission_id,
         "parent_run_id": parent_run_id,
@@ -616,7 +617,7 @@ def run_mission(
             "ledger": sealed["ledger_path"],
             "tubz": sealed["tubz_path"],
             "run_manifest": str(manifest_path),
-            "s1_receipt": f"payload/receipt.json",
+            "s1_receipt": "payload/receipt.json",
         },
     }
     store.save_run(record)
@@ -651,7 +652,7 @@ def run_mission(
     }
 
 
-def sealed_governance_decision(result: Dict[str, Any]) -> str:
+def sealed_governance_decision(result: dict[str, Any]) -> str:
     """Decision recorded for the sealed run (ALLOW by construction here)."""
     return result["governance"]["decision"]
 
@@ -663,7 +664,7 @@ def sealed_governance_decision(result: Dict[str, Any]) -> str:
 
 def verify_run_integrity(
     *, store_dir: str | Path, run_id: str
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Independently verify a persisted run's integrity.
 
     Checks: .tubz extracts without INTEGRITY_DRIFT; the run-manifest digest
@@ -676,7 +677,7 @@ def verify_run_integrity(
     if record is None:
         return {"run_id": run_id, "ok": False, "checks": [],
                 "error": "unknown run_id"}
-    checks: List[Dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:
         checks.append({"name": name, "passed": ok, "detail": detail})
@@ -774,7 +775,7 @@ def verify_run_integrity(
 
 def _record_from_tubz(
     tubz_path: str | Path, store: MissionStore
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Resolve a RunRecord from a bare .tubz capsule.
 
     Integrity is established first (extract_tubz raises on tamper); the
@@ -827,14 +828,14 @@ def _record_from_tubz(
 
 def replay_run(
     *,
-    run_id: Optional[str] = None,
-    tubz_path: Optional[str | Path] = None,
+    run_id: str | None = None,
+    tubz_path: str | Path | None = None,
     authorization_reference: str,
     store_dir: str | Path,
     policy_path: str | Path = "policy.toml",
-    key_path: Optional[str] = None,
-    executor_fn: Optional[Callable[..., List[Dict[str, Any]]]] = None,
-) -> Dict[str, Any]:
+    key_path: str | None = None,
+    executor_fn: Callable[..., list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
     """Replay a durable run through the canonical governed path.
 
     Exactly one of ``run_id`` / ``tubz_path`` identifies the original run.
@@ -868,7 +869,6 @@ def replay_run(
 
     # Integrity gate 2: the manifest digest must match the recorded digest.
     recomputed = tubz_digest_of_manifest(manifest)
-    recorded_digest = (record or {}).get("tubz_digest") or recomputed
     if record is not None:
         if recomputed != record["tubz_digest"]:
             raise ReplayError(

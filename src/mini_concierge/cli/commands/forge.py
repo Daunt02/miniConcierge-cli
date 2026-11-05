@@ -1,16 +1,18 @@
 """Forge CLI — Artifact Builder + Deliverable Compiler."""
 from __future__ import annotations
-import json
+
 import asyncio
+import json
 from pathlib import Path
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
+
 from mini_concierge.forge import create_default_forge
 from mini_concierge.forge.adapter_contract import build_execution_context, envelope_identity_hash
-from mini_concierge.forge.types import ArtifactSpec, ArtifactSource, ArtifactTarget, ForgeError
-from mini_concierge.forge.hash_utils import stable_stringify
+from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget, ForgeError
 
 app = typer.Typer(help="Forge — canonical Artifact Builder + Deliverable Compiler")
 console = Console()
@@ -27,14 +29,18 @@ def inspect(target: str = typer.Argument(None, help="artifact type | format | ad
         return
     art = f["artifact_registry"].get(target)
     if art:
-        console.print_json(json.dumps({"type": art.type, "category": art.category, "supportedFormats": art.supportedFormats, "defaultFormat": art.defaultFormat, "verificationStrategy": art.verificationStrategy}, indent=2)); return
+        console.print_json(json.dumps({"type": art.type, "category": art.category, "supportedFormats": art.supportedFormats, "defaultFormat": art.defaultFormat, "verificationStrategy": art.verificationStrategy}, indent=2))
+        return
     fmt = f["format_registry"].get(target)
     if fmt:
-        console.print_json(json.dumps({"format": fmt.format, "category": fmt.category, "status": fmt.status, "adapterId": fmt.adapterId, "verificationMethod": fmt.verificationMethod}, indent=2)); return
+        console.print_json(json.dumps({"format": fmt.format, "category": fmt.category, "status": fmt.status, "adapterId": fmt.adapterId, "verificationMethod": fmt.verificationMethod}, indent=2))
+        return
     ad = f["adapters"].get(target)
     if ad:
-        console.print_json(json.dumps(ad.capability.__dict__, indent=2)); return
-    console.print(f"[red]Not found: {target}[/red]"); raise typer.Exit(1)
+        console.print_json(json.dumps(ad.capability.__dict__, indent=2))
+        return
+    console.print(f"[red]Not found: {target}[/red]")
+    raise typer.Exit(1)
 
 @app.command("formats")
 def formats(
@@ -45,33 +51,46 @@ def formats(
     if action == "list":
         rows = f["format_registry"].list()
         table = Table(title="Forge Formats")
-        table.add_column("Format"); table.add_column("Category"); table.add_column("Status"); table.add_column("Adapter")
+        table.add_column("Format")
+        table.add_column("Category")
+        table.add_column("Status")
+        table.add_column("Adapter")
         for r in rows:
             table.add_row(r.format, r.category, r.status, r.adapterId or "-")
         console.print(table)
     elif action == "matrix":
         rows = f["format_registry"].matrix()
         table = Table(title="ArtifactType × Format × Adapter × Status")
-        table.add_column("ArtifactType"); table.add_column("Format"); table.add_column("Adapter"); table.add_column("Status")
+        table.add_column("ArtifactType")
+        table.add_column("Format")
+        table.add_column("Adapter")
+        table.add_column("Status")
         for r in rows:
             table.add_row(r["artifactType"], r["format"], r["adapterId"] or "-", r["status"])
         console.print(table)
     elif action == "inspect":
         if not name:
-            console.print("[red]Usage: forge formats inspect <format>[/red]"); raise typer.Exit(1)
+            console.print("[red]Usage: forge formats inspect <format>[/red]")
+            raise typer.Exit(1)
         e = f["format_registry"].get(name)
         if not e:
-            console.print(f"[red]Format not found: {name}[/red]"); raise typer.Exit(1)
+            console.print(f"[red]Format not found: {name}[/red]")
+            raise typer.Exit(1)
         console.print_json(json.dumps(e.__dict__, indent=2))
     else:
-        console.print("[red]Use: list|matrix|inspect[/red]"); raise typer.Exit(1)
+        console.print("[red]Use: list|matrix|inspect[/red]")
+        raise typer.Exit(1)
 
 @app.command("adapters")
 def adapters(action: str = typer.Argument("list", help="list|inspect"), name: str = typer.Argument(None)):
     f = _forge()
     if action == "list":
         table = Table(title="Forge Adapters")
-        table.add_column("AdapterId"); table.add_column("Version"); table.add_column("Formats"); table.add_column("Determinism"); table.add_column("CapabilityState")
+        table.add_column("AdapterId")
+        table.add_column("Version")
+        table.add_column("Formats")
+        table.add_column("Determinism")
+        table.add_column("CapabilityState")
         for c in f["adapters"].list():
             rec = f["capability_states"].get(c.adapterId)
             state = rec.state if rec else "UNRECORDED"
@@ -79,9 +98,12 @@ def adapters(action: str = typer.Argument("list", help="list|inspect"), name: st
         console.print(table)
     elif action == "inspect":
         if not name:
-            console.print("[red]Usage: forge adapters inspect <adapterId>[/red]"); raise typer.Exit(1)
+            console.print("[red]Usage: forge adapters inspect <adapterId>[/red]")
+            raise typer.Exit(1)
         ad = f["adapters"].get(name)
-        if not ad: console.print(f"[red]Adapter not found: {name}[/red]"); raise typer.Exit(1)
+        if not ad:
+            console.print(f"[red]Adapter not found: {name}[/red]")
+        raise typer.Exit(1)
         detail = dict(ad.capability.__dict__)
         rec = f["capability_states"].get(name)
         if rec:
@@ -96,7 +118,10 @@ def matrix():
     f = _forge()
     rows = f["format_registry"].matrix()
     table = Table(title="Capability Matrix — ArtifactType × Format × Adapter × Status")
-    table.add_column("ArtifactType"); table.add_column("Format"); table.add_column("Adapter"); table.add_column("Status")
+    table.add_column("ArtifactType")
+    table.add_column("Format")
+    table.add_column("Adapter")
+    table.add_column("Status")
     for r in rows:
         table.add_row(r["artifactType"], r["format"], r["adapterId"] or "-", r["status"])
     console.print(table)
@@ -150,7 +175,8 @@ def build(
     async def _run():
         adapter = f["adapters"].resolve(spec.type, spec.format)
         if not adapter:
-            console.print(f"[red]No adapter for {spec.type} -> {spec.format}[/red]"); raise typer.Exit(1)
+            console.print(f"[red]No adapter for {spec.type} -> {spec.format}[/red]")
+            raise typer.Exit(1)
         # P3: SIMULATION_TOKEN exclusion lives in the contract execution path
         # (ForgeAdapter.execute → _contract_admission). The CLI maps
         # --allow-simulation to the explicit simulation context and translates
@@ -167,7 +193,7 @@ def build(
                 console.print(f"[yellow]{e}[/yellow]")
                 console.print("[yellow]This output would be a placeholder/token, not a genuine artifact.[/yellow]")
                 console.print("[dim]Re-run with --allow-simulation to explicitly accept non-production output.[/dim]")
-                raise typer.Exit(2)
+                raise typer.Exit(2) from e
             raise
         envelope = result["envelope"]
         info = {"artifactId": spec.id, "type": spec.type, "format": spec.format, "adapterId": result["manifest"].adapterId, "adapterVersion": result["manifest"].adapterVersion, "capabilityState": envelope.capability_state, "productionPathway": envelope.production_pathway, "outputHash": result["manifest"].outputHash, "verification": result["verification"].status, "receiptId": result["receipt"].receiptId, "envelopeHash": envelope_identity_hash(envelope), "bytesLength": len(result["bytes"])}

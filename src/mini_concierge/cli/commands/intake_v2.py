@@ -12,7 +12,6 @@ from rich.table import Table
 from mini_concierge.intakev2.pipeline import (
     hash_intake_file,
     seal_report,
-    validate_intake_file,
 )
 
 app = typer.Typer(help="IntakeV2 — canonical contract validation, hashing, inspection")
@@ -28,7 +27,7 @@ def _read_or_exit(path: str) -> bytes:
         return p.read_bytes()
     except OSError as e:
         console.print(f"[red]Cannot read {path}: {e}[/red]")
-        raise typer.Exit(2)
+        raise typer.Exit(2) from e
 
 
 @app.command("validate")

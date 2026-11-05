@@ -13,20 +13,26 @@ its emitted bytes validated with format-appropriate parsers. Citations are
 file:line into src/mini_concierge/forge/materializers.py at commit d55bf42.
 """
 from __future__ import annotations
+
+import builtins
 import time
-from typing import Dict, List, Optional, Tuple
-from .types import (
-    CapabilityState, CapabilityRecord, CapabilityRequirement,
-    ResolutionResult, ResolutionStatus, StateTransition,
-    _CAPABILITY_STATE_ORDER,
-)
+
 from .hash_utils import canonical_hash
+from .types import (
+    _CAPABILITY_STATE_ORDER,
+    CapabilityRecord,
+    CapabilityRequirement,
+    CapabilityState,
+    ResolutionResult,
+    ResolutionStatus,
+    StateTransition,
+)
 
 _M = "src/mini_concierge/forge/materializers.py"
 
 # adapter_id -> seed classification. "genuine" = a real parser accepts the
 # emitted bytes as the claimed format (audit evidence, not a claim).
-CAPABILITY_SEED: Dict[str, dict] = {
+CAPABILITY_SEED: dict[str, dict] = {
     # --- data: genuine structural generation -> ARTIFACT_PRODUCING ---
     "forge.data.csv":  dict(state="ARTIFACT_PRODUCING", domain="data",
         artifact_types=["Dataset", "Table", "Spreadsheet", "BOM", "CutList"],
@@ -184,10 +190,10 @@ class CapabilityRegistry:
     """Machine-readable capability state store. State is DATA, not docs."""
 
     def __init__(self):
-        self._records: Dict[str, CapabilityRecord] = {}
+        self._records: dict[str, CapabilityRecord] = {}
 
     # -- reads --
-    def get(self, capability_id: str) -> Optional[CapabilityRecord]:
+    def get(self, capability_id: str) -> CapabilityRecord | None:
         return self._records.get(capability_id)
 
     def get_or_throw(self, capability_id: str) -> CapabilityRecord:
@@ -196,10 +202,10 @@ class CapabilityRegistry:
             raise KeyError(f"Unknown capability (fail closed): {capability_id}")
         return rec
 
-    def list(self) -> List[CapabilityRecord]:
+    def list(self) -> builtins.list[CapabilityRecord]:
         return [self._records[k] for k in sorted(self._records)]
 
-    def ids(self) -> List[str]:
+    def ids(self) -> builtins.list[str]:
         return sorted(self._records)
 
     def hash(self) -> str:
@@ -208,9 +214,9 @@ class CapabilityRegistry:
 
     # -- writes: every transition needs evidence; no implicit transitions --
     def seed(self, capability_id: str, adapter_id: str, version: str, domain: str,
-             artifact_types: List[str], state: str, reason: str, evidence: str,
-             source_file: Optional[str] = None,
-             implementation_hash: Optional[str] = None) -> CapabilityRecord:
+             artifact_types: builtins.list[str], state: str, reason: str, evidence: str,
+             source_file: str | None = None,
+             implementation_hash: str | None = None) -> CapabilityRecord:
         if state not in _KNOWN_STATES:
             raise CapabilityStateError(f"refusing to seed unknown state: {state!r} (fail closed)")
         if not reason or not evidence:
@@ -280,7 +286,7 @@ class CapabilityResolver:
         self._adapters = adapter_registry
         self._states = capability_registry
 
-    def _candidates(self, req: CapabilityRequirement) -> List[Tuple[str, Optional[CapabilityRecord]]]:
+    def _candidates(self, req: CapabilityRequirement) -> list[tuple[str, CapabilityRecord | None]]:
         if req.adapter_id:
             adapter = self._adapters.get(req.adapter_id)
             if adapter is None:
@@ -295,7 +301,7 @@ class CapabilityResolver:
                 out.append((aid, self._states.get(aid)))
         return out
 
-    def _evaluate(self, adapter_id: str, rec: Optional[CapabilityRecord],
+    def _evaluate(self, adapter_id: str, rec: CapabilityRecord | None,
                   req: CapabilityRequirement) -> ResolutionResult:
         if rec is None:
             return ResolutionResult(status=ResolutionStatus.BLOCKED.value,

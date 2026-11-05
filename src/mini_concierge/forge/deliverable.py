@@ -1,12 +1,13 @@
 """Deliverable Compiler + replay."""
 from __future__ import annotations
+
 import time
-import json
-from typing import Dict, List, Optional
-from .types import ArtifactSpec, DeliverableSpec, DeliverableManifest
-from .registry import artifact_registry
+
 from .adapter_contract import build_execution_context
-from .hash_utils import canonical_hash, stable_stringify, content_hash
+from .hash_utils import stable_stringify
+from .registry import artifact_registry
+from .types import DeliverableManifest, DeliverableSpec
+
 
 class DeliverableCompiler:
     def __init__(self):
@@ -24,16 +25,23 @@ class DeliverableCompiler:
         registry = capability_registry if capability_registry is not None else options.get("capabilityRegistry")
         ordered = self._planner.order(list(deliverable.artifacts))
         outputs = []
-        input_hashes: Dict[str,str] = {}; output_hashes: Dict[str,str] = {}
-        adapter_ids: List[str] = []; adapter_versions: Dict[str,str]={}; schema_hashes: Dict[str,str]={}
-        dependencies: Dict[str,List[str]]={}; build_graph: Dict[str,List[str]]={}
-        verification_results: Dict[str, object]={}; receipt_ids: List[str]=[]
+        input_hashes: dict[str,str] = {}
+        output_hashes: dict[str,str] = {}
+        adapter_ids: list[str] = []
+        adapter_versions: dict[str,str]={}
+        schema_hashes: dict[str,str]={}
+        dependencies: dict[str,list[str]]={}
+        build_graph: dict[str,list[str]]={}
+        verification_results: dict[str, object]={}
+        receipt_ids: list[str]=[]
         for spec in ordered:
             artifact_registry.assert_supported(spec.type, spec.format)
             adapter = resolve_adapter(spec)
-            if adapter is None: raise KeyError(f"No adapter for {spec.type} -> {spec.format}")
+            if adapter is None:
+                raise KeyError(f"No adapter for {spec.type} -> {spec.format}")
             v = await adapter.validate(spec)
-            if not v["valid"]: raise ValueError(f"Validation failed for {spec.id}: {v['errors']}")
+            if not v["valid"]:
+                raise ValueError(f"Validation failed for {spec.id}: {v['errors']}")
             ctx = build_execution_context(
                 adapter, registry, simulation=simulation,
                 execution_mode=options.get("executionMode", "portable"),
@@ -43,7 +51,8 @@ class DeliverableCompiler:
             outputs.append({"spec": spec, "bytes": result["bytes"], "manifest": result["manifest"], "verification": result["verification"], "receipt": result["receipt"]})
             input_hashes[spec.id]= result["manifest"].inputHash
             output_hashes[spec.id]= result["manifest"].outputHash
-            if adapter.id not in adapter_ids: adapter_ids.append(adapter.id)
+            if adapter.id not in adapter_ids:
+                adapter_ids.append(adapter.id)
             adapter_versions[adapter.id]=adapter.version
             schema_hashes[adapter.id]=adapter.schema_hash
             dependencies[spec.id]=[d.artifactId for d in spec.dependencies]
@@ -62,7 +71,7 @@ class DeliverableCompiler:
         bundle = stable_stringify(bundle_payload).encode("utf-8")
         return {"manifest": manifest, "outputs": outputs, "bundle": bundle}
 
-    async def replay(self, deliverable: DeliverableSpec, resolve_adapter, expected_output_hashes: Dict[str,str],
+    async def replay(self, deliverable: DeliverableSpec, resolve_adapter, expected_output_hashes: dict[str,str],
                      capability_registry=None, simulation: bool = False):
         # P3: thread the registry/simulation context through (compile fails
         # closed without the registry).

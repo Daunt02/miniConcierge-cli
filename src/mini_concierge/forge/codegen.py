@@ -27,11 +27,11 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from .adapter_contract import ForgeAdapter
-from .types import AdapterCapability, ArtifactSpec, VerificationCheck, ForgeError
 from .hash_utils import canonical_hash
+from .types import AdapterCapability, ArtifactSpec, ForgeError, VerificationCheck
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -124,7 +124,7 @@ def _balanced_braces(text: str) -> bool:
     return depth == 0 and not in_str and not in_char
 
 
-def find_dotnet() -> Optional[str]:
+def find_dotnet() -> str | None:
     """Locate a real dotnet SDK. Honest toolchain resolution: env override
     first (FORGE_DOTNET_PATH, used by tests to simulate absence), then PATH.
     Returns None when no SDK is available — callers fail closed."""
@@ -137,7 +137,7 @@ def find_dotnet() -> Optional[str]:
     return shutil.which("dotnet")
 
 
-def run_dotnet(args: List[str], cwd: str, timeout: int = DOTNET_TIMEOUT_S) -> Tuple[int, str, str]:
+def run_dotnet(args: list[str], cwd: str, timeout: int = DOTNET_TIMEOUT_S) -> tuple[int, str, str]:
     """Run a real dotnet command. Returns (exit_code, stdout, stderr).
     Never simulated: the exit code is the process's own."""
     dotnet = find_dotnet()
@@ -1363,14 +1363,14 @@ def generate_runner_program(namespace: str) -> str:
     )
 
 
-def assemble_project_files(domain_model: dict) -> Dict[str, str]:
+def assemble_project_files(domain_model: dict) -> dict[str, str]:
     """Assemble the full project file map: relative path -> content.
 
     Pure + deterministic. Layout:
       TowerDefense.Core/TowerDefense.Core.csproj + 13 component .cs files
       TowerDefense.Tests/TowerDefense.Tests.csproj + 13 test .cs files
     """
-    files: Dict[str, str] = {}
+    files: dict[str, str] = {}
     files["TowerDefense.Core/TowerDefense.Core.csproj"] = generate_core_csproj()
     for component in sorted(domain_model["components"]):
         files[f"TowerDefense.Core/{component}.cs"] = generate_component_source(domain_model, component)
@@ -1382,7 +1382,7 @@ def assemble_project_files(domain_model: dict) -> Dict[str, str]:
     return files
 
 
-def write_project_files(files: Dict[str, str], root: str) -> List[str]:
+def write_project_files(files: dict[str, str], root: str) -> list[str]:
     """Write the file map to disk under root. Returns sorted relative paths."""
     paths = []
     for rel in sorted(files):
@@ -1393,7 +1393,7 @@ def write_project_files(files: Dict[str, str], root: str) -> List[str]:
     return paths
 
 
-def build_project_manifest(domain_model: dict, files: Dict[str, str]) -> dict:
+def build_project_manifest(domain_model: dict, files: dict[str, str]) -> dict:
     """Canonical project manifest (the project adapter's artifact bytes)."""
     return json.loads(json.dumps({
         "project": "TowerDefense",
@@ -1417,7 +1417,7 @@ def build_project_manifest(domain_model: dict, files: Dict[str, str]) -> dict:
 # Real toolchain verification (never simulated)
 # ---------------------------------------------------------------------------
 
-def verify_dotnet_build(workdir: str) -> Dict[str, Any]:
+def verify_dotnet_build(workdir: str) -> dict[str, Any]:
     """Run a REAL `dotnet build` on the generated core project.
 
     Returns a check dict. Fail-closed: missing SDK, timeout, or non-zero
@@ -1439,8 +1439,8 @@ def verify_dotnet_build(workdir: str) -> Dict[str, Any]:
         return {"name": name, "status": "failed", "actual": e.code,
                 "expected": "exit 0", "detail": str(e)}
     combined = out + err
-    errors = [l for l in combined.splitlines() if " error " in l]
-    warnings = [l for l in combined.splitlines() if " warning " in l]
+    errors = [line for line in combined.splitlines() if " error " in line]
+    warnings = [line for line in combined.splitlines() if " warning " in line]
     ok = code == 0 and "Build succeeded." in combined and not errors
     return {"name": name, "status": "passed" if ok else "failed",
             "actual": f"exit={code} errors={len(errors)} warnings={len(warnings)}",
@@ -1448,7 +1448,7 @@ def verify_dotnet_build(workdir: str) -> Dict[str, Any]:
             "detail": "; ".join(errors[:5])}
 
 
-def verify_dotnet_test(workdir: str) -> Dict[str, Any]:
+def verify_dotnet_test(workdir: str) -> dict[str, Any]:
     """Run a REAL `dotnet test` on the generated xUnit project. Never simulated."""
     name = "dotnet-test"
     dotnet = find_dotnet()
@@ -1470,9 +1470,9 @@ def verify_dotnet_test(workdir: str) -> Dict[str, Any]:
         return {"name": name, "status": "failed", "actual": e.code,
                 "expected": "exit 0", "detail": str(e)}
     combined = out + err
-    summary = next((l.strip() for l in combined.splitlines() if l.startswith("RESULT:")), "")
+    summary = next((line.strip() for line in combined.splitlines() if line.startswith("RESULT:")), "")
     ok = code == 0 and " failed" in summary and summary.endswith("0 failed") and "passed" in summary
-    fails = [l.strip() for l in combined.splitlines() if l.startswith("FAIL:")]
+    fails = [line.strip() for line in combined.splitlines() if line.startswith("FAIL:")]
     return {"name": name, "status": "passed" if ok else "failed",
             "actual": summary or f"exit={code}", "expected": "exit=0 and RESULT: N passed, 0 failed",
             "detail": "; ".join(fails[:10])}
@@ -1684,7 +1684,6 @@ class ProjectAdapter(ForgeAdapter):
     async def run_verification_checks(self, spec, data):
         try:
             manifest = json.loads(data.decode("utf-8"))
-            parses = True
         except Exception as e:
             return [_check("manifest-valid-json", False, actual=f"parse error: {e}", expected="valid JSON")]
         files = manifest.get("files", [])

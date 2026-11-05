@@ -23,7 +23,7 @@ Safety contract:
 from __future__ import annotations
 
 import uuid
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable
 
 STAGES = ("OBSERVE", "EXPLAIN", "GOVERN", "VERIFY", "TRUST")
 
@@ -48,21 +48,21 @@ def _truncate(text: Any, limit: int = MAX_DETAIL_CHARS) -> str:
     return s
 
 
-def _default_sink(event_type: str, payload: Dict[str, Any]) -> None:
+def _default_sink(event_type: str, payload: dict[str, Any]) -> None:
     """Emit through the existing telemetry event log (best effort)."""
     from telemetry import log_event  # repo-root package; on pythonpath for pytest/dev
 
     log_event(event_type, payload)
 
 
-def extract_usage(provider_response: Any) -> Dict[str, Any]:
+def extract_usage(provider_response: Any) -> dict[str, Any]:
     """Normalize a provider response into a token-usage dict.
 
     Returns ``{"prompt_tokens": int|"unknown", ...}``. Only values the
     provider actually exposed are recorded; anything missing stays
     ``"unknown"``. This function never estimates.
     """
-    usage: Dict[str, Any] = {
+    usage: dict[str, Any] = {
         "prompt_tokens": UNKNOWN,
         "completion_tokens": UNKNOWN,
         "total_tokens": UNKNOWN,
@@ -90,9 +90,9 @@ class SentinelChatStream:
 
     def __init__(
         self,
-        run_id: Optional[str] = None,
-        token_budget: Optional[int] = None,
-        sink: Optional[Callable[[str, Dict[str, Any]], None]] = None,
+        run_id: str | None = None,
+        token_budget: int | None = None,
+        sink: Callable[[str, dict[str, Any]], None] | None = None,
         display: bool = True,
     ) -> None:
         self.run_id = run_id or f"chat-{uuid.uuid4().hex[:8]}"
@@ -100,13 +100,13 @@ class SentinelChatStream:
         self._sink = sink if sink is not None else _default_sink
         self._display = display
         self._stage_index = -1
-        self._transitions: List[Dict[str, Any]] = []
+        self._transitions: list[dict[str, Any]] = []
         self._usage = extract_usage(None)
 
     # ------------------------------------------------------------------ #
     # public API                                                          #
     # ------------------------------------------------------------------ #
-    def record_usage(self, provider_response: Any) -> Dict[str, Any]:
+    def record_usage(self, provider_response: Any) -> dict[str, Any]:
         """Record token usage from a provider response (or "unknown")."""
         self._usage = extract_usage(provider_response)
         return self._usage
@@ -114,8 +114,8 @@ class SentinelChatStream:
     def transition(
         self,
         stage: str,
-        detail: Optional[str] = None,
-        receipt: Optional[str] = None,
+        detail: str | None = None,
+        receipt: str | None = None,
     ) -> bool:
         """Advance the stream to ``stage``.
 
@@ -158,7 +158,7 @@ class SentinelChatStream:
             return f"tokens: {UNKNOWN} (provider did not expose usage) · budget: {budget}"
         return f"tokens: {total} · budget: {budget}"
 
-    def summary(self) -> Dict[str, Any]:
+    def summary(self) -> dict[str, Any]:
         """Machine-readable summary of this stream (for tests/receipts)."""
         return {
             "run_id": self.run_id,
@@ -171,13 +171,13 @@ class SentinelChatStream:
     # ------------------------------------------------------------------ #
     # internals                                                           #
     # ------------------------------------------------------------------ #
-    def _emit(self, event: Dict[str, Any]) -> None:
+    def _emit(self, event: dict[str, Any]) -> None:
         try:
             self._sink(EVENT_TYPE, event)
         except Exception:
             pass
 
-    def _show(self, event: Dict[str, Any]) -> None:
+    def _show(self, event: dict[str, Any]) -> None:
         if not self._display:
             return
         try:

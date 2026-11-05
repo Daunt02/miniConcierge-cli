@@ -44,9 +44,10 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any
 
 
 class MiniGitLedgerError(RuntimeError):
@@ -58,7 +59,7 @@ class MiniGitLedgerError(RuntimeError):
     """
 
 
-def _canonical_line(receipt: Dict[str, Any]) -> bytes:
+def _canonical_line(receipt: dict[str, Any]) -> bytes:
     return (json.dumps(receipt, sort_keys=True, separators=(",", ":"))
             + "\n").encode("utf-8")
 
@@ -105,7 +106,7 @@ class MiniGitLedger:
         self.mandatory = bool(mandatory)
         self._lock = threading.Lock()
 
-    def append(self, receipt: Dict[str, Any]) -> str:
+    def append(self, receipt: dict[str, Any]) -> str:
         """Append one receipt. Returns "OK".
 
         Raises MiniGitLedgerError on any open/write/fsync failure.
@@ -144,13 +145,13 @@ class MiniGitLedger:
 
     @staticmethod
     def read_all(ledger_path: str | Path
-                 ) -> Tuple[List[Dict[str, Any]], int]:
+                 ) -> tuple[list[dict[str, Any]], int]:
         """Read discipline: return (events, torn_lines).
 
         Lines that fail JSON decode (torn final line after a crash) are
         counted and skipped, never half-parsed.
         """
-        events: List[Dict[str, Any]] = []
+        events: list[dict[str, Any]] = []
         torn = 0
         p = Path(ledger_path).expanduser()
         if not p.exists():
@@ -166,7 +167,7 @@ class MiniGitLedger:
                     torn += 1
         return events, torn
 
-    def iter_events(self) -> Iterator[Dict[str, Any]]:
+    def iter_events(self) -> Iterator[dict[str, Any]]:
         """Yield decoded events in append order (skips torn lines)."""
         events, _ = self.read_all(self.path)
         yield from events
@@ -174,16 +175,16 @@ class MiniGitLedger:
     # ------------------------------------------------------------------
     # L2 active-log query/filter view (read-only).
     # ------------------------------------------------------------------
-    def query(self, mission_id: Optional[str] = None,
-              operation: Optional[str] = None,
-              status: Optional[str] = None,
-              since: Optional[str] = None,
-              until: Optional[str] = None,
-              correlation_id: Optional[str] = None,
-              trace_id: Optional[str] = None,
-              event_id: Optional[str] = None,
-              limit: Optional[int] = QUERY_DEFAULT_LIMIT
-              ) -> List[Dict[str, Any]]:
+    def query(self, mission_id: str | None = None,
+              operation: str | None = None,
+              status: str | None = None,
+              since: str | None = None,
+              until: str | None = None,
+              correlation_id: str | None = None,
+              trace_id: str | None = None,
+              event_id: str | None = None,
+              limit: int | None = QUERY_DEFAULT_LIMIT
+              ) -> list[dict[str, Any]]:
         """Filter decoded events in append order (torn lines excluded).
 
         Filters combine with AND. ``since``/``until`` are ISO-8601
@@ -204,7 +205,7 @@ class MiniGitLedger:
         if n < 0:
             raise ValueError(f"negative limit: {limit!r}")
         n = min(n, QUERY_MAX_LIMIT)
-        out: List[Dict[str, Any]] = []
+        out: list[dict[str, Any]] = []
         for ev in self.iter_events():
             if mission_id is not None and ev.get("mission_id") != mission_id:
                 continue
@@ -231,14 +232,14 @@ class MiniGitLedger:
         return out
 
     @staticmethod
-    def summarize(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def summarize(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Render compact auditor rows for decoded events.
 
         Keys: timestamp, sequence, operation, state, mission_id,
         correlation_id, event_id, duration_ms (None when absent),
         ledger_persistence.
         """
-        rows: List[Dict[str, Any]] = []
+        rows: list[dict[str, Any]] = []
         for ev in events:
             result = ev.get("result") or {}
             rows.append({
@@ -256,11 +257,11 @@ class MiniGitLedger:
         return rows
 
 
-def join_sentinel(ledger_events: List[Dict[str, Any]],
+def join_sentinel(ledger_events: list[dict[str, Any]],
                   sentinel_store: str | Path
-                  ) -> Tuple[List[Tuple[Dict[str, Any], Dict[str, Any]]],
-                             List[Dict[str, Any]],
-                             List[Dict[str, Any]]]:
+                  ) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]],
+                             list[dict[str, Any]],
+                             list[dict[str, Any]]]:
     """Pair ledger invocations with their SENTINEL telemetry.
 
     For each ledger event with ``operation == "invocation_completed"``,
@@ -275,11 +276,11 @@ def join_sentinel(ledger_events: List[Dict[str, Any]],
     """
     from mini_concierge.cli.core import governance_telemetry as gt
     sevts = gt.read_events(sentinel_store)
-    by_receipt: Dict[str, List[Dict[str, Any]]] = {}
+    by_receipt: dict[str, list[dict[str, Any]]] = {}
     for s in sevts:
         by_receipt.setdefault(s.get("receipt_id"), []).append(s)
-    pairs: List[Tuple[Dict[str, Any], Dict[str, Any]]] = []
-    ledger_orphans: List[Dict[str, Any]] = []
+    pairs: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    ledger_orphans: list[dict[str, Any]] = []
     paired: set = set()
     for le in ledger_events:
         if le.get("operation") != "invocation_completed":

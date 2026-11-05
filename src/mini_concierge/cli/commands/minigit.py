@@ -8,8 +8,6 @@ no code path here that touches git directly.
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import List, Optional
 
 import typer
 from rich.console import Console
@@ -28,7 +26,7 @@ def _authority(repo: str, mission_id: str) -> MiniGitAuthority:
     return MiniGitAuthority(repo_path=repo, mission_id=mission_id)
 
 
-def _emit(result: dict, receipt: dict, receipt_path: Optional[str]) -> None:
+def _emit(result: dict, receipt: dict, receipt_path: str | None) -> None:
     if receipt_path:
         save_receipt(receipt, receipt_path)
         console.print(f"[dim]receipt -> {receipt_path}[/dim]")
@@ -36,7 +34,7 @@ def _emit(result: dict, receipt: dict, receipt_path: Optional[str]) -> None:
     console.print_json(json.dumps(result, indent=2))
 
 
-def _handle(fn, receipt_path: Optional[str]):
+def _handle(fn, receipt_path: str | None):
     try:
         result, receipt = fn()
     except MiniGitError as exc:
@@ -44,7 +42,7 @@ def _handle(fn, receipt_path: Optional[str]):
             save_receipt(exc.receipt, receipt_path)
         console.print(f"[bold red]{exc.receipt['state']}[/bold red] "
                       f"{exc.receipt['operation']}: {exc}")
-        raise typer.Exit(code=2)
+        raise typer.Exit(code=2) from exc
     _emit(result, receipt, receipt_path)
 
 
@@ -52,7 +50,7 @@ def _handle(fn, receipt_path: Optional[str]):
 def status(
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Read-only repository status via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).status(), receipt_path)
@@ -60,11 +58,11 @@ def status(
 
 @app.command("branch")
 def branch(
-    name: Optional[str] = typer.Argument(None, help="Branch name to create"),
+    name: str | None = typer.Argument(None, help="Branch name to create"),
     create: bool = typer.Option(False, "--create", help="Create the branch"),
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """List branches, or create one, via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).branch(name=name, create=create),
@@ -73,10 +71,10 @@ def branch(
 
 @app.command("stage")
 def stage(
-    paths: List[str] = typer.Argument(..., help="Paths to stage"),
+    paths: list[str] = typer.Argument(..., help="Paths to stage"),  # noqa: B008
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Stage paths via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).stage(paths), receipt_path)
@@ -87,7 +85,7 @@ def commit(
     message: str = typer.Option(..., "-m", "--message", help="Commit message"),
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Commit the staged index via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).commit(message), receipt_path)
@@ -96,10 +94,10 @@ def commit(
 @app.command("tag")
 def tag(
     name: str = typer.Argument(..., help="Tag name"),
-    message: Optional[str] = typer.Option(None, "-m", "--message"),
+    message: str | None = typer.Option(None, "-m", "--message"),
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Create a version tag via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).tag(name, message), receipt_path)
@@ -112,7 +110,7 @@ def integrate(
                                 help="no-ff | ff-only"),
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Merge a branch into the current one via the miniGit authority."""
     _handle(lambda: _authority(repo, mission_id).integrate(source, strategy),
@@ -122,11 +120,11 @@ def integrate(
 @app.command("push")
 def push(
     remote: str = typer.Option("origin", "--remote"),
-    ref: Optional[str] = typer.Option(None, "--ref",
+    ref: str | None = typer.Option(None, "--ref",
                                      help="Ref to push (default: current branch)"),
     repo: str = typer.Option(".", "--repo", help="Repository path"),
     mission_id: str = typer.Option("unspecified", "--mission"),
-    receipt_path: Optional[str] = typer.Option(None, "--receipt"),
+    receipt_path: str | None = typer.Option(None, "--receipt"),
 ):
     """Push via the miniGit authority (never force)."""
     _handle(lambda: _authority(repo, mission_id).push(remote, ref), receipt_path)

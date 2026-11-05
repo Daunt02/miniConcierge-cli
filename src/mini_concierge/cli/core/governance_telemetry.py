@@ -47,7 +47,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from mini_concierge.cli.core import token_ledger as T
 
@@ -146,7 +146,7 @@ def _sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _num(value: Any) -> Optional[float]:
+def _num(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
@@ -154,7 +154,7 @@ def _num(value: Any) -> Optional[float]:
     return None
 
 
-def _metric_values_ok(metrics: Dict[str, Any]) -> bool:
+def _metric_values_ok(metrics: dict[str, Any]) -> bool:
     for v in metrics.values():
         if v is None or isinstance(v, (bool, int, float, str)):
             continue
@@ -173,7 +173,7 @@ def _gov_dir(store_dir: str | Path) -> Path:
     return Path(store_dir) / ".miniconcierge" / "governance"
 
 
-def _ensure_layout(store_dir: str | Path) -> Dict[str, Path]:
+def _ensure_layout(store_dir: str | Path) -> dict[str, Path]:
     base = _gov_dir(store_dir)
     base.mkdir(parents=True, exist_ok=True)
     events_path = base / "events.jsonl"
@@ -197,7 +197,7 @@ def derive_event_id(
     trace_id: str,
     event_type: str,
     timestamp: str,
-    metrics: Dict[str, Any],
+    metrics: dict[str, Any],
 ) -> str:
     """Content-derived deterministic event ID.
 
@@ -220,16 +220,16 @@ def derive_event_id(
 
 def new_event(
     *,
-    mission_id: Optional[str] = None,
-    execution_id: Optional[str] = None,
-    lease_id: Optional[str] = None,
-    receipt_id: Optional[str] = None,
-    trace_id: Optional[str] = None,
+    mission_id: str | None = None,
+    execution_id: str | None = None,
+    lease_id: str | None = None,
+    receipt_id: str | None = None,
+    trace_id: str | None = None,
     event_type: str,
-    timestamp: Optional[str] = None,
+    timestamp: str | None = None,
     source: str = T.UNKNOWN,
-    metrics: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+    metrics: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Build a validated governance telemetry event.
 
     All six correlation fields are REQUIRED (non-empty strings).
@@ -278,7 +278,7 @@ def new_event(
     return event
 
 
-def _chain_hash(event_core: Dict[str, Any], prev_hash: str) -> str:
+def _chain_hash(event_core: dict[str, Any], prev_hash: str) -> str:
     """Tamper-evidence: integrity hash covers the full event content
     (correlation envelope, metrics, calculation version) plus the
     previous event's hash. ``integrity_hash`` is excluded from its own
@@ -290,7 +290,7 @@ def _chain_hash(event_core: Dict[str, Any], prev_hash: str) -> str:
 CHAINED_FIELDS = REQUIRED_ENVELOPE + ("metrics", "calculation_version")
 
 
-def append_event(store_dir: str | Path, event: Dict[str, Any]) -> Dict[str, Any]:
+def append_event(store_dir: str | Path, event: dict[str, Any]) -> dict[str, Any]:
     """Append an event to the hash-chained JSONL log.
 
     Re-derives and enforces the content-derived ``event_id`` so a
@@ -341,15 +341,15 @@ def append_event(store_dir: str | Path, event: Dict[str, Any]) -> Dict[str, Any]
 def read_events(
     store_dir: str | Path,
     *,
-    trace_id: Optional[str] = None,
-    mission_id: Optional[str] = None,
-    event_types: Optional[List[str]] = None,
+    trace_id: str | None = None,
+    mission_id: str | None = None,
+    event_types: list[str] | None = None,
     include_synthetic: bool = False,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Read events in append order. SYNTHETIC fixtures are excluded from
     real totals unless ``include_synthetic=True``."""
     paths = _ensure_layout(store_dir)
-    out: List[Dict[str, Any]] = []
+    out: list[dict[str, Any]] = []
     with paths["events"].open("r", encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
@@ -368,7 +368,7 @@ def read_events(
     return out
 
 
-def verify_chain(store_dir: str | Path) -> Dict[str, Any]:
+def verify_chain(store_dir: str | Path) -> dict[str, Any]:
     """Verify the hash chain: content integrity + append-order linkage."""
     events = read_events(store_dir, include_synthetic=True)
     prev = "GENESIS"
@@ -389,7 +389,7 @@ def verify_chain(store_dir: str | Path) -> Dict[str, Any]:
 
 def find_duplicate_event_ids(
     store_dir: str | Path, *, include_synthetic: bool = True
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """event_id -> occurrence count for IDs seen more than once.
 
     Because event_id is content-derived, a count > 1 means the identical
@@ -397,7 +397,7 @@ def find_duplicate_event_ids(
     detected by construction.
     """
     events = read_events(store_dir, include_synthetic=include_synthetic)
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     for ev in events:
         eid = ev["event_id"]
         counts[eid] = counts.get(eid, 0) + 1
@@ -409,7 +409,7 @@ def find_duplicate_event_ids(
 # ---------------------------------------------------------------------------
 
 
-def _latency_stats(values: List[float]) -> Dict[str, Optional[float]]:
+def _latency_stats(values: list[float]) -> dict[str, float | None]:
     vals = sorted(values)
     if not vals:
         return {"count": 0, "min": None, "max": None, "mean": None}
@@ -421,18 +421,18 @@ def _latency_stats(values: List[float]) -> Dict[str, Optional[float]]:
     }
 
 
-def aggregate_mission(events: List[Dict[str, Any]]) -> Dict[str, Any]:
-    by_mission: Dict[str, List[Dict[str, Any]]] = {}
+def aggregate_mission(events: list[dict[str, Any]]) -> dict[str, Any]:
+    by_mission: dict[str, list[dict[str, Any]]] = {}
     for ev in events:
         if FAMILY_OF.get(ev["event_type"]) == "MISSION":
             by_mission.setdefault(ev["mission_id"], []).append(ev)
 
-    missions: Dict[str, Any] = {}
+    missions: dict[str, Any] = {}
     retries_total = 0
-    terminal_states: Dict[str, int] = {}
-    admission_lat: List[float] = []
-    execution_lat: List[float] = []
-    queue_lat: List[float] = []
+    terminal_states: dict[str, int] = {}
+    admission_lat: list[float] = []
+    execution_lat: list[float] = []
+    queue_lat: list[float] = []
     max_depth = 0
     for mid, evs in sorted(by_mission.items()):
         retries = sum(1 for e in evs if e["event_type"] == "mission.retry")
@@ -477,7 +477,7 @@ def aggregate_mission(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def aggregate_authority(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def aggregate_authority(events: list[dict[str, Any]]) -> dict[str, Any]:
     counts = {"auth_required": 0, "deny": 0, "escalate": 0, "failure": 0, "checked": 0}
     type_to_key = {
         "authority.auth_required": "auth_required",
@@ -486,8 +486,8 @@ def aggregate_authority(events: List[Dict[str, Any]]) -> Dict[str, Any]:
         "authority.failure": "failure",
         "authority.checked": "checked",
     }
-    levels: Dict[str, int] = {}
-    failures: List[Dict[str, Any]] = []
+    levels: dict[str, int] = {}
+    failures: list[dict[str, Any]] = []
     lease_usage_s = 0.0
     lease_samples = 0
     for ev in events:
@@ -519,11 +519,11 @@ def aggregate_authority(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def aggregate_safety(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def aggregate_safety(events: list[dict[str, Any]]) -> dict[str, Any]:
     fatal_count = 0
-    fatal_reasons: Dict[str, int] = {}
+    fatal_reasons: dict[str, int] = {}
     quarantine_count = 0
-    breaker_states: Dict[str, int] = {}
+    breaker_states: dict[str, int] = {}
     for ev in events:
         t = ev["event_type"]
         m = ev["metrics"]
@@ -548,18 +548,17 @@ def aggregate_safety(events: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def aggregate_integrity(
-    events: List[Dict[str, Any]], duplicate_ids: Optional[Dict[str, int]] = None
-) -> Dict[str, Any]:
+    events: list[dict[str, Any]], duplicate_ids: dict[str, int] | None = None
+) -> dict[str, Any]:
     counts = {
         "receipt_failures": 0,
         "ledger_inconsistencies": 0,
         "replay_divergences": 0,
         "duplicate_execution_attempts": 0,
     }
-    details: List[Dict[str, Any]] = []
+    details: list[dict[str, Any]] = []
     for ev in events:
         t = ev["event_type"]
-        m = ev["metrics"]
         if t == "integrity.receipt_failure":
             counts["receipt_failures"] += 1
             details.append({"kind": "receipt_failure", **_event_ref(ev)})
@@ -580,7 +579,7 @@ def aggregate_integrity(
     }
 
 
-def _event_ref(ev: Dict[str, Any]) -> Dict[str, Any]:
+def _event_ref(ev: dict[str, Any]) -> dict[str, Any]:
     return {
         "mission_id": ev["mission_id"],
         "execution_id": ev["execution_id"],
@@ -589,7 +588,7 @@ def _event_ref(ev: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def aggregate_system(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def aggregate_system(events: list[dict[str, Any]]) -> dict[str, Any]:
     """SYSTEM family with honest null semantics.
 
     Statistics are computed ONLY over observed (non-null) samples.
@@ -597,7 +596,7 @@ def aggregate_system(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     list — never as zeros.
     """
     fields = ("cpu_pct", "memory_bytes", "provider_latency_s", "external_failures")
-    observed: Dict[str, List[float]] = {f: [] for f in fields}
+    observed: dict[str, list[float]] = {f: [] for f in fields}
     samples = 0
     for ev in events:
         if ev["event_type"] != "system.sample":
@@ -631,9 +630,9 @@ def aggregate_system(events: List[Dict[str, Any]]) -> Dict[str, Any]:
 def gov_aggregates(
     store_dir: str | Path,
     *,
-    trace_id: Optional[str] = None,
+    trace_id: str | None = None,
     include_synthetic: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Aggregate all five metric families over the stored events."""
     events = read_events(
         store_dir, trace_id=trace_id, include_synthetic=include_synthetic
@@ -661,7 +660,7 @@ def gov_aggregates(
 
 def reconstruct_run(
     store_dir: str | Path, trace_id: str, *, include_synthetic: bool = False
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Rebuild a complete autonomous run from the telemetry store alone.
 
     Returns a per-mission timeline plus authority decisions, safety
@@ -675,7 +674,7 @@ def reconstruct_run(
     )
     events_sorted = sorted(events, key=lambda e: (e["timestamp"], e["event_id"]))
 
-    missions: Dict[str, Dict[str, Any]] = {}
+    missions: dict[str, dict[str, Any]] = {}
     for ev in events_sorted:
         mid = ev["mission_id"]
         slot = missions.setdefault(
@@ -714,7 +713,7 @@ def reconstruct_run(
         elif fam == "INTEGRITY":
             slot["integrity_events"].append(_decision_ref(ev))
 
-    gaps: List[Dict[str, Any]] = []
+    gaps: list[dict[str, Any]] = []
     for mid, slot in missions.items():
         types = [t["event_type"] for t in slot["timeline"]]
         if "mission.admitted" not in types:
@@ -765,7 +764,7 @@ def reconstruct_run(
     }
 
 
-def _decision_ref(ev: Dict[str, Any]) -> Dict[str, Any]:
+def _decision_ref(ev: dict[str, Any]) -> dict[str, Any]:
     return {
         "timestamp": ev["timestamp"],
         "event_type": ev["event_type"],
@@ -775,7 +774,7 @@ def _decision_ref(ev: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def reconstruction_summary(report: Dict[str, Any]) -> str:
+def reconstruction_summary(report: dict[str, Any]) -> str:
     """Human-readable one-page summary of a reconstruction report."""
     lines = [
         "GOVERNANCE TELEMETRY RECONSTRUCTION",
@@ -807,7 +806,7 @@ def reconstruction_summary(report: Dict[str, Any]) -> str:
         lines.append(f"  authority   {len(slot['authority_decisions'])} decisions")
         lines.append(f"  safety      {len(slot['safety_events'])} events")
         lines.append(f"  integrity   {len(slot['integrity_events'])} events")
-        lines.append(f"  event mix   " + ", ".join(f"{k}×{v}" for k, v in sorted(types.items())))
+        lines.append("  event mix   " + ", ".join(f"{k}×{v}" for k, v in sorted(types.items())))
     if report["reconstruction_gaps"]:
         lines.append("")
         lines.append("GAPS")

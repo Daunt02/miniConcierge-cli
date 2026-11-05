@@ -6,21 +6,20 @@ and Invariant I4 memory write barriers per SYSTEM_CONTRACT.md.
 
 from __future__ import annotations
 
-import json
 import hashlib
-from typing import Dict, List, Any, Callable, Optional
+import json
 from datetime import datetime, timezone
+from typing import Any, Callable
 
-from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode, DagEdge, DagValidator, topological_sort
-from mini_concierge.cli.core.dag_compiler import compile_intent
 from mini_concierge.cli.core.crypto import generate_geometry_hash
-from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_ir import DagNode, DagValidator, ExecutionDag, topological_sort
+from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
 from mini_concierge.cli.core.hdc import ChronologicalLedger
 from mini_concierge.cli.core.memory_guard import (
     ExecutionState,
     ExecutionStateGuard,
     MemoryWriteGuard,
-    MemoryBarrierViolationError
 )
 
 
@@ -59,10 +58,10 @@ class ExecutorAgent:
 
     def __init__(self, dry_run: bool = False):
         self.dry_run = dry_run
-        self.shared_context: Dict[str, Any] = {}
-        self.execution_log: List[Dict[str, Any]] = []
+        self.shared_context: dict[str, Any] = {}
+        self.execution_log: list[dict[str, Any]] = []
 
-        self._action_registry: Dict[str, Callable] = {
+        self._action_registry: dict[str, Callable] = {
             "pack_hash": self._handle_pack_hash,
             "pack_publish": self._handle_pack_publish,
             "hvm_execute": self._handle_hvm_execute,
@@ -77,9 +76,9 @@ class ExecutorAgent:
         self,
         dag: ExecutionDag,
         state_guard: ExecutionStateGuard,
-        context: Optional[Dict[str, Any]] = None,
-        on_node_status_change: Optional[Callable[[str, str, Any], None]] = None
-    ) -> List[Dict[str, Any]]:
+        context: dict[str, Any] | None = None,
+        on_node_status_change: Callable[[str, str, Any], None] | None = None
+    ) -> list[dict[str, Any]]:
 
         if context:
             self.shared_context.update(context)
@@ -90,8 +89,9 @@ class ExecutorAgent:
         for layer in layers:
             for node in layer:
                 # Sentinel state kinematics check
-                from mini_concierge.cli.core.sentinel_core import SentinelCore
                 import random
+
+                from mini_concierge.cli.core.sentinel_core import SentinelCore
                 sentinel = SentinelCore()
                 rng = random.Random(hash(node.nodeId))
                 prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
@@ -144,7 +144,7 @@ class ExecutorAgent:
 
     # ── Action Handlers ──
 
-    def _handle_memory_write(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_memory_write(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         # Enforce Invariant I4 Memory Write Barrier
         MemoryWriteGuard.assert_write_allowed(state_guard.current_state)
 
@@ -160,13 +160,13 @@ class ExecutorAgent:
         )
         return {"status": "written", "record": res, "pii": pii_flags}
 
-    def _handle_pack_hash(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_pack_hash(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         target = self.shared_context.get("target_dir", ".")
         geo_hash = generate_geometry_hash(target)
         self.shared_context["geometry_hash"] = geo_hash
         return {"geometry_hash": geo_hash, "target_dir": target}
 
-    def _handle_pack_publish(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_pack_publish(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         source = self.shared_context.get("target_dir", ".")
         output = self.shared_context.get("output_tubz", "auto_output.tubz")
         version = self.shared_context.get("version", "1.0.0")
@@ -175,9 +175,11 @@ class ExecutorAgent:
         self.shared_context["last_tubz"] = output
         return {"manifest": manifest, "output_path": output}
 
-    def _handle_hvm_execute(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_hvm_execute(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
+        import os
+        import tempfile
+
         from mini_concierge.cli.core.hvm import HolographicVirtualMachine
-        import tempfile, os
 
         tubz = self.shared_context.get("last_tubz")
         if not tubz:
@@ -208,13 +210,13 @@ class ExecutorAgent:
             "virtual_fs_keys": list(hvm.virtual_fs.keys()),
         }
 
-    def _handle_ledger_verify(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_ledger_verify(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         ledger = ChronologicalLedger()
         ledger.verify_chain()
         chain = ledger._read_ledger()
         return {"chain_length": len(chain), "integrity": "VERIFIED"}
 
-    def _handle_web_search(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_web_search(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         from mini_concierge.cli.core.web_adapter import WebSearchAdapter
         query = node.inputs.get("query", "news")
         results = WebSearchAdapter.search(query)
@@ -223,10 +225,11 @@ class ExecutorAgent:
             self.shared_context["first_url"] = results[0]["url"]
         return {"query": query, "results_count": len(results), "top_url": results[0]["url"] if results else None}
 
-    def _handle_web_fetch(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_web_fetch(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         import time
+
         from mini_concierge.cli.core.web_adapter import WebFetchAdapter
-        
+
         url = self.shared_context.get("first_url")
         if not url:
             url = node.inputs.get("url", "https://example.com")
@@ -244,12 +247,12 @@ class ExecutorAgent:
         if last_fetch > 0.0 and delta < 2.0:
             sleep_time = 2.0 - delta
             time.sleep(sleep_time)
-        
+
         self.shared_context["last_fetch_time"] = time.time()
 
         res = WebFetchAdapter.fetch(url)
         self.shared_context["fetched_content"] = res.get("content", "")
-        
+
         return {
             "url": url,
             "status_code": res.get("status_code"),
@@ -257,7 +260,7 @@ class ExecutorAgent:
             "fetch_index": fetch_count
         }
 
-    def _handle_web_extract(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_web_extract(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         from mini_concierge.cli.core.web_adapter import WebExtractAdapter
         content = self.shared_context.get("fetched_content", "")
         query = node.inputs.get("query", "text")
@@ -267,7 +270,7 @@ class ExecutorAgent:
             "extracted_text_snippet": res.get("extracted_text", "")[:200]
         }
 
-    def _handle_generic(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def _handle_generic(self, node: DagNode, state_guard: ExecutionStateGuard) -> dict[str, Any]:
         return {"executed_action": node.action, "inputs": node.inputs}
 
 
@@ -278,7 +281,7 @@ class VerifierAgent:
     - Read-only access to execution traces. Returns signed verification payload.
     """
 
-    def verify(self, dag: ExecutionDag, execution_log: List[Dict[str, Any]], state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+    def verify(self, dag: ExecutionDag, execution_log: list[dict[str, Any]], state_guard: ExecutionStateGuard) -> dict[str, Any]:
         state_guard.transition_to(ExecutionState.VerificationRunning)
 
         failed_nodes = [log for log in execution_log if log.get("status") == "FAILED"]
@@ -311,7 +314,7 @@ class BoundedAgentOrchestrator:
         self.executor = ExecutorAgent(dry_run=dry_run)
         self.verifier = VerifierAgent()
 
-    def run_workflow(self, intent: str, context: Optional[Dict[str, Any]] = None, on_node_status_change: Optional[Callable[[str, str, Any], None]] = None) -> Dict[str, Any]:
+    def run_workflow(self, intent: str, context: dict[str, Any] | None = None, on_node_status_change: Callable[[str, str, Any], None] | None = None) -> dict[str, Any]:
         """Plan -> execute -> verify for one intent.
 
         S2-05 class E -- DEPRECATED/legacy. This path predates S1 and
@@ -355,14 +358,14 @@ class DAGExecutor:
     def __init__(self, dry_run: bool = False):
         self.orchestrator = BoundedAgentOrchestrator(dry_run=dry_run)
 
-    def load_capsule(self, capsule: Dict) -> Dict:
+    def load_capsule(self, capsule: dict) -> dict:
         governance = capsule.get("governance", {})
         status = governance.get("overall_status", "UNKNOWN")
         if status != "APPROVED":
             raise PermissionError(f"DIGESTCAPSULE status '{status}' != APPROVED.")
         return capsule
 
-    def execute_plan(self, capsule: Dict, context: Dict[str, Any] = None) -> List[Dict]:
+    def execute_plan(self, capsule: dict, context: dict[str, Any] = None) -> list[dict]:
         """S2-05 class E -- DEPRECATED (see DAGExecutor docstring)."""
         intent = capsule.get("intent", "generic:run")
         res = self.orchestrator.run_workflow(intent, context=context)

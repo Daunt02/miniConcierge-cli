@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -237,8 +236,8 @@ def ledger(
 @app.command("usage")
 def usage(
     store: str = typer.Option(DEFAULT_STORE, "--store", help="Store directory"),
-    source: Optional[str] = typer.Option(None, "--source", help="Filter by source"),
-    mission: Optional[str] = typer.Option(None, "--mission", help="Filter by mission"),
+    source: str | None = typer.Option(None, "--source", help="Filter by source"),
+    mission: str | None = typer.Option(None, "--mission", help="Filter by mission"),
     include_synthetic: bool = typer.Option(
         False, "--include-synthetic", help="Include SYNTHETIC fixtures"
     ),
@@ -329,9 +328,9 @@ def governance(
 def receipts(
     store: str = typer.Option(DEFAULT_STORE, "--store", help="Store directory"),
     build: bool = typer.Option(False, "--build", help="Build a new metric receipt"),
-    mission_id: Optional[str] = typer.Option(None, "--mission-id"),
-    run_id: Optional[str] = typer.Option(None, "--run-id"),
-    verify: Optional[str] = typer.Option(
+    mission_id: str | None = typer.Option(None, "--mission-id"),
+    run_id: str | None = typer.Option(None, "--run-id"),
+    verify: str | None = typer.Option(
         None, "--verify", help="Verify a receipt by ID"
     ),
     json_output: bool = typer.Option(False, "--json", help="Emit raw JSON output"),

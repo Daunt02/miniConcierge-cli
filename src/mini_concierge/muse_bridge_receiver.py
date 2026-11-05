@@ -28,21 +28,21 @@ What this module does NOT do (hard boundaries):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import jsonschema
 
-from .muse_adapter import canon, sha
 from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
 from mini_concierge.cli.core.lifecycle import run_s1_lifecycle
 
-import hashlib
+from .muse_adapter import canon, sha
 
 
 def sha_bytes(payload: bytes) -> str:
@@ -125,21 +125,21 @@ class BridgeIntakeError(RuntimeError):
 # Contract loading / schema validation (against the canonical file)
 # --------------------------------------------------------------------------
 
-def _contract_path(explicit: Optional[str] = None) -> str:
+def _contract_path(explicit: str | None = None) -> str:
     return explicit or os.environ.get("MUSE_BRIDGE_CONTRACT") \
         or _DEFAULT_CONTRACT_PATH
 
 
-def load_bridge_contract(path: Optional[str] = None) -> Dict[str, Any]:
+def load_bridge_contract(path: str | None = None) -> dict[str, Any]:
     """Load the canonical bridge contract. The file is the source of
     truth; nothing about the protocol is redefined here."""
     resolved = _contract_path(path)
     try:
-        with open(resolved, "r", encoding="utf-8") as fh:
+        with open(resolved, encoding="utf-8") as fh:
             contract = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
         raise BridgeContractError(
-            f"cannot load canonical bridge contract at {resolved}: {exc}")
+            f"cannot load canonical bridge contract at {resolved}: {exc}") from exc
     if not isinstance(contract.get("$defs"), dict):
         raise BridgeContractError(
             f"bridge contract at {resolved} has no $defs")
@@ -152,13 +152,13 @@ def load_bridge_contract(path: Optional[str] = None) -> Dict[str, Any]:
     return contract
 
 
-def _validator_for(contract: Dict[str, Any],
-                   def_name: str) -> "jsonschema.Draft202012Validator":
+def _validator_for(contract: dict[str, Any],
+                   def_name: str) -> jsonschema.Draft202012Validator:
     schema = {"$ref": f"#/$defs/{def_name}", "$defs": contract["$defs"]}
     return jsonschema.Draft202012Validator(schema)
 
 
-def _schema_errors(validator, obj: Any) -> List[str]:
+def _schema_errors(validator, obj: Any) -> list[str]:
     return [f"{'/'.join(str(p) for p in e.absolute_path)}: {e.message}"
             for e in validator.iter_errors(obj)]
 
@@ -175,10 +175,10 @@ def map_ceiling(bridge_level: str) -> str:
         raise BridgeIntakeError(
             "UNKNOWN_CEILING",
             f"effect_ceiling.level {bridge_level!r} is not a known bridge "
-            f"ceiling {sorted(CEILING_MAP)}")
+            f"ceiling {sorted(CEILING_MAP)}") from None
 
 
-def _check_dag_binding(request: Dict[str, Any]) -> None:
+def _check_dag_binding(request: dict[str, Any]) -> None:
     """Recompute the recomputable hashes. Raises BridgeIntakeError."""
     nodes = request["dag"]["nodes"]
     seen = set()
@@ -212,7 +212,7 @@ def _check_dag_binding(request: Dict[str, Any]) -> None:
                                         f"unknown node {dep!r}")
     # Cycle detection (Kahn).
     indeg = {n["node_id"]: 0 for n in nodes}
-    adj: Dict[str, List[str]] = {n["node_id"]: [] for n in nodes}
+    adj: dict[str, list[str]] = {n["node_id"]: [] for n in nodes}
     for node in nodes:
         for dep in node["depends_on"]:
             adj[dep].append(node["node_id"])
@@ -238,7 +238,7 @@ def _check_dag_binding(request: Dict[str, Any]) -> None:
             f"{recomputed_dag[:16]}...)")
 
 
-def _check_capability_declarations(request: Dict[str, Any]) -> None:
+def _check_capability_declarations(request: dict[str, Any]) -> None:
     """Every DAG node must be declared AVAILABLE in the request's own
     capabilities list.
 
@@ -265,7 +265,7 @@ def _check_capability_declarations(request: Dict[str, Any]) -> None:
                                     f"{cid!r} declared but not AVAILABLE")
 
 
-def _determinism_class(request: Dict[str, Any]) -> str:
+def _determinism_class(request: dict[str, Any]) -> str:
     classes = {n["determinism_class"] for n in request["dag"]["nodes"]}
     if classes <= {"D0"}:
         return "D0"
@@ -276,8 +276,8 @@ def _determinism_class(request: Dict[str, Any]) -> str:
 
 def intake(raw: Any,
            *,
-           contract_path: Optional[str] = None,
-           now: Optional[datetime] = None) -> Dict[str, Any]:
+           contract_path: str | None = None,
+           now: datetime | None = None) -> dict[str, Any]:
     """Validate a raw inbound bridge request at the concierge boundary.
 
     Returns the intake record on success; raises BridgeIntakeError on any
@@ -355,7 +355,7 @@ def _safe_action(operation: str) -> str:
     return "bridge:" + _SAFE_ACTION_CHARS.sub("-", str(operation))
 
 
-def compile_bridge_dag(request: Dict[str, Any]) -> ExecutionDag:
+def compile_bridge_dag(request: dict[str, Any]) -> ExecutionDag:
     """Compile a validated bridge DAG into the existing ExecutionDag IR.
 
     Nodes become SystemAction nodes handled by ExecutorAgent's generic
@@ -400,13 +400,13 @@ def _write_once(path: Path, data: bytes) -> Path:
     return path
 
 
-def _seal_body(receipt: Dict[str, Any]) -> Dict[str, Any]:
+def _seal_body(receipt: dict[str, Any]) -> dict[str, Any]:
     body = {k: v for k, v in receipt.items() if k != "seal"}
     return body
 
 
-def _finalize_receipt(receipt: Dict[str, Any],
-                      contract: Dict[str, Any]) -> Dict[str, Any]:
+def _finalize_receipt(receipt: dict[str, Any],
+                      contract: dict[str, Any]) -> dict[str, Any]:
     """Attach the seal, validate against the canonical contract, return."""
     receipt["seal"] = {
         "algorithm": SEAL_ALGORITHM,
@@ -425,24 +425,24 @@ def _finalize_receipt(receipt: Dict[str, Any],
     return receipt
 
 
-def _evidence_ref(path: Path, policy: str = "full") -> Dict[str, str]:
+def _evidence_ref(path: Path, policy: str = "full") -> dict[str, str]:
     return {"ref": str(path), "sha256": sha_bytes(path.read_bytes()),
             "policy": policy}
 
 
-def _build_result(intake_rec: Dict[str, Any],
+def _build_result(intake_rec: dict[str, Any],
                   run_id: str,
-                  lifecycle_result: Dict[str, Any],
+                  lifecycle_result: dict[str, Any],
                   started_at: str,
-                  completed_at: str) -> Optional[Dict[str, Any]]:
+                  completed_at: str) -> dict[str, Any] | None:
     """Build the ConciergeExecutionResult (raw output, never a verdict)."""
     outcome = lifecycle_result.get("outcome")
     if outcome == "denied":
         return None  # no execution occurred: no result, output_hash null
     sealed = lifecycle_result.get("sealed") or {}
-    errors: List[str] = []
-    unknowns: List[str] = []
-    node_results: List[Dict[str, Any]] = []
+    errors: list[str] = []
+    unknowns: list[str] = []
+    node_results: list[dict[str, Any]] = []
 
     if outcome == "success":
         status = "OK"
@@ -513,9 +513,9 @@ def _build_result(intake_rec: Dict[str, Any],
     }
 
 
-def _read_stage_execution_log(lifecycle_result: Dict[str, Any],
-                              sealed: Dict[str, Any],
-                              run_id: str) -> List[Dict[str, Any]]:
+def _read_stage_execution_log(lifecycle_result: dict[str, Any],
+                              sealed: dict[str, Any],
+                              run_id: str) -> list[dict[str, Any]]:
     stage_run = None
     tubz = sealed.get("tubz_path")
     if tubz:
@@ -535,8 +535,8 @@ def _read_stage_execution_log(lifecycle_result: Dict[str, Any],
         return []
 
 
-def _terminal_state(intake_error: Optional[BridgeIntakeError],
-                    lifecycle_result: Optional[Dict[str, Any]]) -> str:
+def _terminal_state(intake_error: BridgeIntakeError | None,
+                    lifecycle_result: dict[str, Any] | None) -> str:
     if intake_error is not None:
         return "INVALID_REQUEST"
     outcome = (lifecycle_result or {}).get("outcome")
@@ -550,7 +550,7 @@ def _terminal_state(intake_error: Optional[BridgeIntakeError],
     return "FAILED"
 
 
-def _map_verification(lifecycle_result: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _map_verification(lifecycle_result: dict[str, Any] | None) -> dict[str, Any]:
     """Project the existing verify_run outcome onto the bridge envelope.
 
     The verdict is authored by miniConcierge's verifier, never by the
@@ -574,17 +574,17 @@ def _map_verification(lifecycle_result: Optional[Dict[str, Any]]) -> Dict[str, A
 
 
 def _seal_bridge_receipt(*,
-                         intake_rec: Optional[Dict[str, Any]],
-                         intake_error: Optional[BridgeIntakeError],
-                         lifecycle_result: Optional[Dict[str, Any]],
-                         result: Optional[Dict[str, Any]],
+                         intake_rec: dict[str, Any] | None,
+                         intake_error: BridgeIntakeError | None,
+                         lifecycle_result: dict[str, Any] | None,
+                         result: dict[str, Any] | None,
                          raw_request: Any,
-                         contract: Dict[str, Any],
+                         contract: dict[str, Any],
                          receipts_dir: Path,
-                         store_dir: Optional[Path],
+                         store_dir: Path | None,
                          started_at: str,
                          completed_at: str,
-                         now: datetime) -> Dict[str, Any]:
+                         now: datetime) -> dict[str, Any]:
     """Assemble, seal (write-once), and return the bridge ExecutionReceipt."""
     receipt_id = f"bridge-rcpt-{uuid.uuid4().hex[:12]}"
     run_id = (lifecycle_result or {}).get("run_id") \
@@ -637,8 +637,8 @@ def _seal_bridge_receipt(*,
         if inner_receipt.exists():
             evidence_refs.append(_evidence_ref(inner_receipt))
 
-    errors: List[str] = []
-    unknowns: List[str] = []
+    errors: list[str] = []
+    unknowns: list[str] = []
     if intake_error is not None:
         errors.append(f"{intake_error.code}: {intake_error.detail}")
         if intake_error.code == "FORGED_STATE":
@@ -734,7 +734,7 @@ def _bindable_hash(obj: Any, key: str, req_bytes: bytes) -> str:
     return sha_bytes(req_bytes)
 
 
-def _quarantine_packet(raw: Any, quarantine_dir: Path) -> Optional[Path]:
+def _quarantine_packet(raw: Any, quarantine_dir: Path) -> Path | None:
     """Write-once forensic copy of a forged packet. Never executed."""
     quarantine_dir.mkdir(parents=True, exist_ok=True)
     payload = canon(raw) if isinstance(raw, dict) \
@@ -747,7 +747,7 @@ def _quarantine_packet(raw: Any, quarantine_dir: Path) -> Optional[Path]:
 
 
 def _find_existing_receipt(request_id: str,
-                           receipts_dir: Path) -> Optional[Dict[str, Any]]:
+                           receipts_dir: Path) -> dict[str, Any] | None:
     """Idempotency: one request_id settles at most one bridge receipt."""
     if not receipts_dir.exists():
         return None
@@ -772,9 +772,9 @@ def run_bridge(raw: Any,
                policy_path: str,
                receipts_dir: str,
                quarantine_dir: str,
-               contract_path: Optional[str] = None,
-               key_path: Optional[str] = None,
-               now: Optional[datetime] = None) -> Dict[str, Any]:
+               contract_path: str | None = None,
+               key_path: str | None = None,
+               now: datetime | None = None) -> dict[str, Any]:
     """Run one bridge request through the existing concierge pipeline.
 
     Returns the sealed bridge ExecutionReceipt (dict). On duplicate
@@ -848,10 +848,10 @@ def run_bridge(raw: Any,
 # Replay: deterministic, read-only re-verification (never re-executes)
 # --------------------------------------------------------------------------
 
-def replay_bridge(receipt: Dict[str, Any],
+def replay_bridge(receipt: dict[str, Any],
                   *,
                   request_bytes: bytes,
-                  contract_path: Optional[str] = None) -> Dict[str, Any]:
+                  contract_path: str | None = None) -> dict[str, Any]:
     """Re-verify a sealed bridge receipt from retained artifacts.
 
     Recomputes the seal, the input hash, the output hash, and the D0
@@ -860,7 +860,7 @@ def replay_bridge(receipt: Dict[str, Any],
     report {"replay_ok": bool, "checks": [...]}.
     """
     contract = load_bridge_contract(contract_path)
-    checks: List[Dict[str, Any]] = []
+    checks: list[dict[str, Any]] = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:
         checks.append({"check": name, "class": "D0",
@@ -956,7 +956,7 @@ def replay_bridge(receipt: Dict[str, Any],
             "checks": checks}
 
 
-def _file_bytes(ref: Dict[str, Any]) -> Optional[bytes]:
+def _file_bytes(ref: dict[str, Any]) -> bytes | None:
     try:
         return Path(str(ref.get("ref", ""))).read_bytes()
     except OSError:

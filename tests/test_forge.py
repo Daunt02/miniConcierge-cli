@@ -1,12 +1,15 @@
 """Forge canonical tests — FORGE-01..10 verification."""
 from __future__ import annotations
+
 import asyncio
-import json
+
 import pytest
+
 from mini_concierge.forge import create_default_forge
-from mini_concierge.forge.types import ArtifactSpec, ArtifactSource, ArtifactTarget, ArtifactDependency, DeliverableSpec
 from mini_concierge.forge.adapter_contract import build_execution_context, envelope_identity_hash
-from mini_concierge.forge.hash_utils import stable_stringify, canonical_hash, content_hash
+from mini_concierge.forge.hash_utils import canonical_hash, stable_stringify
+from mini_concierge.forge.types import ArtifactDependency, ArtifactSource, ArtifactSpec, ArtifactTarget, DeliverableSpec
+
 
 def _forge():
     return create_default_forge()
@@ -32,7 +35,6 @@ _SIMULATION_TOKEN_FORMATS = {"png", "jpeg", "webp", "wav", "mp4", "webm",
 
 # 1. canonical identity deterministic
 def test_canonical_identity_deterministic():
-    f=_forge()
     spec=_spec(id="a1", type="Dataset", category="data", format="csv", version="1.0.0", source=ArtifactSource(kind="inline", inlineData=[{"x":1}]), target=ArtifactTarget(format="csv"), dependencies=[], config={"columns":["x"]}, metadata={}, createdAt=123)
     h1=canonical_hash({"id": spec.id, "type": spec.type, "config": spec.config})
     h2=canonical_hash({"config": spec.config, "type": spec.type, "id": spec.id})
@@ -74,7 +76,7 @@ def test_unsupported_combination_fails():
     spec=_spec(id="bad", type="Dataset", category="data", format="mp4", version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format="mp4"), dependencies=[], config={}, metadata={}, createdAt=0)
     from mini_concierge.forge.types import UnsupportedCombinationError
     # planner should raise
-    with pytest.raises(Exception):
+    with pytest.raises(UnsupportedCombinationError):
         f["planner"].plan(spec, f["adapters"].resolve("Video","mp4"))  # mismatched
     # direct registry check
     assert not f["artifact_registry"].is_supported("Dataset","mp4")
@@ -101,7 +103,8 @@ def test_every_build_produces_receipt():
             if typ=="Video":
                 spec=_spec(id=f"rcpt-{fmt}", type=typ, category="video", format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={"duration":1}, metadata={}, createdAt=0)
             if typ in ("Part","Drawing"):
-                cat="cad"; spec=_spec(id=f"rcpt-{fmt}", type=typ, category=cat, format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={}, metadata={}, createdAt=0)
+                cat="cad"
+                spec=_spec(id=f"rcpt-{fmt}", type=typ, category=cat, format=fmt, version="1.0.0", source=ArtifactSource(kind="inline"), target=ArtifactTarget(format=fmt), dependencies=[], config={}, metadata={}, createdAt=0)
             adapter=f["adapters"].resolve(spec.type, spec.format)
             assert adapter is not None, f"no adapter for {typ}->{fmt}"
             # P3: png/mp4 adapters are SIMULATION_TOKEN — explicit simulation
@@ -120,9 +123,11 @@ def test_adapter_lifecycle_and_idempotency():
         spec=_spec(id="idem", type="Dataset", category="data", format="json", version="1.0.0", source=ArtifactSource(kind="inline", inlineData={"x":42}), target=ArtifactTarget(format="json"), dependencies=[], config={}, metadata={}, createdAt=0)
         adapter=f["adapters"].resolve(spec.type, spec.format)
         # discover
-        d=await adapter.discover(); assert d["available"]
+        d=await adapter.discover()
+        assert d["available"]
         # validate
-        v=await adapter.validate(spec); assert v["valid"]
+        v=await adapter.validate(spec)
+        assert v["valid"]
         # dry-run
         dr=await adapter.dry_run(spec, {"adapterId": adapter.id, "version": adapter.version, "schemaHash": adapter.schema_hash, "executionMode":"portable","dryRun":True, "permissions":[]})
         assert dr["wouldSucceed"]
@@ -139,14 +144,16 @@ def test_capability_negotiation_and_pinning():
     for cap in f["adapters"].list():
         assert cap.adapterId and cap.version and cap.schemaHash and cap.inputArtifacts and cap.supportedFormats and cap.executionModes
     # pinning
-    h1=f["adapters"].hash(); h2=f["adapters"].hash()
+    h1=f["adapters"].hash()
+    h2=f["adapters"].hash()
     assert h1==h2
     # resolve failure
     assert f["adapters"].resolve("Dataset","mp4") is None
 
 def test_format_registry_and_matrix():
     f=_forge()
-    fm=f["format_registry"].list(); assert len(fm) > 20
+    fm=f["format_registry"].list()
+    assert len(fm) > 20
     matrix=f["format_registry"].matrix()
     assert len(matrix) > 0
     # ensure implemented entries have adapter
@@ -175,7 +182,8 @@ def test_deliverable_compiler_end_to_end():
         assert all(o["verification"].status=="passed" for o in result["outputs"])
         assert len(m.receiptIds)==2
         # bundle deterministic
-        b1=result["bundle"]; r2=await f["compiler"].compile(deliverable, f["resolve_adapter"],
+        b1=result["bundle"]
+        r2=await f["compiler"].compile(deliverable, f["resolve_adapter"],
                                                            capability_registry=f["capability_states"],
                                                            simulation=True)
         assert b1==r2["bundle"]

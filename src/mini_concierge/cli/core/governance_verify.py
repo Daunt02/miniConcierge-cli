@@ -36,10 +36,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
@@ -50,7 +51,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 #: The nine pre-signature fields of a GovernanceDecision, in the exact
 #: declaration order the authority signs (frozen S1 contract).
-DECISION_FIELD_ORDER: Tuple[str, ...] = (
+DECISION_FIELD_ORDER: tuple[str, ...] = (
     "run_id",
     "decision",
     "requested_effect_ceiling",
@@ -64,7 +65,7 @@ DECISION_FIELD_ORDER: Tuple[str, ...] = (
 
 #: Ceilings the verifier will accept. WRITE/TRANSACT are vocabulary, not
 #: capability: a decision requesting them is rejected here.
-SUPPORTED_CEILINGS: Tuple[str, ...] = ("READ",)
+SUPPORTED_CEILINGS: tuple[str, ...] = ("READ",)
 
 #: Key family in the kernel keystore holding the governance authority keys.
 GOVERNANCE_KEY_ID = "governance"
@@ -131,9 +132,9 @@ class CheckOutcome:
 @dataclass(frozen=True)
 class DecisionVerification:
     ok: bool
-    failure_code: Optional[str]
-    checks: Tuple[CheckOutcome, ...] = field(default_factory=tuple)
-    verified_fingerprint: Optional[str] = None
+    failure_code: str | None
+    checks: tuple[CheckOutcome, ...] = field(default_factory=tuple)
+    verified_fingerprint: str | None = None
 
 
 def _check(name: str, ok: bool, detail: str = "") -> CheckOutcome:
@@ -145,9 +146,9 @@ def verify_decision(
     *,
     expected_run_id: str,
     expected_requested_ceiling: str = "READ",
-    expected_policy_id: Optional[str] = None,
+    expected_policy_id: str | None = None,
     expected_authority_id: str = GOVERNANCE_AUTHORITY_ID,
-    claimed_key_fingerprint: Optional[str] = None,
+    claimed_key_fingerprint: str | None = None,
     pinned_keys: Mapping[str, bytes],
 ) -> DecisionVerification:
     """Verify a GovernanceDecision against pinned authority keys.
@@ -206,7 +207,7 @@ def verify_decision(
     if not pinned_keys:
         checks.append(_check("signature-valid", False, "no pinned keys (fail closed)"))
         return DecisionVerification(False, "NO_PINNED_KEYS", tuple(checks))
-    verified_fp: Optional[str] = None
+    verified_fp: str | None = None
     for fingerprint, public_pem in pinned_keys.items():
         try:
             public_key = serialization.load_pem_public_key(public_pem)
@@ -314,7 +315,7 @@ def verify_decision(
 
 def resolve_governance_keyring(
     key_id: str = GOVERNANCE_KEY_ID,
-) -> Dict[str, bytes]:
+) -> dict[str, bytes]:
     """Resolve pinned public keys for a governance key family.
 
     Reads the kernel keystore registry; only key versions usable for
@@ -326,7 +327,7 @@ def resolve_governance_keyring(
         load_registry,
     )
 
-    keyring: Dict[str, bytes] = {}
+    keyring: dict[str, bytes] = {}
     try:
         registry = load_registry()
     except Exception:
