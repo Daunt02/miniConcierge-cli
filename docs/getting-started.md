@@ -16,20 +16,24 @@ The system is designed around the following security and validation pillars:
 
 ## 2. Setting Up the Cryptographic Vault (TPM)
 
+These commands use the `miniConcierge` console script — install it once from the repo root with `pip install -e .`.
+
 Initialize a new local credentials vault with automated TPM key wrapping:
 
 ```bash
 # 1. Initialize vault and generate a new TPM-sealed DEK
-python -m cli.main vault init
+miniConcierge vault init
 
 # 2. Add credentials safely into the vault
-python -m cli.main vault put API_KEY "super-secret-token"
+miniConcierge vault put API_KEY "super-secret-token"
 
 # 3. Read credential values back transparently
-python -m cli.main vault get API_KEY
+miniConcierge vault get API_KEY
 ```
 
 If a hardware TPM is not present or accessible, the engine automatically falls back to standard software Fernet key derivation using your user-defined `MINICONCIERE_VAULT_PASSWORD` or `MINICONCIERE_VAULT_KEY` environment variables.
+
+> **Spelling note:** the `MINICONCIERE_` spelling above is what the code reads for the vault variables — keep it verbatim. The codebase uses both `MINICONCIERE_*` (vault, logging, workers, sandbox, telemetry) and `MINICONCIERGE_*` (data root, key passphrase, log file) spellings; match the exact variable name, not the "correct" spelling.
 
 ---
 
@@ -52,7 +56,7 @@ To query and verify that a specific execution run or capsule is present in the a
 
 ```bash
 # Generate and display a Merkle inclusion proof for a target block or plugin source
-python -m cli.main ledger proof my_plugin.tubz
+miniConcierge ledger proof my_plugin.tubz
 ```
 
 Output format example:

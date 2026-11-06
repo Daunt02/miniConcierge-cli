@@ -4,23 +4,26 @@ This document describes the unified `miniConcierge` command-line interface (CLI)
 
 ## Entrypoint
 
-The primary CLI entrypoint is `cli/main.py`. You can execute it via:
+The CLI is the `miniConcierge` console script, installed from the repo root:
 
 ```bash
-python -m cli.main [OPTIONS] COMMAND [ARGS]...
+pip install -e .
+miniConcierge [OPTIONS] COMMAND [ARGS]...
 ```
+
+The script entry point is `mini_concierge.cli_main:app` (`src/mini_concierge/cli_main.py`, re-exporting the Typer app from `src/mini_concierge/cli/main.py`). Without installing, run it from the repo root as `PYTHONPATH=src python -m mini_concierge.cli_main ...`.
 
 For general help and details on functional command groupings, run:
 
 ```bash
-python -m cli.main --help
+miniConcierge --help
 ```
 
 ---
 
 ## Command Categories
 
-The CLI suite organizes all 17 namespaces into 5 functional categories:
+The CLI suite organizes all 27 namespaces into 6 functional categories:
 
 ### 1. ⚡ Core Sandbox & Execution
 Manage holographic sandbox execution and worker lifecycle.
@@ -54,26 +57,39 @@ Diagnostic reporting and background automation.
 - **`slm`**: local semantic encoder/adapter operations.
 - **`minitest`**: integration test runner and WORM sealing verify.
 
+### 6. 🧩 Extended Namespaces
+Registered namespaces not grouped above (run `miniConcierge <namespace> --help` for details; descriptions from the registered help strings).
+- **`sentinel`**: SENTINEL Telemetry Engine & Live Watch Inspector.
+- **`portal`**: interactive Portal builder and naming configuration wizard.
+- **`dossier`**: high-resolution dossiers, interactive/non-interactive updates.
+- **`cab`**: CabDriver routing, education, portal boundary and MiniSLM help.
+- **`tubz`**: CabDriver binary TUBz asset management.
+- **`forge`**: artifact builder + deliverable compiler.
+- **`intake-v2`**: canonical contract validation, hashing, inspection.
+- **`mission`**: durable mission runs over the S1 governed lifecycle.
+- **`revenue`**: revenue acquisition corridor: opportunity → mission → receipt.
+- **`tokens`**: SENTINEL token metric machine: budget, usage ledger, governance, receipts.
+
 ---
 
 ## Quickstart
 
 1. **Check System Diagnostics:**
    ```bash
-   python -m cli.main matrix diagnostics
+   miniConcierge matrix diagnostics
    ```
 
 2. **Scaffold a new Prompt Pack:**
    ```bash
-   python -m cli.main pack template-create my-pack
+   miniConcierge pack template-create my-pack
    ```
 
 3. **Verify Zero-Drift Compliance:**
    ```bash
-   python -m cli.main audit zero-drift
+   miniConcierge audit zero-drift
    ```
 
 ## Support & Troubleshooting
 
 - See `CLI_REFERENCE.md` for a full command and options dictionary.
-- If you notice unexpected failures, verify you have generated Ed25519 keys with `python -m cli.main keygen generate`.
+- If you notice unexpected failures, verify you have generated Ed25519 keys with `miniConcierge keygen generate`.
