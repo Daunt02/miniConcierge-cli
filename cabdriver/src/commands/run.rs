@@ -11,10 +11,7 @@ pub fn execute(
     key_path: &str,
     correlation_id: Option<String>,
 ) -> Result<(), String> {
-    let corr_id = correlation_id.unwrap_or_else(|| {
-        let id = uuid::Uuid::new_v4().to_string();
-        id
-    });
+    let corr_id = correlation_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
     let manifest_file = Path::new(manifest_path);
     if !manifest_file.exists() {
