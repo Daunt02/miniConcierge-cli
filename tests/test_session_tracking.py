@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import sys
+import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -20,11 +21,6 @@ from mini_concierge import session_tracking as st
 from mini_concierge.adapter_base import AdapterBase, AdapterMetadata
 from mini_concierge.cli.core import governance_telemetry as G
 from mini_concierge.cli.core import token_ledger as T
-
-# P1b corpus (AC-NT-03) — test-only import; the runtime module never
-# imports minicontext (no new runtime dependency).
-sys.path.insert(0, os.path.expanduser("~/workspace/miniContext"))
-from minicontext.store import CorpusStore  # noqa: E402
 
 
 def _ctx(mission_id="M-1", store_dir=None, **kw):
@@ -274,6 +270,66 @@ def test_burst_stays_bounded_with_overflow_receipts(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+class _CorpusHit(NamedTuple):
+    source_id: str
+    title: str
+    content: str
+
+
+class _Fts5CorpusStub:
+    """Minimal FTS5-backed corpus stub (B1 ruling, 2026-11-08).
+
+    Test-only stand-in for ``minicontext.store.CorpusStore`` in the AC-NT-03
+    test below. It is deliberately NOT a re-implementation of the P1b corpus:
+    it exercises the contract this test actually asserts — a projected
+    session document can be indexed and retrieved by mission scope, and
+    missions do not leak into each other's results. ``sqlite3`` FTS5 is
+    stdlib, so the test stays hermetic and CI-runnable with no machine-local
+    path and no new dependency.
+    """
+
+    def __init__(self):
+        self._db = sqlite3.connect(":memory:")
+        self._db.execute(
+            "CREATE VIRTUAL TABLE docs USING fts5("
+            "source_id UNINDEXED, title, content, source_category UNINDEXED)"
+        )
+        self._sources = {}
+
+    def index_document(self, *, label, repository_id, path, content,
+                       revision=None, content_type=None,
+                       source_category=None, facets=()):
+        self._db.execute(
+            "INSERT INTO docs (source_id, title, content, source_category)"
+            " VALUES (?, ?, ?, ?)",
+            (path, label, content, source_category),
+        )
+        self._sources[path] = {
+            "label": label,
+            "repository_id": repository_id,
+            "path": path,
+            "content": content,
+            "revision": revision,
+            "content_type": content_type,
+            "source_category": source_category,
+            "facets": facets,
+            # Freshness input, recorded honestly: the actual index time.
+            "indexed_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self._db.commit()
+
+    def search(self, query, limit=10):
+        rows = self._db.execute(
+            "SELECT source_id, title, content FROM docs"
+            " WHERE docs MATCH ? LIMIT ?",
+            (query, limit),
+        ).fetchall()
+        return [_CorpusHit(source_id=r[0], title=r[1], content=r[2]) for r in rows]
+
+    def get_source(self, source_id):
+        return dict(self._sources[source_id])
+
+
 def test_projection_shape():
     ev = {
         "event_id": "EVT-abc", "event_type": "execution.tool_call",
@@ -289,7 +345,7 @@ def test_projection_shape():
 
 
 def test_session_events_land_in_p1b_retrievable_by_mission(tmp_path):
-    store = CorpusStore(path=":memory:")
+    store = _Fts5CorpusStub()
     # single-token mission ids: FTS5 tokenizes on punctuation, so the scope
     # token must survive tokenization to prove mission-scoped retrieval.
     ctx_a = _ctx("MALPHA", store_dir=tmp_path / "sA")
