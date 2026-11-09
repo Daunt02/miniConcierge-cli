@@ -3,7 +3,12 @@ using MiniConcierge.Api.Models;
 
 namespace MiniConcierge.Api.Data;
 
-/// <summary>EF Core context for the FIX-001-S1 slice. One table: missions.</summary>
+/// <summary>
+/// EF Core context. FIX-001-S1: one table (missions). R4 adds the six
+/// authority tables (principals, authorization_requests,
+/// authorization_grants, policies, outbox_rows, ledger_entries) plus the
+/// §3.2 identity columns and spec_version on missions.
+/// </summary>
 public sealed class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
@@ -13,8 +18,23 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<Mission> Missions => Set<Mission>();
 
+    public DbSet<Principal> Principals => Set<Principal>();
+
+    public DbSet<AuthorizationRequest> AuthorizationRequests => Set<AuthorizationRequest>();
+
+    public DbSet<AuthorizationGrant> AuthorizationGrants => Set<AuthorizationGrant>();
+
+    public DbSet<Policy> Policies => Set<Policy>();
+
+    public DbSet<OutboxRow> OutboxRows => Set<OutboxRow>();
+
+    public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasSequence<long>("outbox_rows_sequence_seq");
+        modelBuilder.HasSequence<long>("ledger_entries_sequence_seq");
+
         modelBuilder.Entity<Mission>(entity =>
         {
             entity.ToTable("missions");
@@ -41,6 +61,179 @@ public sealed class AppDbContext : DbContext
                 .HasMaxLength(512);
             // One row per key. NULL keys stay distinct in PostgreSQL.
             entity.HasIndex(m => m.IdempotencyKey).IsUnique();
+            // R4 §3.2 identity columns. Nullable for pre-R4 rows; required
+            // for rows created under R4 (set from the session principal).
+            entity.Property(m => m.TenantId)
+                .HasColumnName("tenant_id")
+                .HasMaxLength(128);
+            entity.Property(m => m.Origin)
+                .HasColumnName("origin")
+                .HasMaxLength(512);
+            entity.Property(m => m.PrincipalId).HasColumnName("principal_id");
+            // R4 §3.4 spec binding: version stored; hash computed on the fly.
+            entity.Property(m => m.SpecVersion)
+                .HasColumnName("spec_version")
+                .IsRequired()
+                .HasMaxLength(32)
+                .HasDefaultValue("v1");
+            entity.HasIndex(m => m.TenantId);
+        });
+
+        modelBuilder.Entity<Principal>(entity =>
+        {
+            entity.ToTable("principals");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Id).HasColumnName("id");
+            entity.Property(p => p.DisplayName)
+                .HasColumnName("display_name")
+                .IsRequired()
+                .HasMaxLength(256);
+            entity.Property(p => p.TenantId)
+                .HasColumnName("tenant_id")
+                .IsRequired()
+                .HasMaxLength(128);
+            entity.Property(p => p.Roles)
+                .HasColumnName("roles")
+                .IsRequired()
+                .HasColumnType("text[]");
+            entity.Property(p => p.AuthMethod)
+                .HasColumnName("auth_method")
+                .IsRequired()
+                .HasMaxLength(64);
+            entity.Property(p => p.SessionTokenHash)
+                .HasColumnName("session_token_hash")
+                .IsRequired()
+                .HasMaxLength(64);
+            entity.Property(p => p.AuthenticatedAtUtc).HasColumnName("authenticated_at_utc");
+            entity.Property(p => p.SessionExpiresAtUtc).HasColumnName("session_expires_at_utc");
+            entity.Property(p => p.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.Property(p => p.UpdatedAtUtc).HasColumnName("updated_at_utc");
+            entity.HasIndex(p => p.SessionTokenHash).IsUnique();
+            entity.HasIndex(p => p.TenantId);
+        });
+
+        modelBuilder.Entity<AuthorizationRequest>(entity =>
+        {
+            entity.ToTable("authorization_requests");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.MissionId).HasColumnName("mission_id").IsRequired();
+            entity.Property(r => r.PrincipalId).HasColumnName("principal_id").IsRequired();
+            entity.Property(r => r.CapabilitiesJson).HasColumnName("capabilities").HasColumnType("jsonb").IsRequired();
+            entity.Property(r => r.SideEffectClass).HasColumnName("side_effect_class").IsRequired().HasMaxLength(32);
+            entity.Property(r => r.TargetResourcesJson).HasColumnName("target_resources").HasColumnType("jsonb").IsRequired();
+            entity.Property(r => r.RiskLevel).HasColumnName("risk_level").IsRequired().HasMaxLength(16);
+            entity.Property(r => r.Status).HasColumnName("status").IsRequired().HasMaxLength(16);
+            entity.Property(r => r.RequestedAtUtc).HasColumnName("requested_at_utc");
+            entity.Property(r => r.DecidedAtUtc).HasColumnName("decided_at_utc");
+            entity.Property(r => r.DecidedBy).HasColumnName("decided_by");
+            entity.Property(r => r.Rationale).HasColumnName("rationale").HasMaxLength(2000);
+            entity.Property(r => r.ValidUntilUtc).HasColumnName("valid_until_utc");
+            entity.Property(r => r.ConsentVersion).HasColumnName("consent_version").IsRequired();
+            entity.Property(r => r.AuthorizationGrantId).HasColumnName("authorization_grant_id");
+            entity.Property(r => r.PolicyId).HasColumnName("policy_id").IsRequired().HasMaxLength(128);
+            entity.Property(r => r.PolicyVersion).HasColumnName("policy_version").IsRequired();
+            entity.Property(r => r.DualApprovalRequired).HasColumnName("dual_approval_required").IsRequired();
+            entity.Property(r => r.ApprovalsJson).HasColumnName("approvals").HasColumnType("jsonb").IsRequired();
+            entity.Property(r => r.SpecHash).HasColumnName("spec_hash").IsRequired().HasMaxLength(64);
+            entity.Property(r => r.SpecVersion).HasColumnName("spec_version").IsRequired().HasMaxLength(32);
+            entity.HasIndex(r => r.MissionId);
+            entity.HasIndex(r => r.PrincipalId);
+            entity.HasIndex(r => r.Status);
+        });
+
+        modelBuilder.Entity<AuthorizationGrant>(entity =>
+        {
+            entity.ToTable("authorization_grants");
+            entity.HasKey(g => g.Id);
+            entity.Property(g => g.Id).HasColumnName("id");
+            entity.Property(g => g.RequestId).HasColumnName("request_id").IsRequired();
+            entity.Property(g => g.MissionId).HasColumnName("mission_id").IsRequired();
+            entity.Property(g => g.GrantedTo).HasColumnName("granted_to").IsRequired();
+            entity.Property(g => g.IssuedBy).HasColumnName("issued_by").IsRequired();
+            entity.Property(g => g.Issuer).HasColumnName("issuer").IsRequired().HasMaxLength(64);
+            entity.Property(g => g.KeyId).HasColumnName("key_id").IsRequired().HasMaxLength(64);
+            entity.Property(g => g.Signature).HasColumnName("signature").IsRequired();
+            entity.Property(g => g.IssuedAtUtc).HasColumnName("issued_at_utc");
+            entity.Property(g => g.ExpiresAtUtc).HasColumnName("expires_at_utc");
+            entity.Property(g => g.CapabilitiesJson).HasColumnName("capabilities").HasColumnType("jsonb").IsRequired();
+            entity.Property(g => g.PermittedSideEffect).HasColumnName("permitted_side_effect").IsRequired().HasMaxLength(32);
+            entity.Property(g => g.ConsentVersion).HasColumnName("consent_version").IsRequired();
+            entity.Property(g => g.IsRevoked).HasColumnName("is_revoked").IsRequired();
+            entity.Property(g => g.RevocationReason).HasColumnName("revocation_reason").HasMaxLength(2000);
+            entity.Property(g => g.RevokedAtUtc).HasColumnName("revoked_at_utc");
+            entity.Property(g => g.PolicyId).HasColumnName("policy_id").IsRequired().HasMaxLength(128);
+            entity.Property(g => g.PolicyVersion).HasColumnName("policy_version").IsRequired();
+            entity.Property(g => g.TargetResourcesJson).HasColumnName("target_resources").HasColumnType("jsonb").IsRequired();
+            entity.Property(g => g.SpecHash).HasColumnName("spec_hash").IsRequired().HasMaxLength(64);
+            entity.Property(g => g.SpecVersion).HasColumnName("spec_version").IsRequired().HasMaxLength(32);
+            entity.Property(g => g.AuthorizationEvidenceJson).HasColumnName("authorization_evidence").HasColumnType("jsonb").IsRequired();
+            entity.Property(g => g.DualApprovalJson).HasColumnName("dual_approval").HasColumnType("jsonb").IsRequired();
+            entity.HasIndex(g => g.RequestId);
+            entity.HasIndex(g => g.MissionId);
+            entity.HasIndex(g => g.GrantedTo);
+            entity.HasIndex(g => g.ExpiresAtUtc);
+        });
+
+        modelBuilder.Entity<Policy>(entity =>
+        {
+            entity.ToTable("policies");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.Id).HasColumnName("id");
+            entity.Property(p => p.PolicyId).HasColumnName("policy_id").IsRequired().HasMaxLength(128);
+            entity.Property(p => p.Version).HasColumnName("version").IsRequired();
+            entity.Property(p => p.PolicyHash).HasColumnName("policy_hash").IsRequired().HasMaxLength(64);
+            entity.Property(p => p.EvaluatorVersionsJson).HasColumnName("evaluator_versions").HasColumnType("jsonb").IsRequired();
+            entity.Property(p => p.ForbiddenCapabilitiesJson).HasColumnName("forbidden_capabilities").HasColumnType("jsonb").IsRequired();
+            entity.Property(p => p.TransactEnabled).HasColumnName("transact_enabled").IsRequired();
+            entity.Property(p => p.IsActive).HasColumnName("is_active").IsRequired();
+            entity.Property(p => p.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.HasIndex(p => new { p.PolicyId, p.Version }).IsUnique();
+        });
+
+        modelBuilder.Entity<OutboxRow>(entity =>
+        {
+            entity.ToTable("outbox_rows");
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.Id).HasColumnName("id");
+            entity.Property(o => o.Sequence)
+                .HasColumnName("sequence")
+                .HasDefaultValueSql("nextval('outbox_rows_sequence_seq')")
+                .ValueGeneratedOnAdd();
+            entity.Property(o => o.EventType).HasColumnName("event_type").IsRequired().HasMaxLength(64);
+            entity.Property(o => o.AggregateId).HasColumnName("aggregate_id").IsRequired().HasMaxLength(64);
+            entity.Property(o => o.Payload).HasColumnName("payload").IsRequired();
+            // Stored as TEXT, not jsonb: the payload is canonical JSON and
+            // must round-trip byte-exactly (jsonb would reorder object keys
+            // and break hash verification of the canonical form).
+            entity.Property(o => o.CorrelationId).HasColumnName("correlation_id");
+            entity.Property(o => o.CausationId).HasColumnName("causation_id");
+            entity.Property(o => o.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.Property(o => o.PublishedAtUtc).HasColumnName("published_at_utc");
+            entity.HasIndex(o => o.Sequence).IsUnique();
+            entity.HasIndex(o => o.AggregateId);
+        });
+
+        modelBuilder.Entity<LedgerEntry>(entity =>
+        {
+            entity.ToTable("ledger_entries");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Sequence)
+                .HasColumnName("sequence")
+                .HasDefaultValueSql("nextval('ledger_entries_sequence_seq')")
+                .ValueGeneratedOnAdd();
+            entity.Property(e => e.EntryType).HasColumnName("entry_type").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.AggregateId).HasColumnName("aggregate_id").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.CanonicalPayload).HasColumnName("canonical_payload").IsRequired();
+            // Stored as TEXT, not jsonb: the hash chain is computed over the
+            // canonical string, and jsonb would reorder object keys on
+            // read-back, breaking chain verification.
+            entity.Property(e => e.PreviousHash).HasColumnName("previous_hash").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Hash).HasColumnName("hash").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.HasIndex(e => e.Sequence).IsUnique();
+            entity.HasIndex(e => e.AggregateId);
         });
     }
 }
