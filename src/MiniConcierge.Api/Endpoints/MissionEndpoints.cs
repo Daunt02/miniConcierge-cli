@@ -2,14 +2,18 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using MiniConcierge.Api.Data;
 using MiniConcierge.Api.Models;
+using MiniConcierge.Kernel.Contracts;
 
 namespace MiniConcierge.Api.Endpoints;
 
 /// <summary>
-/// FIX-001-S1 mission endpoints (3 only). No auth in S1 by explicit design —
-/// the API binds to localhost only (see Program.cs) and this is a slice-only
-/// property, never a production design. Authorization (miniGovern) is a
-/// follow-on slice.
+/// FIX-001-S1 mission endpoints (3 only). R4 adds session authentication
+/// (enforced by the session middleware in Program.cs — no valid session →
+/// 401): the principal is recorded as the mission's origin and reads are
+/// tenant-scoped. Mission creation does NOT require a grant (intake
+/// precedes authorization); grants are required for approve, dispatch, seal,
+/// and execute. R4 also replaces the local IdempotencyKey with
+/// <see cref="IdempotencyKey"/> from the Contracts project (the S1 deferral).
 /// </summary>
 public static class MissionEndpoints
 {
@@ -24,12 +28,23 @@ public static class MissionEndpoints
         return group;
     }
 
+    private static Principal RequirePrincipal(HttpContext http)
+    {
+        if (http.Items["Principal"] is Principal principal)
+        {
+            return principal;
+        }
+
+        throw new InvalidOperationException("No authenticated principal in scope.");
+    }
+
     private static async Task<Results<Created<MissionResponse>, BadRequest<string>>> CreateMissionAsync(
         CreateMissionRequest request,
         HttpContext http,
         AppDbContext db,
         CancellationToken cancellationToken)
     {
+        var principal = RequirePrincipal(http);
         var error = request.Validate();
         if (error is not null)
         {
@@ -37,12 +52,16 @@ public static class MissionEndpoints
         }
 
         // Idempotency: a retry with the same key resolves to the mission
-        // already accepted instead of creating a second row.
+        // already accepted instead of creating a second row. The key type
+        // is Contracts.IdempotencyKey (R4 lands the S1 deferral); the
+        // canonical key form is "mission/slice/authorization" when built
+        // via IdempotencyKey.For, but a raw header value is accepted here
+        // and carried as-is for S1 compatibility.
         IdempotencyKey? key = null;
         if (http.Request.Headers.TryGetValue("Idempotency-Key", out var rawKey)
-            && IdempotencyKey.TryParse(rawKey.ToString(), out var parsed))
+            && !string.IsNullOrWhiteSpace(rawKey.ToString()))
         {
-            key = parsed;
+            key = new IdempotencyKey(rawKey.ToString().Trim());
             var existing = await db.Missions
                 .FirstOrDefaultAsync(m => m.IdempotencyKey == key.Value, cancellationToken);
             if (existing is not null)
@@ -65,6 +84,10 @@ public static class MissionEndpoints
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             IdempotencyKey = key?.Value,
+            TenantId = principal.TenantId,
+            Origin = $"principal:{principal.Id}",
+            PrincipalId = principal.Id,
+            SpecVersion = "v1",
         };
 
         db.Missions.Add(mission);
@@ -75,20 +98,27 @@ public static class MissionEndpoints
 
     private static async Task<Results<Ok<MissionResponse>, NotFound>> GetMissionAsync(
         Guid id,
+        HttpContext http,
         AppDbContext db,
         CancellationToken cancellationToken)
     {
+        var principal = RequirePrincipal(http);
         var mission = await db.Missions.FindAsync([id], cancellationToken);
-        return mission is null
+        // Tenant-scoped read: a mission from another tenant (or a pre-R4
+        // row with no tenant) is not visible — it reads as not found.
+        return mission is null || mission.TenantId != principal.TenantId
             ? TypedResults.NotFound()
             : TypedResults.Ok(MissionResponse.From(mission));
     }
 
     private static async Task<Ok<List<MissionResponse>>> ListMissionsAsync(
+        HttpContext http,
         AppDbContext db,
         CancellationToken cancellationToken)
     {
+        var principal = RequirePrincipal(http);
         var missions = await db.Missions
+            .Where(m => m.TenantId == principal.TenantId)
             .OrderByDescending(m => m.CreatedAtUtc)
             .ThenByDescending(m => m.Id)
             .Select(m => MissionResponse.From(m))

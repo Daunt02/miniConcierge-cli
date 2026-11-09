@@ -14,6 +14,13 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" PrivateAssets="All" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
+    <!-- R4: BouncyCastle provides the real Ed25519 mechanism (Ed25519Signer).
+         Restored from the local NuGet cache (2.7.0); no network dependency. -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MiniConcierge.Kernel.Contracts\MiniConcierge.Kernel.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
