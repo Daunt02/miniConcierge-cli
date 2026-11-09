@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
+import json
 import logging
+import os
 import platform
 import re
-import os
-import stat
 from pathlib import Path
+
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519
+
 from mini_concierge.cli.core.exceptions import IntegrityError
-import json
 
 _log = logging.getLogger(__name__)
 
@@ -150,30 +150,34 @@ def get_current_key_id() -> str | None:
 
 
 def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
-    from mini_concierge.cli.core.key_lifecycle import get_current_key_paths, get_version_paths, get_current_version_id, load_registry
-    
+    from mini_concierge.cli.core.key_lifecycle import (
+        get_current_key_paths,
+        get_version_paths,
+        load_registry,
+    )
+
     if key_id is None:
         return get_current_key_paths()
-    
+
     # If key_id is provided, find the active version for that key_id
     registry = load_registry()
     versions = registry.get_versions_for_key_id(key_id)
     if not versions:
         return None, None
-    
+
     # Find the ACTIVE version
     for v in reversed(versions):
         if v.state.value == "ACTIVE":
             return get_version_paths(v.version_id)
-    
+
     # Fallback to latest version
     return get_version_paths(versions[-1].version_id)
 
 
 def get_all_keys() -> dict:
     """Return the keystore keys mapping (key_id -> {private, public})."""
-    from mini_concierge.cli.core.key_lifecycle import load_registry, get_version_paths
-    
+    from mini_concierge.cli.core.key_lifecycle import get_version_paths, load_registry
+
     registry = load_registry()
     result = {}
     for key_id, versions in registry.key_families.items():
@@ -344,11 +348,12 @@ def sign_payload_with_version(
     }
     """
     from datetime import datetime, timezone
+
     from mini_concierge.cli.core.key_lifecycle import (
         get_current_version_id,
         get_version_paths,
     )
-    
+
     # Determine which key version to use
     if not version_id:
         version_id = get_current_version_id()
@@ -357,18 +362,18 @@ def sign_payload_with_version(
                 "No active key version. Generate a keypair first with "
                 "`python -m cli.main keygen generate --key-id <id>`."
             )
-    
+
     # Get the private key for this version
     priv_path, _pub_path = get_version_paths(version_id)
     if not priv_path:
         raise FileNotFoundError(f"Key version {version_id} not found")
-    
+
     # Sign the payload
     signature_hex = sign_payload(payload_bytes, secret=secret, key_path=str(priv_path))
-    
+
     # Compute content hash
     content_hash = hashlib.sha256(payload_bytes).hexdigest()
-    
+
     # Return versioned signature record
     return {
         "signature": signature_hex,
@@ -402,16 +407,16 @@ def verify_payload_with_version(
         True if signature is valid, False otherwise
     """
     from mini_concierge.cli.core.key_lifecycle import get_version_paths
-    
+
     # First try to resolve from registry
     if not public_key_path:
         _priv_path, pub_path = get_version_paths(key_version)
         public_key_path = str(pub_path) if pub_path else None
-    
+
     if not public_key_path:
         _log.warning(f"Key version {key_version} not found in registry")
         return False
-    
+
     return verify_payload(
         payload_bytes,
         signature_hex,

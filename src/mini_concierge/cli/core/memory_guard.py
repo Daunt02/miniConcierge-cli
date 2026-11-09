@@ -6,8 +6,9 @@ per SYSTEM_CONTRACT.md Sections 6, 17, 19.
 
 import re
 from enum import Enum
-from typing import List, Dict, Set, Any, Optional
-from miniHDC.engine import Hypervector, HDCMemory
+from typing import Dict, List, Set
+
+from miniHDC.engine import HDCMemory, Hypervector
 
 
 class ExecutionState(str, Enum):

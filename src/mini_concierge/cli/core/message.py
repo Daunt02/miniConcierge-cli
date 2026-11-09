@@ -74,7 +74,7 @@ class ActorMessage(BaseModel):
         raw = json.dumps(self.payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
         return hashlib.sha256(raw).hexdigest()
 
-    def sign(self, key_path: str | None = None) -> "ActorMessage":
+    def sign(self, key_path: str | None = None) -> ActorMessage:
         self.signature = sign_payload(self.canonical_bytes(), key_path=key_path)
         return self
 

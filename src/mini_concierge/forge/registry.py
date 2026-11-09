@@ -1,8 +1,10 @@
 """Artifact & Format registries."""
 from __future__ import annotations
-from typing import List, Dict, Optional
-from .types import ArtifactTypeRegistration, UnsupportedCombinationError
+
+from typing import Dict, List, Optional
+
 from .hash_utils import canonical_hash
+from .types import ArtifactTypeRegistration, UnsupportedCombinationError
 
 ARTIFACT_REGISTRATIONS: List[ArtifactTypeRegistration] = [
     ArtifactTypeRegistration(type="Dataset", category="data", supportedFormats=["csv","tsv","json","jsonl","yaml","xml","parquet","sqlite","sql"], defaultFormat="json", verificationStrategy="schema+hash", receiptStrategy="hash-lineage", description="Dataset"),
@@ -93,6 +95,8 @@ def _mime(fmt: str) -> str:
 
 # Format registry entries
 from dataclasses import dataclass
+
+
 @dataclass
 class FormatRegistryEntry:
     format: str; category: str; mimeType: str; extension: str; status: str

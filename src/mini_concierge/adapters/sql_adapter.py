@@ -6,6 +6,7 @@ implementation would handle persistence via SQLite or another RDBMS.
 
 from __future__ import annotations
 
+
 class SqlAdapter:
     """Simple stub for the non‑scrape SQL adapter.
 

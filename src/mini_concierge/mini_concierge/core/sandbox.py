@@ -25,13 +25,13 @@ def check_ast_depth(code: str, max_depth: int = 10) -> None:
     tree = ast.parse(code)
     forbidden_modules = {"os", "sys", "subprocess", "shutil", "socket", "requests", "urllib", "ctypes"}
     forbidden_functions = {"eval", "exec", "__import__", "getattr", "setattr", "open"}
-    
+
     def _walk_and_check(node: ast.AST, current_depth: int) -> int:
         if current_depth > max_depth:
             raise StackOverflowMitigationException(
                 f"AST depth limit breached. Max depth allowed is {max_depth}."
             )
-        
+
         # Check Node Type Security Violations
         if isinstance(node, ast.Import):
             for name in node.names:
@@ -47,7 +47,7 @@ def check_ast_depth(code: str, max_depth: int = 10) -> None:
             elif isinstance(node.func, ast.Attribute):
                 if node.func.attr in forbidden_functions:
                     raise SecurityViolationException(f"Forbidden attribute access: {node.func.attr}")
-                    
+
         max_child_depth = current_depth
         for child in ast.iter_child_nodes(node):
             child_depth = _walk_and_check(child, current_depth + 1)
@@ -76,7 +76,7 @@ def lexical_scan(code: str) -> None:
 
 class SecureSubprocess:
     """Wraps subprocess execution to prevent shell injection."""
-    
+
     UNSAFE_CHARS = re.compile(r"[;&\|`\$\(\)]")
 
     @classmethod
@@ -99,7 +99,7 @@ class SecureSubprocess:
             for arg in cmd:
                 if cls.UNSAFE_CHARS.search(arg):
                     raise SecurityViolationException(f"Illegal subprocess arguments in arg: {arg}")
-        
+
         # Enforce no shell=True for security
         if kwargs.get("shell", False):
             raise SecurityViolationException("shell=True is strictly prohibited in SecureSubprocess.")

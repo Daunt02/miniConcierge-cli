@@ -6,21 +6,20 @@ and Invariant I4 memory write barriers per SYSTEM_CONTRACT.md.
 
 from __future__ import annotations
 
-import json
 import hashlib
-from typing import Dict, List, Any, Callable, Optional
+import json
 from datetime import datetime, timezone
+from typing import Any, Callable, Dict, List, Optional
 
-from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode, DagEdge, DagValidator, topological_sort
-from mini_concierge.cli.core.dag_compiler import compile_intent
 from mini_concierge.cli.core.crypto import generate_geometry_hash
-from mini_concierge.cli.core.fractal_manager import seal_worm_capsule, extract_tubz
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_ir import DagNode, DagValidator, ExecutionDag, topological_sort
+from mini_concierge.cli.core.fractal_manager import extract_tubz, seal_worm_capsule
 from mini_concierge.cli.core.hdc import ChronologicalLedger
 from mini_concierge.cli.core.memory_guard import (
     ExecutionState,
     ExecutionStateGuard,
     MemoryWriteGuard,
-    MemoryBarrierViolationError
 )
 
 
@@ -90,8 +89,9 @@ class ExecutorAgent:
         for layer in layers:
             for node in layer:
                 # Sentinel state kinematics check
-                from mini_concierge.cli.core.sentinel_core import SentinelCore
                 import random
+
+                from mini_concierge.cli.core.sentinel_core import SentinelCore
                 sentinel = SentinelCore()
                 rng = random.Random(hash(node.nodeId))
                 prev_vector = [rng.gauss(0.1, 0.5) for _ in range(100)]
@@ -176,8 +176,10 @@ class ExecutorAgent:
         return {"manifest": manifest, "output_path": output}
 
     def _handle_hvm_execute(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
+        import os
+        import tempfile
+
         from mini_concierge.cli.core.hvm import HolographicVirtualMachine
-        import tempfile, os
 
         tubz = self.shared_context.get("last_tubz")
         if not tubz:
@@ -225,8 +227,9 @@ class ExecutorAgent:
 
     def _handle_web_fetch(self, node: DagNode, state_guard: ExecutionStateGuard) -> Dict[str, Any]:
         import time
+
         from mini_concierge.cli.core.web_adapter import WebFetchAdapter
-        
+
         url = self.shared_context.get("first_url")
         if not url:
             url = node.inputs.get("url", "https://example.com")
@@ -244,12 +247,12 @@ class ExecutorAgent:
         if last_fetch > 0.0 and delta < 2.0:
             sleep_time = 2.0 - delta
             time.sleep(sleep_time)
-        
+
         self.shared_context["last_fetch_time"] = time.time()
 
         res = WebFetchAdapter.fetch(url)
         self.shared_context["fetched_content"] = res.get("content", "")
-        
+
         return {
             "url": url,
             "status_code": res.get("status_code"),

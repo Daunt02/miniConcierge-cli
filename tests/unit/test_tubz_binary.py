@@ -4,8 +4,10 @@ Unit tests for binary TUBz serialization, mmap deserialization, and MiniHDCStore
 
 import os
 import uuid
+
 import pytest
-from miniHDC.tubz import write_tubz, read_tubz, MiniHDCStore, TubzHeader, U64_PER_VECTOR
+
+from miniHDC.tubz import U64_PER_VECTOR, MiniHDCStore, read_tubz, write_tubz
 
 
 def test_tubz_binary_roundtrip(tmp_path):

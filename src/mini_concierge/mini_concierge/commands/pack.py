@@ -1,12 +1,14 @@
 """Prompt-pack lifecycle commands."""
 from __future__ import annotations
 
+import json
+import os
+import runpy
+
 import typer
 from rich.console import Console
+
 from mini_concierge.utils import get_private_key_path
-import os
-import json
-import runpy
 
 console = Console()
 pack_app = typer.Typer(help="Manage prompt packs (hash, sign, publish).")
@@ -31,15 +33,15 @@ def template_create(name: str = typer.Argument(..., help="Name of the prompt pac
     os.makedirs(base_dir / "prompts", exist_ok=True)
     os.makedirs(base_dir / "config", exist_ok=True)
     os.makedirs(base_dir / "scripts", exist_ok=True)
-    
+
     config_file = base_dir / "config" / "miniconcierge.toml"
     with open(config_file, "w", encoding="utf-8") as f:
         f.write(f'[pack]\nname = "{name}"\nversion = "1.0.0"\n')
-        
+
     script_file = base_dir / "scripts" / "plugin.py"
     with open(script_file, "w", encoding="utf-8") as f:
         f.write("print('Hello from plugin')\n")
-        
+
     console.print(f"[green]Scaffolded standard topology under {base_dir}[/green]")
 
 @pack_app.command("hash")
@@ -49,20 +51,20 @@ def hash_pack(version: str = typer.Argument(..., help="Version of the prompt pac
     pack_dir = pathlib.Path("prompt_vault") / version
     if not pack_dir.exists():
         pack_dir = pathlib.Path(version)
-        
+
     if not pack_dir.is_dir():
         console.print(f"[red]Error: Prompt pack directory not found: {version}[/red]")
         raise typer.Exit(code=1)
-        
+
     os.makedirs("bundles", exist_ok=True)
     tubz_path = pathlib.Path("bundles") / f"{pack_dir.name}.tubz"
-    
+
     from mini_concierge.services.crypto import compute_blake3
-    
+
     package_tubz_clean(str(pack_dir), str(tubz_path))
     h = compute_blake3(tubz_path)
     console.print(f"[green]Blake3 digest: {h}[/green]")
-    
+
     manifest_path = pack_dir / "config" / "manifest.json"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     with open(manifest_path, "w", encoding="utf-8") as f:
@@ -76,33 +78,33 @@ def verify_pack(version: str = typer.Argument(..., help="Version to verify")) ->
     pack_dir = pathlib.Path("prompt_vault") / version
     if not pack_dir.exists():
         pack_dir = pathlib.Path(version)
-        
+
     if not pack_dir.is_dir():
         console.print(f"[red]Error: Prompt pack directory not found: {version}[/red]")
         raise typer.Exit(code=1)
-        
+
     manifest_path = pack_dir / "config" / "manifest.json"
     if not manifest_path.exists():
         console.print(f"[red]Error: manifest.json not found for pack {version}[/red]")
         raise typer.Exit(code=1)
-        
-    with open(manifest_path, "r", encoding="utf-8") as f:
+
+    with open(manifest_path, encoding="utf-8") as f:
         manifest = json.load(f)
-        
+
     expected_hash = manifest.get("blake3_hash")
-    
+
     os.makedirs("bundles", exist_ok=True)
     tubz_path = pathlib.Path("bundles") / f"{pack_dir.name}.tubz"
-    
+
     from mini_concierge.services.crypto import compute_blake3
-    
+
     package_tubz_clean(str(pack_dir), str(tubz_path))
     actual_hash = compute_blake3(tubz_path)
-    
+
     if actual_hash == expected_hash:
         console.print(f"[green]Verification successful! Hash matches: {actual_hash}[/green]")
     else:
-        console.print(f"[red]Verification failed![/red]")
+        console.print("[red]Verification failed![/red]")
         console.print(f"Expected: {expected_hash}")
         console.print(f"Actual:   {actual_hash}")
         raise typer.Exit(code=1)
@@ -114,19 +116,19 @@ def run_pack(version: str = typer.Argument(..., help="Version to run")) -> None:
     pack_dir = pathlib.Path("prompt_vault") / version
     if not pack_dir.exists():
         pack_dir = pathlib.Path(version)
-        
+
     if not pack_dir.is_dir():
         console.print(f"[red]Error: Prompt pack directory not found: {version}[/red]")
         raise typer.Exit(code=1)
-        
+
     plugin_path = pack_dir / "scripts" / "plugin.py"
     if not plugin_path.exists():
-        console.print(f"[yellow]No plugin.py found in scripts/[/yellow]")
+        console.print("[yellow]No plugin.py found in scripts/[/yellow]")
         return
-        
+
     console.print(f"[blue]Executing {plugin_path}...[/blue]")
     runpy.run_path(str(plugin_path), run_name="__main__")
-    console.print(f"[green]Execution completed successfully[/green]")
+    console.print("[green]Execution completed successfully[/green]")
 
 @pack_app.command("publish")
 def publish_pack(version: str = typer.Argument(..., help="Version of the prompt pack")) -> None:
@@ -135,19 +137,19 @@ def publish_pack(version: str = typer.Argument(..., help="Version of the prompt 
     pack_dir = pathlib.Path("prompt_vault") / version
     if not pack_dir.exists():
         pack_dir = pathlib.Path(version)
-        
+
     if not pack_dir.is_dir():
         console.print(f"[red]Error: Prompt pack directory not found: {version}[/red]")
         raise typer.Exit(code=1)
-        
+
     manifest_path = pack_dir / "config" / "manifest.json"
     if not manifest_path.exists():
-        console.print(f"[red]Error: manifest.json not found. Please hash the pack first.[/red]")
+        console.print("[red]Error: manifest.json not found. Please hash the pack first.[/red]")
         raise typer.Exit(code=1)
-        
-    with open(manifest_path, "r", encoding="utf-8") as f:
+
+    with open(manifest_path, encoding="utf-8") as f:
         manifest = json.load(f)
-        
+
     from mini_concierge.services.ledger import Ledger
     ledger = Ledger()
     ledger.append("PACK_PUBLISHED", {
@@ -164,27 +166,27 @@ def template_publish(name: str = typer.Argument(..., help="Name of the prompt pa
     pack_dir = pathlib.Path("prompt_vault") / name
     if not pack_dir.exists():
         pack_dir = pathlib.Path(name)
-        
+
     if not pack_dir.is_dir():
         console.print(f"[red]Error: Prompt pack directory not found: {name}[/red]")
         raise typer.Exit(code=1)
-        
+
     os.makedirs("bundles", exist_ok=True)
     tubz_path = pathlib.Path("bundles") / f"{pack_dir.name}.tubz"
-    
+
     from mini_concierge.services.crypto import compute_sha256, sign_payload
-    
+
     package_tubz_clean(str(pack_dir), str(tubz_path))
     sha = compute_sha256(tubz_path)
-    
+
     private_key_path = get_private_key_path()
     if not private_key_path.exists():
         from mini_concierge.core.sealer import VaultSealer
         # Invoking VaultSealer will generate a default private.pem keypair
         VaultSealer()
-        
+
     sig = sign_payload(sha.encode('utf-8'), private_key_path)
-    
+
     from mini_concierge.services.ledger import Ledger
     ledger = Ledger()
     ledger.append("TEMPLATE_PUBLISHED", {
@@ -200,7 +202,7 @@ def ci_pipeline_init() -> None:
     console.print("[green]Initializing CI pipeline integration...[/green]")
     workflow_dir = pathlib.Path(".github") / "workflows"
     workflow_dir.mkdir(parents=True, exist_ok=True)
-    
+
     yaml_content = """name: miniConcierge WORM Pack Verification
 
 on:

@@ -1,6 +1,7 @@
 import typer
 from rich.console import Console
 from rich.table import Table
+
 from mini_concierge.cli.core.worker_engine import adjust_worker_pool, execute_spectral_introspection
 
 app = typer.Typer(
@@ -44,10 +45,10 @@ def introspect():
             table = Table(show_header=True, header_style="bold magenta")
             table.add_column("Corrupted Run ID", style="yellow")
             table.add_column("Introspection Result", style="red")
-            
+
             for gap in gaps:
                 table.add_row(gap["run_id"], gap["issue"])
-                
+
             console.print(table)
             raise typer.Exit(code=1)
     except typer.Exit:

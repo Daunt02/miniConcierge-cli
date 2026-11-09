@@ -15,7 +15,7 @@ class Xorshift128Plus:
         seed64 = seed & MASK64
         if seed64 == 0:
             seed64 = 0x8A5CD789635D2DFF
-            
+
         self.s0 = seed64
         self.s1 = (seed64 ^ 0x4CF5AD432745937F) & MASK64
         if self.s1 == 0:
@@ -26,7 +26,7 @@ class Xorshift128Plus:
         x = self.s0
         y = self.s1
         self.s0 = y
-        
+
         x = (x ^ ((x << 23) & MASK64)) & MASK64
         self.s1 = (x ^ y ^ (x >> 17) ^ (y >> 26)) & MASK64
         return (self.s1 + y) & MASK64
@@ -45,6 +45,6 @@ def get_deterministic_bipolar_vector(token: str, d: int = 1024, use_xorshift: bo
     import hashlib
     sha = hashlib.sha256(token.encode('utf-8')).digest()
     seed_val = int.from_bytes(sha[:8], byteorder='big')
-    
+
     prng = Xorshift128Plus(seed_val)
     return [prng.choice_bipolar() for _ in range(d)]

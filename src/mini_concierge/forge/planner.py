@@ -1,9 +1,11 @@
 from __future__ import annotations
+
 import time
 from typing import List
-from .types import ArtifactSpec, ArtifactBuildPlan
-from .registry import artifact_registry
+
 from .hash_utils import canonical_hash
+from .registry import artifact_registry
+from .types import ArtifactBuildPlan, ArtifactSpec
 
 PIPELINE = ["intake","spec","plan","govern","prepare","build","materialize","verify","package","receipt","seal"]
 

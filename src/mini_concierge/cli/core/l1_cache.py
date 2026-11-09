@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from mini_concierge.cli.core.event_log import EventLog, EventType, LogEvent
 from mini_concierge.cli.core.drift_point import DriftCategory, DriftPoint
+from mini_concierge.cli.core.event_log import EventLog, EventType, LogEvent
 from mini_concierge.cli.core.evidence_index import EvidenceEntry, EvidenceIndex
 
 

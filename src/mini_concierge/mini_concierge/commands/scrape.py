@@ -14,13 +14,13 @@ def run_scrape(
 ) -> None:
     """Run an autonomous scrape intent governed by the ScrapeAllowed portal."""
     from mini_concierge.core.orchestrator import Orchestrator
-    
+
     intent = f"Scrape the contents of {url}"
     console.print(f"[blue]Starting scrape intent on {url} using {portal}...[/blue]")
-    
+
     orch = Orchestrator()
     result = orch.run_intent(intent, portal_name=portal)
-    
+
     if result.get("metadata", {}).get("status") == "success":
         console.print(f"[green]Scrape complete![/green] {result}")
     else:

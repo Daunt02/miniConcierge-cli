@@ -22,17 +22,15 @@ from __future__ import annotations
 import binascii
 import hashlib
 import io
-import json
 import os
 import re
 import struct
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .types import ForgeError, VerificationCheck
 from .hash_utils import stable_stringify
+from .types import ForgeError, VerificationCheck
 
 MISSION_ID = "MC-GAME-PRODUCTION-001-P5-ART-001"
 RASTERIZER_NAME = "cairosvg"
@@ -72,8 +70,9 @@ def find_rasterizer() -> Optional[Dict[str, str]]:
     if os.environ.get("FORGE_RASTERIZER_OFF") == "1":
         return None
     try:
-        import cairosvg  # noqa: F401
         import importlib.metadata as md
+
+        import cairosvg  # noqa: F401
         ver = md.version("cairosvg")
         return {"name": RASTERIZER_NAME, "version": ver, "mode": "in-process"}
     except Exception:

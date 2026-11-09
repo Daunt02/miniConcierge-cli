@@ -20,8 +20,8 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from mini_concierge.cli.core.key_model import (
     KeyRegistry,
-    KeyVersion,
     KeyState,
+    KeyVersion,
     compute_key_hash,
 )
 
@@ -35,7 +35,7 @@ KEYSTORE_REGISTRY_FILE = Path('.miniconcierge') / 'keys.json'
 def ensure_keystore_dir() -> None:
     """Create keystore directory with restricted permissions."""
     KEYSTORE_DIR.mkdir(parents=True, exist_ok=True)
-    
+
     # Restrict directory to owner-only access
     if platform.system() != "Windows":
         KEYSTORE_DIR.chmod(0o700)
@@ -48,7 +48,7 @@ def ensure_keystore_dir() -> None:
                  "/grant:r", f"{username}:(OI)(CI)F"],
                 check=False, capture_output=True,
             )
-    
+
     # Restrict registry file to owner-only
     if KEYSTORE_REGISTRY_FILE.exists():
         if platform.system() != "Windows":
@@ -73,24 +73,24 @@ def generate_versioned_keypair(
         Tuple of (private_pem, public_pem) as bytes
     """
     private_key = ed25519.Ed25519PrivateKey.generate()
-    
+
     encryption = (
         serialization.BestAvailableEncryption(passphrase)
         if passphrase
         else serialization.NoEncryption()
     )
-    
+
     private_pem = private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=encryption,
     )
-    
+
     public_pem = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo
     )
-    
+
     return private_pem, public_pem
 
 
@@ -124,29 +124,29 @@ def register_versioned_keypair(
         ValueError: If version_id already exists (prevents overwrites)
     """
     ensure_keystore_dir()
-    
+
     # Create version directory (immutable location)
     version_dir = KEYSTORE_DIR / key_id / version_id
     version_dir.mkdir(parents=True, exist_ok=True)
-    
+
     # Write key files
     priv_path = version_dir / 'private.pem'
     pub_path = version_dir / 'public.pem'
-    
+
     with open(priv_path, 'wb') as f:
         f.write(private_pem)
-    
+
     # Restrict private key to owner-read-only
     if platform.system() != "Windows":
         priv_path.chmod(0o600)
-    
+
     with open(pub_path, 'wb') as f:
         f.write(public_pem)
-    
+
     # Compute hashes for registry
     pub_hash = compute_key_hash(public_pem)
     priv_hash = compute_key_hash(private_pem)
-    
+
     # Update registry (this also marks previous ACTIVE key as RETIRED)
     registry = load_registry()
     registry.register_new_version(
@@ -157,7 +157,7 @@ def register_versioned_keypair(
         private_key_hash=priv_hash,
         rotation_reason=rotation_reason,
     )
-    
+
     _log.info(f"Registered versioned keypair: {key_id}/{version_id}")
     return version_dir
 
@@ -173,17 +173,17 @@ def get_version_paths(version_id: str) -> Tuple[Optional[Path], Optional[Path]]:
     """
     registry = load_registry()
     version = registry.get_version(version_id)
-    
+
     if not version:
         return None, None
-    
+
     version_dir = KEYSTORE_DIR / version.key_id / version_id
     priv_path = version_dir / 'private.pem'
     pub_path = version_dir / 'public.pem'
-    
+
     if not priv_path.exists() or not pub_path.exists():
         return None, None
-    
+
     return priv_path, pub_path
 
 
@@ -195,10 +195,10 @@ def get_current_key_paths() -> Tuple[Optional[Path], Optional[Path]]:
     """
     registry = load_registry()
     current = registry.get_current_version()
-    
+
     if not current:
         return None, None
-    
+
     return get_version_paths(current.version_id)
 
 
@@ -229,18 +229,18 @@ def set_active_key_version(version_id: str) -> None:
     """
     registry = load_registry()
     version = registry.get_version(version_id)
-    
+
     if not version:
         raise ValueError(f"Version {version_id} not found in registry")
-    
+
     if version.state == KeyState.REVOKED:
         raise ValueError(f"Cannot activate revoked key {version_id}")
-    
+
     # Retire current active key if different
     current = registry.get_current_version()
     if current and current.version_id != version_id:
         current.state = KeyState.RETIRED
-    
+
     # Activate new version
     version.state = KeyState.ACTIVE
     registry.current = {
@@ -250,10 +250,10 @@ def set_active_key_version(version_id: str) -> None:
             __import__('datetime').timezone.utc
         ).isoformat(),
     }
-    
+
     registry._dirty = True
     registry._save()
-    
+
     _log.info(f"Set active key version: {version_id}")
 
 
@@ -298,10 +298,10 @@ def list_key_versions(key_id: Optional[str] = None) -> list[KeyVersion]:
         List of KeyVersion objects
     """
     registry = load_registry()
-    
+
     if key_id:
         return registry.get_versions_for_key_id(key_id)
-    
+
     return registry.all_versions()
 
 
@@ -318,29 +318,29 @@ def verify_key_material_integrity(version_id: str) -> bool:
     """
     registry = load_registry()
     version = registry.get_version(version_id)
-    
+
     if not version:
         return False
-    
+
     priv_path, pub_path = get_version_paths(version_id)
-    
+
     if not priv_path or not pub_path:
         return False
-    
+
     try:
         current_pub_hash = compute_key_hash(pub_path.read_bytes())
         current_priv_hash = compute_key_hash(priv_path.read_bytes())
-        
+
         pub_match = current_pub_hash == version.public_key_hash
         priv_match = current_priv_hash == version.private_key_hash
-        
+
         if not pub_match or not priv_match:
             _log.warning(
                 f"Key material integrity check failed for {version_id}: "
                 f"pub_match={pub_match}, priv_match={priv_match}"
             )
             return False
-        
+
         return True
     except (OSError, ValueError) as exc:
         _log.error(f"Failed to verify key material for {version_id}: {exc}")

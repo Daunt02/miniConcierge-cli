@@ -1,26 +1,27 @@
 import json
 from pathlib import Path
+
 from typer.testing import CliRunner
 
-from mini_concierge.cli.core.dag_compiler import compile_intent
-from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
 from mini_concierge.cli.commands.keygen import app as keygen_app
 from mini_concierge.cli.commands.vault import app as vault_app
 from mini_concierge.cli.core.crypto import get_key_paths
+from mini_concierge.cli.core.dag_compiler import compile_intent
+from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule
 
 
 def test_vault_resign_flow(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    
+
     # Generate key first
     runner = CliRunner()
     res = runner.invoke(keygen_app, ["generate", "--key-id", "rot1"])
     assert res.exit_code == 0
-    
+
     # Get the private key path
     priv_path, _ = get_key_paths("rot1")
     assert priv_path is not None
-    
+
     # Create initial capsule with the generated key
     intent = "Store reminder"
     dag = compile_intent(intent)

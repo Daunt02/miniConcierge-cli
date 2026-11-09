@@ -12,19 +12,18 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from mini_concierge.cli.commands.intake_v2 import app as intake_v2_app
 from mini_concierge.intakev2 import (
     SCHEMA_ID,
     SCHEMA_VERSION,
     build_json_schema,
     canonical_hash,
     get_default_resolver,
-    schema_hash,
     validate_intake_bytes,
     validate_intake_doc,
     validate_schema,
 )
 from mini_concierge.intakev2.schema import schema_json_text
-from mini_concierge.cli.commands.intake_v2 import app as intake_v2_app
 
 GOLDEN = Path("/home/hatch/workspace/intakes/tower-defense-ad-recreation/"
               "TOWERDEFENSE.ADRECREATION.intake-v2.json")
@@ -386,7 +385,6 @@ class TestSchemaArtifact:
         assert SCHEMA_ID == "intake_v2.schema.json"
 
     def test_jsonschema_verdict_parity(self):
-        import jsonschema
         from jsonschema import Draft202012Validator, FormatChecker
 
         validator = Draft202012Validator(build_json_schema(),

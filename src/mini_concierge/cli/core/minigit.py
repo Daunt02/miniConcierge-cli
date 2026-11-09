@@ -91,15 +91,14 @@ import subprocess
 import threading
 import time
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from mini_concierge.cli.core.minigit_ledger import (
     MiniGitLedger,
-    MiniGitLedgerError,
 )
 
 AUTHORITY = "miniGit/0.1.0"
@@ -223,7 +222,7 @@ def _utcnow() -> str:
 # the SENTINEL payload never carry secret material, only the verdict
 # that a pattern matched (recorded by the §36 gate itself).
 # ----------------------------------------------------------------------
-_SANITIZE_RES: Tuple[Tuple[str, "re.Pattern[str]"], ...] = tuple(
+_SANITIZE_RES: Tuple[Tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern)) for name, pattern in SECRET_SCAN_PATTERNS
 )
 

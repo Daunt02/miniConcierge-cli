@@ -1,8 +1,9 @@
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
+
 from mini_concierge.cli.core.matrix_engine import run_global_diagnostics
 
 app = typer.Typer(

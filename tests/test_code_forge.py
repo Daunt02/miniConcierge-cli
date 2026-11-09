@@ -12,23 +12,29 @@ Honest-toolchain rule (brief §5.4): the compile/test gates invoke the real
 SDK through subprocess. DOTNET_TIMEOUT_S bounds each invocation.
 """
 from __future__ import annotations
+
 import asyncio
 import json
-import os
 
 import pytest
 
 from mini_concierge.forge import create_default_forge
 from mini_concierge.forge.adapter_contract import (
-    build_execution_context, validate_envelope, check_contract_conformance,
+    build_execution_context,
+    check_contract_conformance,
+    validate_envelope,
 )
-from mini_concierge.forge.types import ArtifactSpec, ArtifactSource, ArtifactTarget, ForgeError
 from mini_concierge.forge.codegen import (
-    KNOWN_COMPONENTS, normalize_game_spec, parse_game_spec,
-    generate_component_source, generate_test_source,
-    assemble_project_files, build_project_manifest,
-    find_dotnet, canonical_hash,
+    KNOWN_COMPONENTS,
+    assemble_project_files,
+    build_project_manifest,
+    canonical_hash,
+    find_dotnet,
+    generate_component_source,
+    generate_test_source,
+    normalize_game_spec,
 )
+from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget, ForgeError
 
 MISSION = "p4-test-mission"
 NODE = "p4-test-node"

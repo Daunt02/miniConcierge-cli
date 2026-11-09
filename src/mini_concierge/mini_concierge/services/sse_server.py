@@ -3,11 +3,13 @@
 Provides /api/cli/stream to stream lines appended to ledger.json (Item 14).
 """
 from __future__ import annotations
-import os
+
 import json
-import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import os
 import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 
 class SSEHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
@@ -18,16 +20,16 @@ class SSEHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "keep-alive")
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
-            
+
             # Read from ledger.json
             ledger_path = "miniHDC_vault/ledger.json"
             last_idx = 0
-            
+
             try:
                 while True:
                     if os.path.exists(ledger_path):
                         try:
-                            with open(ledger_path, "r") as f:
+                            with open(ledger_path) as f:
                                 data = json.load(f)
                             if len(data) > last_idx:
                                 for i in range(last_idx, len(data)):
@@ -38,7 +40,7 @@ class SSEHandler(BaseHTTPRequestHandler):
                                         "provenance": record.get("provenance", "E"),
                                         "payload": record.get("entry", {})
                                     }
-                                    self.wfile.write(f"data: {json.dumps(event_data)}\n\n".encode("utf-8"))
+                                    self.wfile.write(f"data: {json.dumps(event_data)}\n\n".encode())
                                     self.wfile.flush()
                                 last_idx = len(data)
                         except Exception:

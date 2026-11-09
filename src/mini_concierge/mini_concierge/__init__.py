@@ -4,7 +4,7 @@ Exports the package version and makes the package importable when installed
 in editable mode (e.g. `pip install -e .`).
 """
 
-from importlib.metadata import version, PackageNotFoundError
+from importlib.metadata import PackageNotFoundError, version
 
 try:
     __version__: str = version("mini_concierge")

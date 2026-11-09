@@ -1,12 +1,12 @@
 import builtins
-from typing import Dict, Any, Callable, List
 from contextlib import contextmanager
-import tempfile
 from pathlib import Path
+from typing import Any, Dict, List
 
 # Optional subprocess sandbox runner
 from mini_concierge.cli.core import hvm_engine
-from mini_concierge.cli.core.drift_point import DriftPoint, DriftCategory, classify_drift
+from mini_concierge.cli.core.drift_point import DriftCategory, DriftPoint, classify_drift
+
 
 class HolographicVirtualMachine:
     """
@@ -22,7 +22,7 @@ class HolographicVirtualMachine:
         self._original_open = builtins.open
         self.state_drifts = 0
         self.drift_points: List[DriftPoint] = []
-    
+
     def _hvm_open(self, file, mode='r', *args, **kwargs):
         """
         Intercepts file open calls.
@@ -38,12 +38,12 @@ class HolographicVirtualMachine:
                     super().__init__()
                     self.hvm_ref = hvm_ref
                     self.path = path
-                
+
                 def close(self):
                     self.hvm_ref._record_drift(self.path, self.getvalue())
                     self.hvm_ref.virtual_fs[self.path] = self.getvalue()
                     super().close()
-            
+
             return HolographicFile(self, file_path)
         else:
             # For read, first check virtual fs

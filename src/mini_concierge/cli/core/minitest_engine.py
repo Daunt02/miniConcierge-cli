@@ -5,20 +5,20 @@ backing execution with the compiled C# miniTest_kernel and hyperdimensional cont
 """
 
 from __future__ import annotations
-import json
-import time
-import subprocess
-import sys
-import tempfile
-from pathlib import Path
-from typing import Any, Dict
 
-from mini_concierge.cli.core.vault_encryption import set_credential, get_credential, get_tpm_dek
-from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
-from mini_concierge.cli.core.gate_engine import run_gate_sequence
-from mini_concierge.cli.core.hvm_engine import AbstractExecutionMachine, ELet, EVal, EIntr, EVar
-from mini_concierge.cli.core.hdc import ChronologicalLedger
+import json
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+from mini_concierge.cli.core.dag_ir import DagNode, ExecutionDag
 from mini_concierge.cli.core.fractal_manager import seal_worm_capsule
+from mini_concierge.cli.core.gate_engine import run_gate_sequence
+from mini_concierge.cli.core.hdc import ChronologicalLedger
+from mini_concierge.cli.core.vault_encryption import get_credential, get_tpm_dek, set_credential
+
 
 def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "tests/minitest_suite.json") -> dict[str, Any]:
     """
@@ -29,7 +29,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
     # Define dll path
     dll_path = Path("miniTest_kernel/bin/Debug/net9.0/miniTest_kernel.dll")
     suite_p = Path(suite_path)
-    
+
     # 1. Invoke C# Zero-G Kernel
     csharp_report: dict[str, Any] = {}
     if dll_path.exists():
@@ -59,23 +59,23 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
     # Extract results and telemetry from kernel
     results = csharp_report.get("results", {})
     telemetry = csharp_report.get("telemetry", [])
-    
+
     if "telemetry" not in results:
         results["telemetry"] = {
             "status": "PASS",
             "details": f"Aggregated {len(telemetry)} telemetry events."
         }
-    
+
     # ── Parallel Python Sentinel Engine Checks ──
     python_telemetry = []
     if suite_p.exists():
         try:
             from mini_concierge.cli.core.sentinel_core import SentinelCore
             sentinel = SentinelCore()
-            
-            with open(suite_p, "r", encoding="utf-8") as f:
+
+            with open(suite_p, encoding="utf-8") as f:
                 suite = json.load(f)
-                
+
             # Run Kairos tests
             kairos_ok = True
             for test in suite.get("kairos_tests", []):
@@ -87,7 +87,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
                     v1, v2 = vectors[0], vectors[1]
                     sq_sum = sum((c - p) ** 2 for c, p in zip(v2, v1))
                     potential = sq_sum ** 0.5
-                    
+
                     # Evaluate state kinematics
                     crit_evt = sentinel.evaluate_state_kinematics(comp, op, v2, v1)
                     if crit_evt:
@@ -96,7 +96,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
                         evt = sentinel.compute_kairos(comp, op, v2, v1)
                         if evt:
                             python_telemetry.append(evt)
-                            
+
             # Run Inverse Artifact tests
             for test in suite.get("inverse_artifact_tests", []):
                 comp = test.get("component")
@@ -106,7 +106,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
                 evt = sentinel.check_inverse_artifact(comp, expected_art, curr, base)
                 if evt:
                     python_telemetry.append(evt)
-                    
+
             results["python_sentinel"] = {
                 "status": "PASS",
                 "details": f"Executed {len(suite.get('kairos_tests', []))} Kairos and {len(suite.get('inverse_artifact_tests', []))} Inverse Artifact tests on Python side."
@@ -120,14 +120,14 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
         test_val = "secure_token_123"
         set_credential(test_key, test_val)
         retrieved = get_credential(test_key)
-        
+
         tpm_active = False
         try:
             get_tpm_dek()
             tpm_active = True
         except Exception:
             pass
-            
+
         results["vault"] = {
             "status": "PASS" if retrieved == test_val else "FAIL",
             "tpm_active": tpm_active,
@@ -141,11 +141,11 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
         nodes = [DagNode(nodeId="n1", type="ToolExecution", action="status:check")]
         dag_ok = ExecutionDag(dagId="d_ok", nodes=nodes, edges=[])
         capsule, trace = run_gate_sequence(dag_ok)
-        
+
         nodes_bad = [DagNode(nodeId="n1", type="SystemAction", action="database:DROP")]
         dag_bad = ExecutionDag(dagId="d_bad", nodes=nodes_bad, edges=[])
         _, trace_bad = run_gate_sequence(dag_bad)
-        
+
         results["gates"] = {
             "status": "PASS" if (capsule is not None and not trace_bad[0]["allowed"]) else "FAIL",
             "compliant_trace": trace,
@@ -161,12 +161,12 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
         "results": results,
         "telemetry": telemetry + python_telemetry
     }
-    
+
     try:
         ledger = ChronologicalLedger()
         drifts = {"minitest_run.json": json.dumps(report)}
         ledger.record_execution(f"minitest_pipeline_v{version}", drifts)
-        
+
         res_proof = ledger.get_proof(f"minitest_pipeline_v{version}")
         proof_verified = False
         if res_proof:
@@ -174,7 +174,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
             chain = ledger._read_ledger()
             if chain[-1]["merkle_root"] == root:
                 proof_verified = True
-                
+
         results["ledger"] = {
             "status": "PASS" if proof_verified else "FAIL",
             "merkle_root": root if res_proof else None,
@@ -182,7 +182,7 @@ def run_minitest_pipeline(version: str, target: str = "all", suite_path: str = "
         }
     except Exception as e:
         results["ledger"] = { "status": "FAIL", "error": str(e) }
-        
+
     return report
 
 
@@ -191,13 +191,13 @@ def compile_minitest_tub(report: dict[str, Any], version: str) -> str:
     Packages the miniTest execution report and manifest into a sealed WORM TUBz.
     """
     output_path = Path(f"minitest_v{version}.tubz")
-    
+
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
-        
+
         report_file = tdp / "minitest_report.json"
         report_file.write_text(json.dumps(report, indent=2), encoding="utf-8")
-        
+
         seal_worm_capsule(str(tdp), str(output_path), version)
-        
+
     return str(output_path)

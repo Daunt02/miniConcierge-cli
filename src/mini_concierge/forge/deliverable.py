@@ -1,12 +1,14 @@
 """Deliverable Compiler + replay."""
 from __future__ import annotations
+
 import time
-import json
-from typing import Dict, List, Optional
-from .types import ArtifactSpec, DeliverableSpec, DeliverableManifest
-from .registry import artifact_registry
+from typing import Dict, List
+
 from .adapter_contract import build_execution_context
-from .hash_utils import canonical_hash, stable_stringify, content_hash
+from .hash_utils import stable_stringify
+from .registry import artifact_registry
+from .types import DeliverableManifest, DeliverableSpec
+
 
 class DeliverableCompiler:
     def __init__(self):

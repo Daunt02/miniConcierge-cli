@@ -20,7 +20,7 @@ Rules enforced here:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -30,7 +30,6 @@ from .muse_adapter import (
     build_request,
     submit,
 )
-
 
 # --------------------------------------------------------------------------
 # Interpretation

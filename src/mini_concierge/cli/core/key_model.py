@@ -14,12 +14,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Optional, Dict, List, Any
+from typing import Any, Dict, List, Optional
 
 _log = logging.getLogger(__name__)
 
@@ -46,34 +45,34 @@ class KeyVersion:
     The public_key_hash and private_key_hash provide cryptographic
     proof that material has not changed.
     """
-    
+
     version_id: str
     """Unique immutable identifier, e.g. 'production-v1'"""
-    
+
     key_id: str
     """Logical key family, e.g. 'production'"""
-    
+
     created_at: str
     """ISO 8601 timestamp, immutable"""
-    
+
     algorithm: str
     """e.g. 'ed25519'"""
-    
+
     state: KeyState
     """Current state: ACTIVE, RETIRED, REVOKED"""
-    
+
     public_key_hash: str
     """SHA256 hash of public key material for verification"""
-    
+
     private_key_hash: str
     """SHA256 hash of encrypted private key material (if stored)"""
-    
+
     activated_at: Optional[str] = None
     """When this key was set ACTIVE (for rotation tracking)"""
-    
+
     rotation_reason: Optional[str] = None
     """Reason for rotation (if this replaced a prior key)"""
-    
+
     metadata: Dict[str, Any] = field(default_factory=dict)
     """Additional metadata (e.g. key fingerprint, rotation_reason, etc)"""
 
@@ -114,19 +113,19 @@ class KeyRegistry:
     - Revocations are recorded with reason and timestamp
     - Current active key is always accessible
     """
-    
+
     registry_path: Path
     """Path to .miniconcierge/keys.json"""
-    
+
     current: Optional[Dict[str, str]] = None
     """Current active key: {key_id, version_id, activated_at}"""
-    
+
     key_families: Dict[str, List[KeyVersion]] = field(default_factory=dict)
     """Map of key_id -> list of versions (insertion order)"""
-    
+
     revocations: List[Dict[str, str]] = field(default_factory=list)
     """List of revocation events: {version_id, revoked_at, reason}"""
-    
+
     _dirty: bool = field(default=False, init=False, repr=False)
     """Tracks if in-memory state differs from disk"""
 
@@ -150,14 +149,14 @@ class KeyRegistry:
             raise ValueError(f"Failed to load registry from {self.registry_path}: {exc}")
 
         self.current = data.get('current')
-        
+
         # Reconstruct key families
         self.key_families.clear()
         for key_id, versions_data in data.get('key_families', {}).items():
             self.key_families[key_id] = [
                 KeyVersion.from_dict(v) for v in versions_data
             ]
-        
+
         self.revocations = data.get('revocations', [])
         self._dirty = False
 
@@ -178,7 +177,7 @@ class KeyRegistry:
             },
             'revocations': self.revocations,
         }
-        
+
         try:
             self.registry_path.write_text(
                 json.dumps(data, indent=2, sort_keys=True),
@@ -215,7 +214,7 @@ class KeyRegistry:
         Raises:
             ValueError: If version_id already exists (prevent overwrites)
         """
-        
+
         # Check for existing version_id (prevent destructive overwrites)
         for versions in self.key_families.values():
             for v in versions:
@@ -224,9 +223,9 @@ class KeyRegistry:
                         f"Version {version_id} already exists. "
                         f"Refusing to overwrite. Use a different version_id."
                     )
-        
+
         now = datetime.now(timezone.utc).isoformat()
-        
+
         # Retire any existing ACTIVE key for this key_id
         if key_id in self.key_families:
             for version in self.key_families[key_id]:
@@ -236,7 +235,7 @@ class KeyRegistry:
                         f"Retired key version {version.version_id} "
                         f"in favor of {version_id}"
                     )
-        
+
         # Create new version
         new_version = KeyVersion(
             version_id=version_id,
@@ -249,22 +248,22 @@ class KeyRegistry:
             activated_at=now,
             rotation_reason=rotation_reason,
         )
-        
+
         if key_id not in self.key_families:
             self.key_families[key_id] = []
-        
+
         self.key_families[key_id].append(new_version)
-        
+
         # Update current active key
         self.current = {
             'key_id': key_id,
             'version_id': version_id,
             'activated_at': now,
         }
-        
+
         self._dirty = True
         self._save()
-        
+
         return new_version
 
     def get_version(self, version_id: str) -> Optional[KeyVersion]:
@@ -307,16 +306,16 @@ class KeyRegistry:
         version = self.get_version(version_id)
         if not version:
             raise ValueError(f"Version {version_id} not found")
-        
+
         version.state = KeyState.REVOKED
-        
+
         now = datetime.now(timezone.utc).isoformat()
         self.revocations.append({
             'version_id': version_id,
             'revoked_at': now,
             'reason': reason,
         })
-        
+
         self._dirty = True
         self._save()
         _log.warning(f"Revoked key version {version_id}: {reason}")

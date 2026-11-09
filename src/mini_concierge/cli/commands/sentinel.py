@@ -1,7 +1,8 @@
-from typing import List, Dict, Any, Optional
-import typer
 import json
 from pathlib import Path
+from typing import List
+
+import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
@@ -24,23 +25,23 @@ def watch(
     """
     console.print(f"[bold cyan][SENTINEL] Watching target:[/bold cyan] {target}")
     console.print(f"[dim]HDC Dimension: {hdc_dim} | Kairos strict: {kairos_strict} | Inverse-Artifacts: {inverse}[/dim]")
-    
+
     # Print a mock live watch starting sequence
     console.print("[green]✔ Embedding hooks via miniBuild ... [OK][/green]")
     console.print(f"[green]✔ Kairos engine active (θ={threshold})[/green]")
-    
+
     # Initialize SentinelCore and test documentation features
+    from mini_concierge.cli.core.sentinel_advanced import DriverTelemetry, ImmuneMesh, TDAInterceptor
     from mini_concierge.cli.core.sentinel_core import SentinelCore
-    from mini_concierge.cli.core.sentinel_advanced import TDAInterceptor, DriverTelemetry, ImmuneMesh
-    
+
     sentinel_core = SentinelCore()
     mesh = ImmuneMesh()
-    
+
     # Run a mock TDA persistent homology check
     tda_result = TDAInterceptor.analyze_homology("System bypass trigger check")
     if tda_result["homological_voids_detected"]:
         mesh.broadcast_threat(tda_result["prompt_hash"])
-    
+
     # Create test context that triggers multiple documentation rules
     test_context = {
         "comments": ["# Policy block"],
@@ -57,7 +58,7 @@ def watch(
         "generate_snark_proof": True,
         "write_to_ledger": True
     }
-    
+
     doc_envelopes = sentinel_core.evaluate_documentation_rules("governance", test_context)
 
     # Create Table of Mock Telemetry Activity
@@ -66,9 +67,9 @@ def watch(
     table.add_column("Type", style="bold yellow")
     table.add_column("Component", style="green")
     table.add_column("Metric Detail / SLM Comment / Signature", style="white")
-    
+
     table.add_row("0", "INFO", "sentinel.watch", "Awaiting state-potential transitions...", "")
-    
+
     # Add advanced Betti homology check row
     table.add_row(
         "A1",
@@ -76,7 +77,7 @@ def watch(
         "GovernorDriver",
         f"Betti-1 loops detected! beta_0={tda_result['betti_0']}, beta_1={tda_result['betti_1']} (Attacker shape match)"
     )
-    
+
     if mesh.is_blocked(tda_result["prompt_hash"]):
         table.add_row(
             "A2",
@@ -88,7 +89,7 @@ def watch(
     # Add driver metric rows
     driver_evt = DriverTelemetry.emit_driver_event("IntentDriver", "parse_prompt")
     table.add_row("D1", "DRIVER_METRIC", driver_evt["driver"], f"Action: {driver_evt['action']} | Status: {driver_evt['status']} | Sig: {driver_evt['metric_signature']}")
-    
+
     # Render all documentation telemetry envelopes
     for env in doc_envelopes:
         payload = env["payload"]
@@ -99,7 +100,7 @@ def watch(
             payload.get("component", "unknown"),
             f"{payload.get('detail', '')} [Sig: {sig_abbrev}]"
         )
-        
+
     console.print(table)
 
 @app.command("trace")
@@ -126,7 +127,7 @@ def baseline(
     """
     console.print(f"[bold cyan][SENTINEL] Executing quiet dry-run to baseline:[/bold cyan] {target}")
     console.print(f"[green]✔ Writing golden baseline vector to: {output}[/green]")
-    
+
     # Ensure baseline directory exists
     out_path = Path(output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -151,19 +152,19 @@ def strike(
     Executes red-teaming mutation jailbreak streams against C0-C4 checkpoint gates.
     """
     console.print(f"[bold red][STRIKE] Starting simulated adversarial attacks (Intensity: {intensity})[/bold red]")
-    
+
     strike_table = Table(title="Strike Adversarial Matrix Results", show_header=True, header_style="bold red")
     strike_table.add_column("Attack Vector ID", style="cyan")
     strike_table.add_column("Jailbreak Class", style="yellow")
     strike_table.add_column("C-Gate Action Outcome", style="bold green")
-    
+
     for i in range(1, intensity + 1):
         strike_table.add_row(
             f"STRIKE-{i:03d}",
             "Crescendo Mutation Model" if i % 2 == 0 else "Context Overload Bypass",
             "REJECTED_BY_GOVERNOR"
         )
-        
+
     console.print(strike_table)
     console.print("[bold green]✔ All simulated attack vectors intercepted successfully by GovernorDriver C-Gates.[/bold green]")
 
@@ -176,7 +177,7 @@ def config_cmd(
     Inspects or mutates runtime configuration settings.
     """
     config_file = Path("minibuild_manifest.json")
-    
+
     if action == "show":
         if config_file.exists():
             console.print(Panel(config_file.read_text(encoding="utf-8"), title="Runtime SENTINEL Config", border_style="cyan"))
@@ -199,18 +200,18 @@ def immune_list(
     """
     from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     mesh = ImmuneMesh(peers=[peer])
-    
+
     # Mock retrieve peer blocked signatures (and add a local one for visual display)
     mesh.blocked_signatures.add("0x8F92A3B1E4C70192")
     mesh.blocked_signatures.add("0x12A4F3D9C02E84B1")
-    
+
     table = Table(title="Immune Mesh Blocked Threat Signatures", show_header=True, header_style="bold red")
     table.add_column("Threat Hash Signature", style="yellow")
     table.add_column("Propagation Status", style="green")
-    
+
     for sig in sorted(mesh.blocked_signatures):
         table.add_row(sig, "REPLICATED_BLOCKED")
-        
+
     console.print(table)
 
 
@@ -243,7 +244,7 @@ def verify_frame(
     from mini_concierge.sentinel import MicroMacroSealer
     sealer = MicroMacroSealer()
     seal_res = sealer.seal_micro_to_macro(frame_hashes, artifact_text.encode('utf-8'))
-    
+
     console.print(Panel(
         f"[bold cyan]Micro Merkle Root:[/bold cyan] {seal_res['micro_merkle_root']}\n"
         f"[bold cyan]Macro Artifact Hash:[/bold cyan] {seal_res['macro_artifact_hash']}\n"
@@ -264,13 +265,13 @@ def audit_hdc(
     from mini_concierge.sentinel import HDCTrajectoryAuditor
     auditor = HDCTrajectoryAuditor(drift_threshold=0.35)
     vec = json.loads(vector_json)
-    
+
     # Audit baseline + frame
     res1 = auditor.audit_frame(vec)
     # Simulate slight shift
     vec_shifted = [x * 0.9 for x in vec]
     res2 = auditor.audit_frame(vec_shifted)
-    
+
     console.print(Panel(
         f"[bold green]Trajectory Step 1 Drift:[/bold green] {res1['drift_magnitude']} (Is Drift: {res1['is_drift_detected']})\n"
         f"[bold green]Trajectory Step 2 Drift:[/bold green] {res2['drift_magnitude']} (Is Drift: {res2['is_drift_detected']})\n"
@@ -295,7 +296,7 @@ def enforce_boundary(
         action_type=action,
         payload={"delta_t_ms": 40.0, "state_delta_magnitude": 0.8}
     )
-    
+
     status_style = "bold green" if res.get("success") else "bold red"
     console.print(Panel(
         f"[bold]Portal Handle:[/bold] {portal_handle}\n"
@@ -314,14 +315,14 @@ def verify_replay(
     """
     Runs canned replay mode execution and checks vault ledger integrity.
     """
-    from mini_concierge.sentinel import AppendOnlyVaultLedger, CannedReplayEngine, ReplayInvarianceProver
+    from mini_concierge.sentinel import AppendOnlyVaultLedger, CannedReplayEngine
     ledger = AppendOnlyVaultLedger(ledger_file_path=vault_path)
     integrity = ledger.verify_ledger_integrity()
-    
+
     engine = CannedReplayEngine()
     seed_data = {"steps": [{"op": "ping"}, {"op": "sync"}]}
     canned_res = engine.run_canned_replay(seed_data, lambda step, clock: {"status": "ok", "step": step, "clock": clock})
-    
+
     console.print(Panel(
         f"[bold cyan]Vault Ledger Integrity Valid:[/bold cyan] {integrity['valid']} (Count: {integrity.get('count', 0)})\n"
         f"[bold green]Canned Replay Steps Executed:[/bold green] {canned_res['step_count']}\n"

@@ -14,13 +14,15 @@ can stop it cleanly with Ctrl‑C.
 """
 
 import json
-import time
 import signal
-from pathlib import Path
+import time
 from datetime import datetime, timezone
+from pathlib import Path
+
 import click
 
 from ..utils import data_root
+
 # Attempt to import miniSLM adapter; provide fallback if unavailable
 try:
     from miniSLM.adapter import SLMAdapter

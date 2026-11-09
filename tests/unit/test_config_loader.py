@@ -5,11 +5,10 @@ Covers: load_config, redact_config, get_config_value
 """
 from __future__ import annotations
 
-import os
 import pytest
-from pathlib import Path
 
-from mini_concierge.cli.core.config_loader import load_config, redact_config, get_config_value
+from mini_concierge.cli.core.config_loader import get_config_value, load_config, redact_config
+
 
 def test_load_config_missing(tmp_path):
     """Loading a missing config path returns an empty/default structure."""
@@ -21,7 +20,7 @@ def test_load_config_valid(tmp_path):
     """Loading a valid TOML file extracts fields properly."""
     c_file = tmp_path / "mini.toml"
     c_file.write_text("[worker_pool]\nmax_workers = 12\n", encoding="utf-8")
-    
+
     res = load_config(c_file)
     assert res["worker_pool"]["max_workers"] == 12
 

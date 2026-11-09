@@ -18,10 +18,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core.mission_store import MissionStore
 
 try:

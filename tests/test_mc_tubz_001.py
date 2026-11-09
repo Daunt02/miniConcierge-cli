@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from mini_concierge.cli.commands.mission import app as mission_app
 from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core import mission as M
 from mini_concierge.cli.core.crypto import (
@@ -32,7 +33,6 @@ from mini_concierge.cli.core.fractal_manager import extract_tubz
 from mini_concierge.cli.core.mission_store import MissionStore
 from mini_concierge.cli.core.run_index import RunIndex
 from mini_concierge.cli.exceptions import IntegrityError
-from mini_concierge.cli.commands.mission import app as mission_app
 
 REPO = Path(__file__).resolve().parents[1]
 POLICY = str(REPO / "policy.toml")
@@ -497,8 +497,7 @@ def test_19a_governance_bypass_fabricated_allow(hermetic):
                                policy_path=POLICY)
     assert real_governance["decision"] == "ALLOW"
 
-    from mini_concierge.cli.core.memory_guard import (
-        ExecutionState, ExecutionStateGuard)
+    from mini_concierge.cli.core.memory_guard import ExecutionState, ExecutionStateGuard
     from mini_concierge.cli.core.orchestrator import ExecutorAgent
     events, payloads = [], {}
     gov_payload = {"decision": "ALLOW",
@@ -691,8 +690,7 @@ def test_adversarial_no_alternate_authorization_pathway(hermetic, monkeypatch):
     events.append(L.make_event(run_id, 1, "governance", "governance_recorded",
                                None, None, gp))
     payloads[1] = gp
-    from mini_concierge.cli.core.memory_guard import (
-        ExecutionState, ExecutionStateGuard)
+    from mini_concierge.cli.core.memory_guard import ExecutionState, ExecutionStateGuard
     from mini_concierge.cli.core.orchestrator import ExecutorAgent
     guard = ExecutionStateGuard()
     guard.transition_to(ExecutionState.CompilingDAG)

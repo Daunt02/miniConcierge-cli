@@ -6,7 +6,6 @@ import json
 from typing import Any, Callable
 
 from mini_concierge.cli.core.crypto import sign_payload, verify_payload
-from mini_concierge.cli.core.event_log import EventLog, EventType
 
 _INTEGRITY_FIELDS = {"trace_hash", "trace_signature", "integrity_algorithm"}
 
@@ -51,12 +50,12 @@ ALGORITHM_REGISTRY: dict[str, _AlgoEntry] = {
     # to the same verifier, ensuring old records remain auditable.
     # See: CRYPTOGRAPHIC_PROTOCOL.md for full specification.
     "sha256+ed25519-v1": (_compute_sha256, _sign_v1, _verify_v1),
-    
+
     # Legacy identifier (deprecated, inaccurate): Claimed HMAC but actually used Ed25519.
     # Kept for backward compatibility with records sealed before 2026-09-03.
     # New records MUST NOT use this identifier.
     "sha256+hmac-v1": (_compute_sha256, _sign_v1, _verify_v1),
-    
+
     # Future algorithms can be registered here without touching seal/verify logic:
     # "sha3-256+ed25519-v2": (_compute_sha3, _sign_v2, _verify_v2),
 }

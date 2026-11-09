@@ -28,21 +28,21 @@ What this module does NOT do (hard boundaries):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import jsonschema
 
-from .muse_adapter import canon, sha
 from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
 from mini_concierge.cli.core.lifecycle import run_s1_lifecycle
 
-import hashlib
+from .muse_adapter import canon, sha
 
 
 def sha_bytes(payload: bytes) -> str:
@@ -135,7 +135,7 @@ def load_bridge_contract(path: Optional[str] = None) -> Dict[str, Any]:
     truth; nothing about the protocol is redefined here."""
     resolved = _contract_path(path)
     try:
-        with open(resolved, "r", encoding="utf-8") as fh:
+        with open(resolved, encoding="utf-8") as fh:
             contract = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
         raise BridgeContractError(
@@ -153,7 +153,7 @@ def load_bridge_contract(path: Optional[str] = None) -> Dict[str, Any]:
 
 
 def _validator_for(contract: Dict[str, Any],
-                   def_name: str) -> "jsonschema.Draft202012Validator":
+                   def_name: str) -> jsonschema.Draft202012Validator:
     schema = {"$ref": f"#/$defs/{def_name}", "$defs": contract["$defs"]}
     return jsonschema.Draft202012Validator(schema)
 

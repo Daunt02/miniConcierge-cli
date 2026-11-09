@@ -25,19 +25,20 @@ import hashlib
 import json
 import subprocess
 import tempfile
-import tomllib
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+import tomllib
+
 from mini_concierge.cli.core import lifecycle as L
+from mini_concierge.cli.core.crypto import sign_payload, verify_payload
 from mini_concierge.cli.core.dag_ir import ExecutionDag
 from mini_concierge.cli.core.fractal_manager import extract_tubz
-from mini_concierge.cli.core.mission_store import MissionStore
-from mini_concierge.cli.core.crypto import sign_payload, verify_payload
-from mini_concierge.cli.exceptions import IntegrityError
 from mini_concierge.cli.core.lifecycle import _key_fingerprint
+from mini_concierge.cli.core.mission_store import MissionStore
+from mini_concierge.cli.exceptions import IntegrityError
 
 # ---------------------------------------------------------------------------
 # Identity + versioning
@@ -616,7 +617,7 @@ def run_mission(
             "ledger": sealed["ledger_path"],
             "tubz": sealed["tubz_path"],
             "run_manifest": str(manifest_path),
-            "s1_receipt": f"payload/receipt.json",
+            "s1_receipt": "payload/receipt.json",
         },
     }
     store.save_run(record)

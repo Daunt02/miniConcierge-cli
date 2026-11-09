@@ -1,16 +1,18 @@
 """Forge CLI — Artifact Builder + Deliverable Compiler."""
 from __future__ import annotations
-import json
+
 import asyncio
+import json
 from pathlib import Path
+
 import typer
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.table import Table
+
 from mini_concierge.forge import create_default_forge
 from mini_concierge.forge.adapter_contract import build_execution_context, envelope_identity_hash
-from mini_concierge.forge.types import ArtifactSpec, ArtifactSource, ArtifactTarget, ForgeError
-from mini_concierge.forge.hash_utils import stable_stringify
+from mini_concierge.forge.types import ArtifactSource, ArtifactSpec, ArtifactTarget, ForgeError
 
 app = typer.Typer(help="Forge — canonical Artifact Builder + Deliverable Compiler")
 console = Console()

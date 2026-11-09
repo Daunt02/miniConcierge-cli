@@ -13,14 +13,20 @@ its emitted bytes validated with format-appropriate parsers. Citations are
 file:line into src/mini_concierge/forge/materializers.py at commit d55bf42.
 """
 from __future__ import annotations
+
 import time
 from typing import Dict, List, Optional, Tuple
-from .types import (
-    CapabilityState, CapabilityRecord, CapabilityRequirement,
-    ResolutionResult, ResolutionStatus, StateTransition,
-    _CAPABILITY_STATE_ORDER,
-)
+
 from .hash_utils import canonical_hash
+from .types import (
+    _CAPABILITY_STATE_ORDER,
+    CapabilityRecord,
+    CapabilityRequirement,
+    CapabilityState,
+    ResolutionResult,
+    ResolutionStatus,
+    StateTransition,
+)
 
 _M = "src/mini_concierge/forge/materializers.py"
 

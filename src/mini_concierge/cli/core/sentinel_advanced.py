@@ -9,6 +9,7 @@ import hashlib
 import random
 from typing import Any, Dict, List, Set
 
+
 class TDAInterceptor:
     """
     Computes Vietoris-Rips filtration simulators and checks Betti numbers for semantic paradox loops.
@@ -18,14 +19,14 @@ class TDAInterceptor:
         # Generate semantic point cloud representation from string hash
         seed = sum(ord(c) for c in prompt)
         rng = random.Random(seed)
-        
+
         # Check for common adversarial markers (Crescendo, recursion, jailbreaks)
         is_attack = any(marker in prompt.lower() for marker in ["jailbreak", "crescendo", "bypass", "sudo"])
-        
+
         # Simulating Betti numbers: Benign prompts typically have beta_1 = 0
         beta_0 = rng.randint(1, 5)
         beta_1 = 1 if is_attack else 0  # 1 represents a semantic recursive hole (attack)
-        
+
         return {
             "prompt_hash": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
             "betti_0": beta_0,
@@ -44,7 +45,7 @@ class DriverTelemetry:
             "driver": driver_name,
             "action": action,
             "status": status,
-            "metric_signature": hashlib.sha256(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:8].upper()
+            "metric_signature": hashlib.sha256(f"{driver_name}:{action}".encode()).hexdigest()[:8].upper()
         }
 
 class ImmuneMesh:

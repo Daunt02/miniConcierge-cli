@@ -31,22 +31,21 @@ import hashlib
 import json
 import os
 import uuid
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from mini_concierge.cli.core.governance_verify import (
-    GOVERNANCE_AUTHORITY_ID,
-    resolve_governance_keyring,
-    verify_decision,
-)
 from mini_concierge.cli.core.execution_surfaces import (
     InnerGovernanceDenied,
     InnerLifecycleFailed,
     is_governed_muse_executor,
-    make_governed_muse_executor,
     ungoverned_bypass_reason,
+)
+from mini_concierge.cli.core.governance_verify import (
+    GOVERNANCE_AUTHORITY_ID,
+    resolve_governance_keyring,
+    verify_decision,
 )
 
 # Note for integrators: make_governed_muse_executor (imported above) is the
@@ -267,7 +266,7 @@ def _v8_verify_authority(verdict: Dict[str, Any],
     if keyring is None:
         try:
             keyring = resolve_governance_keyring()
-        except Exception as exc:
+        except Exception:
             keyring = {}
     claimed_fp = ref.key_fingerprint or verdict.get("key_fingerprint") or None
     result = verify_decision(
@@ -316,7 +315,7 @@ def consume_verdict(request: MuseExecutionRequest,
 
     path = os.path.join(verdict_dir, f"{ref.decision_id}.json")
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             verdict = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
         v("V1-resolvable", False, f"{ref.decision_id}: {exc}")
@@ -572,8 +571,8 @@ def submit(request: MuseExecutionRequest,
         if verdict["verdict"] == "DENY":
             status = ExecutionStatus.GOVERNANCE_DENIED
             errors.append({"code": "GOVERNANCE_DENIED",
-                           "detail": f"referenced verdict DENY enforced at GOVERNED; "
-                                     f"EXECUTING never entered"})
+                           "detail": "referenced verdict DENY enforced at GOVERNED; "
+                                     "EXECUTING never entered"})
             states.append("GOVERNANCE_DENIED")
             checks.append(_check_entry("no invocation on DENY", "D0", "pass",
                                        "EXECUTING never entered; no mutation"))

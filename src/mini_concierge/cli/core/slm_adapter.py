@@ -3,7 +3,7 @@ CLI Core Bridge for miniSLM Adapter
 Exposes instance singleton and convenient CLI helpers for miniSLM operations.
 """
 
-from typing import Optional, Dict, Any, List
+from typing import Any, Dict, Optional
 
 from mini_concierge.cli.core.gemma3_profile import Gemma3Profile, detect_gemma3_profile
 from mini_concierge.cli.core.l1_cache import L1Cache

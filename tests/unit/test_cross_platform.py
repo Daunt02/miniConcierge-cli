@@ -9,12 +9,13 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import pytest
 from pathlib import Path
 
+import pytest
+
+from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.dag_compiler import compile_intent
 from mini_concierge.cli.core.dag_sealer import seal_dag_to_capsule, verify_capsule_signature
-from mini_concierge.cli.core.crypto import generate_keypair
 
 NODE_CLI = Path("node_implementation/dist/cli.js")
 NODE_AVAILABLE = shutil.which("node") is not None

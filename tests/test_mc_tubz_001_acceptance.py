@@ -14,7 +14,6 @@ not an equality claim).
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from mini_concierge.cli.core import lifecycle as L

@@ -1,10 +1,12 @@
-import typer
 import json
 from pathlib import Path
+
+import typer
 from rich.console import Console
-from rich.panel import Panel
 from rich.json import JSON
+from rich.panel import Panel
 from rich.table import Table
+
 from mini_concierge.cli.core.dossier import Dossier
 
 app = typer.Typer(help="Manage high-resolution Dossiers and perform interactive/non-interactive updates")
@@ -21,9 +23,9 @@ def dossier_create(
     data = {}
     if intelligence_id:
         data["IntelligenceID"] = intelligence_id
-    
+
     dossier = Dossier(data)
-    
+
     # Let's save the initial file
     out_path = Path(out_file)
     try:
@@ -45,15 +47,15 @@ def dossier_view(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-        
+
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         dossier = Dossier(data)
     except Exception as e:
         console.print(f"[bold red]✖ Failed to load dossier:[/bold red] {e}")
         raise typer.Exit(code=1)
-        
+
     # Build beautiful rendering
     console.print(Panel(
         f"[bold cyan]Dossier ID:[/bold cyan] {dossier.dossier_id}\n"
@@ -64,13 +66,13 @@ def dossier_view(
         title="[bold yellow]Dossier[/bold yellow]",
         border_style="yellow"
     ))
-    
+
     console.print(Panel(
         JSON(json.dumps(dossier.analysis_engine_output, indent=2)),
         title="[bold green]Analysis Engine Output (Layer 3)[/bold green]",
         border_style="green"
     ))
-    
+
     console.print(Panel(
         JSON(json.dumps(dossier.future_projection, indent=2)),
         title="[bold magenta]Future Projections (Layer 4)[/bold magenta]",
@@ -96,9 +98,9 @@ def dossier_update(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-        
+
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         dossier = Dossier(data)
     except Exception as e:
@@ -132,9 +134,9 @@ def dossier_edit(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-        
+
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         dossier = Dossier(data)
     except Exception as e:
@@ -161,9 +163,9 @@ def dossier_edit(
         console.print("14. Add Monitoring Signal")
         console.print("15. Save and Exit")
         console.print("16. Discard and Exit")
-        
+
         choice = typer.prompt("Select an option (1-16)", type=int)
-        
+
         if choice == 1:
             val = typer.prompt("New CurrentState")
             dossier.update_field("AnalysisEngineOutput.CurrentState", val)
@@ -263,7 +265,7 @@ def dossier_add_node(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         dossier = Dossier(json.load(f))
     nodes = dossier.context_graph.get("nodes", [])
     nodes.append({"node_id": node_id, "entity_type": entity_type, "label": label})
@@ -286,7 +288,7 @@ def dossier_add_edge(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         dossier = Dossier(json.load(f))
     edges = dossier.context_graph.get("edges", [])
     edges.append({"source_node_id": source, "target_node_id": target, "relation_type": relation})
@@ -309,7 +311,7 @@ def dossier_add_claim(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         dossier = Dossier(json.load(f))
     claims = dossier.evidence_matrix.get("claims", [])
     claims.append({"claim_id": claim_id, "text": text, "confidence": confidence})
@@ -330,18 +332,18 @@ def dossier_sign(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-        
+
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         dossier = Dossier(data)
-        
+
         dossier.sign(key_path=key)
-        
+
         with open(path, "w", encoding="utf-8") as f:
             json.dump(dossier.to_dict(), f, indent=2)
-            
-        console.print(f"[bold green]✔ Successfully signed Dossier.[/bold green]")
+
+        console.print("[bold green]✔ Successfully signed Dossier.[/bold green]")
         console.print(f"[bold cyan]Manifest Hash:[/bold cyan] {dossier.manifest_hash}")
         console.print(f"[bold cyan]Signature:[/bold cyan] {dossier.signature[:30]}...")
     except Exception as e:
@@ -360,27 +362,27 @@ def dossier_verify(
     if not path.exists():
         console.print(f"[bold red]✖ File not found:[/bold red] {file_path}")
         raise typer.Exit(code=1)
-        
+
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         dossier = Dossier(data)
-        
+
         results = dossier.verify(public_key_path=key)
-        
+
         table = Table(title=f"Dossier Verification Summary: {file_path}")
         table.add_column("Gate", style="cyan")
         table.add_column("Description", style="white")
         table.add_column("Status", style="green")
-        
+
         table.add_row("C0", "Schema Conformance", "[green]PASS[/green]" if results["C0_schema_conformance"] else "[red]FAIL[/red]")
         table.add_row("C1", "Namespace Correctness (urn:uuid:)", "[green]PASS[/green]" if results["C1_namespace_correctness"] else "[red]FAIL[/red]")
         table.add_row("C2", "Confidence Bounds Range", "[green]PASS[/green]" if results["C2_confidence_bounds"] else "[red]FAIL[/red]")
         table.add_row("C3", "Temporal Coherence", "[green]PASS[/green]" if results["C3_temporal_coherence"] else "[red]FAIL[/red]")
         table.add_row("C4", "Cryptographic Seal & Manifest", "[green]PASS[/green]" if results["C4_deterministic_projection"] else "[red]FAIL[/red]")
-        
+
         console.print(table)
-        
+
         if results["errors"]:
             console.print("\n[bold red]Verification Errors Found:[/bold red]")
             for err in results["errors"]:
@@ -388,7 +390,7 @@ def dossier_verify(
             raise typer.Exit(code=1)
         else:
             console.print("\n[bold green]✔ DOSSIER VERIFIED AND C4-SEALED SUCCESSFULLY.[/bold green]")
-            
+
     except Exception as e:
         console.print(f"[bold red]✖ Verification failed:[/bold red] {e}")
         raise typer.Exit(code=1)

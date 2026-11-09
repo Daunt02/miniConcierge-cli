@@ -14,18 +14,30 @@ Proves the brief §7 acceptance criteria:
 - Describe/Execute/Verify conformance is machine-checkable for all 33 adapters.
 """
 from __future__ import annotations
+
 import asyncio
-import pytest
 from dataclasses import asdict, replace
+
+import pytest
+
 from mini_concierge.forge import create_default_forge
 from mini_concierge.forge.adapter_contract import (
-    build_execution_context, validate_envelope, validate_envelope_linkage,
-    envelope_identity_hash, receipt_identity_hash,
-    describe_adapter, check_contract_conformance,
+    build_execution_context,
+    check_contract_conformance,
+    describe_adapter,
+    envelope_identity_hash,
+    receipt_identity_hash,
+    validate_envelope,
+    validate_envelope_linkage,
 )
 from mini_concierge.forge.types import (
-    ArtifactSpec, ArtifactSource, ArtifactTarget, ArtifactEnvelope, ForgeError,
-    ARTIFACT_ENVELOPE_CONTRACT_VERSION, ENVELOPE_REQUIRED_FIELDS,
+    ARTIFACT_ENVELOPE_CONTRACT_VERSION,
+    ENVELOPE_REQUIRED_FIELDS,
+    ArtifactEnvelope,
+    ArtifactSource,
+    ArtifactSpec,
+    ArtifactTarget,
+    ForgeError,
 )
 
 

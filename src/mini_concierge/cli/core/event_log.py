@@ -9,12 +9,13 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 from mini_concierge.cli.core.drift_point import DriftCategory
 
@@ -86,7 +87,7 @@ class LogEvent(BaseModel):
         deterministic: bool = True,
         nondeterministic_reason: str | None = None,
         extra: dict[str, Any] | None = None,
-    ) -> "LogEvent":
+    ) -> LogEvent:
         """Construct an event and compute its canonical payload hash."""
         payload_hash = _hash_payload(payload)
         return cls(
@@ -202,7 +203,7 @@ class EventLog:
         return json.dumps(doc, indent=2, sort_keys=True)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], name: str = "default") -> "EventLog":
+    def from_dict(cls, data: dict[str, Any], name: str = "default") -> EventLog:
         """Rebuild an EventLog from a persisted dict, verifying order."""
         log = cls(name=name)
         for i, raw in enumerate(data.get("events", []), start=1):
@@ -218,7 +219,7 @@ class EventLog:
         p.write_text(self.to_json(), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path) -> "EventLog":
+    def load(cls, path: str | Path) -> EventLog:
         p = Path(path)
         return cls.from_dict(json.loads(p.read_text(encoding="utf-8")))
 
