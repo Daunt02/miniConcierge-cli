@@ -5,12 +5,11 @@ using Xunit;
 namespace MiniConcierge.Api.Tests;
 
 /// <summary>
-/// Canonical-JSON contract tests (R4-AC11). Vectors generated from an
-/// independent implementation of the same rule (Python json.dumps with
-/// sort_keys=True, separators=(',', ':'), ensure_ascii=False) — the v03
-/// repo's crypto.ts was not locatable in this workspace, which is recorded
-/// in the R4 receipt. The rule: object keys sorted (ordinal), no whitespace,
-/// arrays in order, non-ASCII emitted raw.
+/// Canonical-JSON contract tests (R4-AC11). Vectors re-derived from the real
+/// crypto.ts (canonicalizeJson; JSDoc :33, function :36) — crypto.ts is
+/// locatable: 60 byte-identical copies in the workspace, including the
+/// mission repo copy (see O-2 correction record). The rule: object keys
+/// sorted (ordinal), no whitespace, arrays in order, non-ASCII emitted raw.
 /// </summary>
 public sealed class CanonicalJsonTests
 {
