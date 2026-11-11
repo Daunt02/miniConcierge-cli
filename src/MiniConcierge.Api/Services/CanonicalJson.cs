@@ -13,10 +13,10 @@ namespace MiniConcierge.Api.Services;
 /// JSON string escaping with non-ASCII characters emitted raw (as
 /// JSON.stringify does — NOT \u-escaped).
 /// A digest mismatch is a falsifiable defect, not a formatting preference.
-/// Contract tests verify this against vectors generated from an independent
-/// implementation of the same rule (Python json.dumps with sort_keys=True,
-/// separators=(',', ':'), ensure_ascii=False); the v03 repo's crypto.ts was
-/// not locatable in this workspace, which is recorded in the receipt.
+/// Contract tests verify this against vectors re-derived from the real
+/// crypto.ts (canonicalizeJson; JSDoc :33, function :36) — crypto.ts is
+/// locatable: 60 byte-identical copies in the workspace, including the
+/// mission repo copy (see O-2 correction record, R4-O2-CORRECTION-RECORD.md).
 ///
 /// Implementation note: the string escaper is hand-written (escape only
 /// '"' , '\' and control characters U+0000–U+001F; emit everything else —
