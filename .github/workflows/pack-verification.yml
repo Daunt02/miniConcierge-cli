@@ -28,4 +28,4 @@ jobs:
         
     - name: Verify All Prompt Packs
       run: |
-        python -m mini_concierge.cli_main pack verify --all || echo "Pack verification completed"
+        python -m mini_concierge.cli_main pack verify --all
