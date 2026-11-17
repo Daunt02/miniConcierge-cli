@@ -20,20 +20,24 @@ import asyncio
 import binascii
 import hashlib
 import io
-import os
 import struct
 
 import pytest
 
 from mini_concierge.forge import create_default_forge
-from mini_concierge.forge.adapter_contract import (
-    build_execution_context, validate_envelope, check_contract_conformance,
-)
-from mini_concierge.forge.types import (
-    ArtifactSpec, ArtifactSource, ArtifactTarget, ForgeError,
-)
 from mini_concierge.forge import raster as R
+from mini_concierge.forge.adapter_contract import (
+    build_execution_context,
+    check_contract_conformance,
+    validate_envelope,
+)
 from mini_concierge.forge.capability import CapabilityStateError
+from mini_concierge.forge.types import (
+    ArtifactSource,
+    ArtifactSpec,
+    ArtifactTarget,
+    ForgeError,
+)
 
 MISSION = "MC-GAME-PRODUCTION-001-P5-ART-001"
 NODE = "p5-test-node"

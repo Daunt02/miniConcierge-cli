@@ -1,17 +1,15 @@
+from pathlib import Path
+
 import typer
 from rich.console import Console
-from pathlib import Path
-from mini_concierge.cli.core.crypto import generate_keypair, register_keypair, set_current_key, get_key_paths
+
 from mini_concierge.cli.core.key_lifecycle import (
     generate_versioned_keypair,
-    register_versioned_keypair,
     get_current_key_paths,
-    get_current_key_id,
-    get_current_version_id,
-    set_active_key_version,
+    list_key_versions,
+    register_versioned_keypair,
     retire_key_version,
     revoke_key_version,
-    list_key_versions,
     verify_key_material_integrity,
 )
 
@@ -34,10 +32,10 @@ def generate(
     """
     try:
         from mini_concierge.cli.core.key_lifecycle import load_registry
-        
+
         registry = load_registry()
         existing_versions = registry.get_versions_for_key_id(key_id)
-        
+
         if existing_versions and not force:
             active = next((v for v in existing_versions if v.is_usable_for_signing()), None)
             console.print(
@@ -48,11 +46,11 @@ def generate(
 
         # Generate keypair
         private_pem, public_pem = generate_versioned_keypair()
-        
+
         # Auto-increment version number
         next_version = len(existing_versions) + 1
         version_id = f"{key_id}-v{next_version}"
-        
+
         # Register with immutable versioning
         version_dir = register_versioned_keypair(
             key_id=key_id,
@@ -61,7 +59,7 @@ def generate(
             public_pem=public_pem,
             rotation_reason=None,
         )
-        
+
         if set_current:
             # Already set by register_versioned_keypair
             pass
@@ -102,7 +100,7 @@ def show(
     # Safety check: refuse to show private keys without explicit flag
     if ('private' in path.name.lower() or path.name == 'private.pem') and not show_private:
         console.print(
-            f'[bold red][ERROR] Refusing to display private key without --show-private flag.[/bold red]'
+            '[bold red][ERROR] Refusing to display private key without --show-private flag.[/bold red]'
         )
         console.print(
             '[yellow]For security, use --show-private if you intentionally want to view '
@@ -138,10 +136,10 @@ def rotate(
     """
     try:
         from mini_concierge.cli.core.key_lifecycle import load_registry
-        
+
         registry = load_registry()
         existing_versions = registry.get_versions_for_key_id(key_id)
-        
+
         if not existing_versions:
             console.print(
                 f'[bold red][ERROR] No existing key "{key_id}". '
@@ -151,11 +149,11 @@ def rotate(
 
         # Generate new keypair
         private_pem, public_pem = generate_versioned_keypair()
-        
+
         # Create new version ID
         next_version = len(existing_versions) + 1
         version_id = f"{key_id}-v{next_version}"
-        
+
         # Register (this marks previous ACTIVE as RETIRED)
         version_dir = register_versioned_keypair(
             key_id=key_id,
@@ -189,17 +187,17 @@ def current():
     """Show the current active key version and paths."""
     try:
         from mini_concierge.cli.core.key_lifecycle import load_registry
-        
+
         registry = load_registry()
         current_version = registry.get_current_version()
-        
+
         if not current_version:
             console.print('[bold yellow]No active key version set.[/bold yellow]')
             raise typer.Exit(code=1)
-        
+
         priv, pub = get_current_key_paths()
-        
-        console.print(f'[bold cyan]Current Key Version:[/bold cyan]')
+
+        console.print('[bold cyan]Current Key Version:[/bold cyan]')
         console.print(f'  Key ID: {current_version.key_id}')
         console.print(f'  Version: {current_version.version_id}')
         console.print(f'  State: [bold green]{current_version.state.value}[/bold green]')
@@ -223,16 +221,16 @@ def list_versions(
     """
     try:
         from rich.table import Table
-        
+
         versions = list_key_versions(key_id)
-        
+
         if not versions:
             if key_id:
                 console.print(f'[yellow]No versions found for key family "{key_id}"[/yellow]')
             else:
                 console.print('[yellow]No keys registered yet.[/yellow]')
             return
-        
+
         table = Table(
             'Key ID',
             'Version ID',
@@ -241,14 +239,14 @@ def list_versions(
             'Algorithm',
             title='[bold cyan]Key Lineage (P0-5: Immutable History)[/bold cyan]'
         )
-        
+
         for v in sorted(versions, key=lambda x: x.created_at):
             state_style = {
                 'ACTIVE': 'bold green',
                 'RETIRED': 'yellow',
                 'REVOKED': 'bold red',
             }.get(v.state.value, 'white')
-            
+
             table.add_row(
                 v.key_id,
                 v.version_id,
@@ -256,7 +254,7 @@ def list_versions(
                 v.created_at[:19],  # ISO date without seconds
                 v.algorithm,
             )
-        
+
         console.print(table)
     except Exception as e:
         console.print(f'[bold red][ERROR] Failed to list versions: {e}[/bold red]')
@@ -317,7 +315,7 @@ def verify_integrity(
     """
     try:
         from mini_concierge.cli.core.key_lifecycle import load_registry
-        
+
         check_version = version_id
         if not check_version:
             current = load_registry().get_current_version()
@@ -325,7 +323,7 @@ def verify_integrity(
                 console.print('[bold yellow]No active key to verify.[/bold yellow]')
                 raise typer.Exit(code=1)
             check_version = current.version_id
-        
+
         if verify_key_material_integrity(check_version):
             console.print(f'[bold green][OK] Key material integrity verified: {check_version}[/bold green]')
         else:

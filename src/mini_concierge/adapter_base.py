@@ -8,7 +8,7 @@ metadata attributes listed in the design document. The class provides a helper
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from typing import Any, Dict, Protocol
 
 

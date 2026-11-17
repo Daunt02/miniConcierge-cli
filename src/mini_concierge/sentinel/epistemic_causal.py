@@ -11,9 +11,9 @@ Features implemented:
 13. Hard Budget Exhaustion Halts
 """
 
-from enum import Enum
-from typing import Dict, Any, List, Optional
 import time
+from enum import Enum
+from typing import Any, Dict, List
 
 
 class BoundaryType(str, Enum):

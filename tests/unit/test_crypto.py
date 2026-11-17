@@ -5,19 +5,17 @@ Covers: generate_geometry_hash, sign_payload, verify_signature, redact_config
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from mini_concierge.cli.core.crypto import (
     generate_geometry_hash,
+    redact_config,
     sign_payload,
     verify_signature,
-    redact_config,
 )
 from mini_concierge.cli.core.exceptions import IntegrityError
-
 
 # ---------------------------------------------------------------------------
 # generate_geometry_hash
@@ -111,8 +109,7 @@ def test_verify_signature_invalid(tmp_path: Path):
 
 
 def test_sign_without_registered_key_raises(monkeypatch, tmp_path: Path):
-    from mini_concierge.cli.core.crypto import _ensure_keystore, KEYSTORE_FILE
-    from mini_concierge.cli.core.key_lifecycle import KEYSTORE_REGISTRY_FILE
+    from mini_concierge.cli.core.crypto import _ensure_keystore
 
     keystore = tmp_path / "keystore_empty.json"
     monkeypatch.setattr("mini_concierge.cli.core.crypto.KEYSTORE_FILE", keystore)

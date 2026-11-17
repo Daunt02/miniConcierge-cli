@@ -1,4 +1,5 @@
 import pytest
+
 try:
     import hypothesis
     from hypothesis import given, settings

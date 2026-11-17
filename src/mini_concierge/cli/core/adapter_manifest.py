@@ -59,7 +59,7 @@ class AdapterManifest(BaseModel):
     side_effect_potential: SideEffectPotential = SideEffectPotential.NONE
 
     @classmethod
-    def seal(cls, adapter_id: str, adapter_version: str, **kwargs: Any) -> "AdapterManifest":
+    def seal(cls, adapter_id: str, adapter_version: str, **kwargs: Any) -> AdapterManifest:
         """Build a manifest, computing the schema hash deterministically from the base payload.
 
         The schema hash is computed over the adapter's declared *schema* fields, which are

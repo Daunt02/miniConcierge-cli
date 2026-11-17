@@ -1,18 +1,17 @@
-import typer
-from pathlib import Path
-from mini_concierge.core.history_simulator import HistorySimulator
+import json
 from pathlib import Path
 
+import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.tree import Tree
-import json
+
 from mini_concierge.cli.core.build_engine import (
     compile_tubz_artifact,
+    get_daemon_status,
     inspect_tubz_geometry,
     start_daemon,
     stop_daemon,
-    get_daemon_status
 )
 
 app = typer.Typer(
@@ -37,6 +36,7 @@ def run(
         console.print(f"Output File: [bold yellow]{result['output_path']}[/bold yellow]")
         if audit_latency:
             import time
+
             from mini_concierge.cli.core.slm_adapter import get_slm_adapter
             start_t = time.perf_counter()
             adapter = get_slm_adapter()
@@ -61,21 +61,21 @@ def view_tubz(
     try:
         inspection = inspect_tubz_geometry(tubz_path)
         manifest = inspection["manifest"]
-        
+
         # Display Manifest Panel
         manifest_panel = Panel(
-            json.dumps(manifest, indent=2), 
-            title="TUB_MANIFEST.json", 
+            json.dumps(manifest, indent=2),
+            title="TUB_MANIFEST.json",
             border_style="magenta"
         )
         console.print(manifest_panel)
-        
+
         # Display Geometric Tree
         tree = Tree(f"[bold yellow]{tubz_path}[/bold yellow]")
-        
+
         for path in inspection["geometry"]:
             tree.add(f"[dim]{path}[/dim]")
-            
+
         console.print(tree)
 
         # Display Hypervector Geometry statistics
@@ -85,14 +85,14 @@ def view_tubz(
             negatives = sum(1 for x in h_vec if x < 0)
             # Create a string representation of the first 32 dimensions (+ and - signs)
             visual_slice = "".join("+" if val > 0 else "-" for val in h_vec[:64])
-            
+
             hv_summary = (
                 f"[bold cyan]Dimensions:[/bold cyan] {len(h_vec)}\n"
                 f"[bold cyan]Superposition Distribution:[/bold cyan] {positives} (+1), {negatives} (-1)\n"
                 f"[bold cyan]Vector Fingerprint (first 64d):[/bold cyan] [yellow]{visual_slice}[/yellow]..."
             )
             console.print(Panel(hv_summary, title="Hyperdimensional Sequence Vector (TUBz Geometry)", border_style="cyan"))
-        
+
     except Exception as e:
         console.print(f"[bold red]Introspection Fault:[/bold red] {str(e)}")
         raise typer.Exit(code=1)

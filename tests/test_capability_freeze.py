@@ -4,19 +4,24 @@ Deterministic: no time, no randomness, no network. Every assertion is a
 pure function of registry state + requirement.
 """
 from __future__ import annotations
+
 import pytest
+
 from mini_concierge.forge import create_default_forge
-from mini_concierge.forge.types import (
-    CapabilityState, CapabilityRecord, CapabilityRequirement,
-    ResolutionStatus, StateTransition,
-)
-from mini_concierge.forge.adapter_contract import ForgeAdapter, AdapterCapabilityRegistry
+from mini_concierge.forge.adapter_contract import AdapterCapabilityRegistry, ForgeAdapter
 from mini_concierge.forge.capability import (
-    CapabilityRegistry, CapabilityResolver, CapabilityStateError,
-    apply_capability_freeze, CAPABILITY_SEED,
+    CapabilityRegistry,
+    CapabilityResolver,
+    CapabilityStateError,
+    apply_capability_freeze,
 )
-from mini_concierge.forge.types import AdapterCapability
 from mini_concierge.forge.hash_utils import canonical_hash
+from mini_concierge.forge.types import (
+    AdapterCapability,
+    CapabilityRequirement,
+    CapabilityState,
+    ResolutionStatus,
+)
 
 
 def _forge():

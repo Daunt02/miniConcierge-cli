@@ -10,8 +10,6 @@ import hashlib
 import json
 import platform
 import sys
-import time
-from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -47,7 +45,7 @@ class EnvironmentFingerprint(BaseModel):
     timezone: str = "UTC"
 
     @classmethod
-    def capture(cls, lib_hashes: list[str] | None = None) -> "EnvironmentFingerprint":
+    def capture(cls, lib_hashes: list[str] | None = None) -> EnvironmentFingerprint:
         """Build a fingerprint from the current runtime in a deterministic order."""
         py_ver = (
             f"python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
@@ -67,6 +65,6 @@ class EnvironmentFingerprint(BaseModel):
 
 def hash_library(name: str, version: str) -> str:
     """Deterministically hash a library name + version into a lib hash entry."""
-    raw = f"{name}=={version}".encode("utf-8")
+    raw = f"{name}=={version}".encode()
     return hashlib.sha256(raw).hexdigest()
 

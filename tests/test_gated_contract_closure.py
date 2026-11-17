@@ -34,7 +34,6 @@ the regression battery.
 from __future__ import annotations
 
 import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -46,15 +45,11 @@ from mini_concierge.cli.core.crypto import (
     verify_payload,
 )
 from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
-from mini_concierge.cli.core.execution_surfaces import (
-    make_governed_muse_executor,
-)
 from mini_concierge.cli.core.governance_verify import (
     DECISION_FIELD_ORDER,
     canonical_decision_bytes,
     fingerprint_of_pem,
 )
-from mini_concierge.cli.core.orchestrator import ExecutorAgent
 from mini_concierge.muse_adapter import (
     CapabilityCheck,
     build_request,

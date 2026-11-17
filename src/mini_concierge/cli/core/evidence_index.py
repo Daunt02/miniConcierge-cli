@@ -11,8 +11,9 @@ so that a rebuild from the EventLog can reconstruct the index exactly.
 from __future__ import annotations
 
 import bisect
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -112,7 +113,7 @@ class EvidenceIndex:
         ]
 
     @classmethod
-    def from_dicts(cls, rows: List[Dict[str, Any]]) -> "EvidenceIndex":
+    def from_dicts(cls, rows: List[Dict[str, Any]]) -> EvidenceIndex:
         """Rebuild an index from serialized dicts (deterministic replay)."""
         idx = cls()
         for row in rows:

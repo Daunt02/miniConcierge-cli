@@ -827,7 +827,7 @@ def reconstruction_summary(report: Dict[str, Any]) -> str:
         lines.append(f"  authority   {len(slot['authority_decisions'])} decisions")
         lines.append(f"  safety      {len(slot['safety_events'])} events")
         lines.append(f"  integrity   {len(slot['integrity_events'])} events")
-        lines.append(f"  event mix   " + ", ".join(f"{k}×{v}" for k, v in sorted(types.items())))
+        lines.append("  event mix   " + ", ".join(f"{k}×{v}" for k, v in sorted(types.items())))
     if report["reconstruction_gaps"]:
         lines.append("")
         lines.append("GAPS")

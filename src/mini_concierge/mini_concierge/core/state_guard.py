@@ -1,7 +1,9 @@
 """State Transition Guard enforcing allowed transitions in the runtime lifecycle."""
 from __future__ import annotations
+
 from enum import Enum
 from typing import Dict, Set
+
 
 class State(Enum):
     IntentReceived = "IntentReceived"
@@ -17,7 +19,7 @@ class State(Enum):
 
 class ExecutionStateGuard:
     """Explicit guard for state transition policies on the execution engine."""
-    
+
     ALLOWED_TRANSITIONS: Dict[State, Set[State]] = {
         State.IntentReceived: {State.CompilingDAG, State.Terminated},
         State.CompilingDAG: {State.DAGCompiled, State.Terminated},

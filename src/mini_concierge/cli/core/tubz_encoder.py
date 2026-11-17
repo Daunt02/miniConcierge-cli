@@ -5,11 +5,12 @@ from typing import List
 
 from mini_concierge.cli.core.prng import get_deterministic_bipolar_vector
 
+
 def get_base_vector(token: str, d: int = 1024, use_xorshift: bool = False) -> List[int]:
     """Generates a deterministic bipolar base hypervector for a token."""
     if use_xorshift:
         return get_deterministic_bipolar_vector(token, d=d)
-        
+
     sha = hashlib.sha256(token.encode('utf-8')).digest()
     seed_val = int.from_bytes(sha, byteorder='big')
     # Use a local Random instance to preserve determinism
@@ -57,11 +58,11 @@ def encode_text(text: str, n: int = 3, d: int = 1024) -> List[int]:
     words = re.findall(r'\b\w+\b', text.lower())
     if not words:
         return [0] * d
-        
+
     # If the text is shorter than n, pad it with the last word
     while len(words) < n:
         words.append(words[-1] if words else "pad")
-        
+
     n_gram_vectors = []
     for i in range(len(words) - n + 1):
         window = words[i : i + n]
@@ -74,5 +75,5 @@ def encode_text(text: str, n: int = 3, d: int = 1024) -> List[int]:
             permuted_vec = permute(word_vec, shift)
             seq_vec = bind(seq_vec, permuted_vec)
         n_gram_vectors.append(seq_vec)
-        
+
     return bundle(n_gram_vectors)

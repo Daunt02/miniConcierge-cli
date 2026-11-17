@@ -5,7 +5,8 @@ import datetime as dt
 import json
 import pathlib
 import sys
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from rich.console import Console
 from rich.table import Table
@@ -26,16 +27,16 @@ def log_event(event_type: str, payload: Mapping[str, Any] | None = None) -> None
     """
     import uuid
     timestamp = dt.datetime.now(dt.timezone.utc).isoformat()
-    
+
     payload_dict = dict(payload or {})
-    
+
     # 1. Propagate or generate traceId and spanId (Item 13)
     trace_id = payload_dict.get("traceId") or str(uuid.uuid4())
     span_id = payload_dict.get("spanId") or str(uuid.uuid4())[:16]
-    
+
     payload_dict["traceId"] = trace_id
     payload_dict["spanId"] = span_id
-    
+
     # 2. Add Provenance tag (Item 15)
     # E = Evidence (State validation/Execution traces/Integrity check)
     # I = Intent (DAG planning/normalization)
@@ -45,7 +46,7 @@ def log_event(event_type: str, payload: Mapping[str, Any] | None = None) -> None
         prov = "I"
     elif "perf" in event_type.lower() or "warn" in event_type.lower() or "health" in event_type.lower():
         prov = "H"
-        
+
     entry = {
         "timestamp": timestamp,
         "event_type": event_type,

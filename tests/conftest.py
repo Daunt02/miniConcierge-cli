@@ -8,12 +8,9 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 import typer.testing
-
-
 
 # ---------------------------------------------------------------------------
 # Core fixtures
@@ -32,11 +29,11 @@ def tmp_ledger_dir(tmp_path, monkeypatch):
     ledger.mkdir(parents=True)
 
     # Patch all engine modules that own a LEDGER_DIR variable
-    import mini_concierge.cli.core.hvm_engine as hvm_mod
-    import mini_concierge.cli.core.rewind_engine as rewind_mod
-    import mini_concierge.cli.core.matrix_engine as matrix_mod
-    import mini_concierge.cli.core.worker_engine as worker_mod
     import mini_concierge.cli.core.civ_engine as civ_mod
+    import mini_concierge.cli.core.hvm_engine as hvm_mod
+    import mini_concierge.cli.core.matrix_engine as matrix_mod
+    import mini_concierge.cli.core.rewind_engine as rewind_mod
+    import mini_concierge.cli.core.worker_engine as worker_mod
 
     monkeypatch.setattr(hvm_mod, "LEDGER_DIR", ledger)
     monkeypatch.setattr(rewind_mod, "LEDGER_DIR", ledger)
@@ -45,11 +42,11 @@ def tmp_ledger_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(civ_mod, "LEDGER_DIR", ledger)
 
     try:
-        import mini_concierge.cli.core.hvm_engine as mc_hvm_mod
-        import mini_concierge.cli.core.rewind_engine as mc_rewind_mod
-        import mini_concierge.cli.core.matrix_engine as mc_matrix_mod
-        import mini_concierge.cli.core.worker_engine as mc_worker_mod
         import mini_concierge.cli.core.civ_engine as mc_civ_mod
+        import mini_concierge.cli.core.hvm_engine as mc_hvm_mod
+        import mini_concierge.cli.core.matrix_engine as mc_matrix_mod
+        import mini_concierge.cli.core.rewind_engine as mc_rewind_mod
+        import mini_concierge.cli.core.worker_engine as mc_worker_mod
 
         monkeypatch.setattr(mc_hvm_mod, "LEDGER_DIR", ledger)
         monkeypatch.setattr(mc_rewind_mod, "LEDGER_DIR", ledger)
@@ -72,15 +69,15 @@ def dummy_toml(tmp_path, monkeypatch):
     toml_file = tmp_path / "miniconcierge.toml"
     toml_file.write_text("[worker_pool]\nmax_workers = 4\n", encoding="utf-8")
 
-    import mini_concierge.cli.core.worker_engine as worker_mod
     import mini_concierge.cli.core.matrix_engine as matrix_mod
+    import mini_concierge.cli.core.worker_engine as worker_mod
 
     monkeypatch.setattr(worker_mod, "CONFIG_PATH", toml_file)
     monkeypatch.setattr(matrix_mod, "CONFIG_PATH", toml_file)
 
     try:
-        import mini_concierge.cli.core.worker_engine as mc_worker_mod
         import mini_concierge.cli.core.matrix_engine as mc_matrix_mod
+        import mini_concierge.cli.core.worker_engine as mc_worker_mod
 
         monkeypatch.setattr(mc_worker_mod, "CONFIG_PATH", toml_file)
         monkeypatch.setattr(mc_matrix_mod, "CONFIG_PATH", toml_file)
@@ -152,7 +149,6 @@ def setup_keystore(tmp_path, monkeypatch):
     Ensure each test runs with a temporary keystore, registered key,
     and a clean process environment, to avoid modifying developer files or environment leakage.
     """
-    import os
     for k in list(os.environ.keys()):
         if k.startswith("MINICONCIERGE_") or k.startswith("MINICONCIERE_"):
             monkeypatch.delenv(k, raising=False)
@@ -161,7 +157,7 @@ def setup_keystore(tmp_path, monkeypatch):
     keystore_dir = tmp_path / ".miniconcierge" / "keys"
     keystore_file = tmp_path / ".miniconcierge" / "keys.json"
     keystore_dir.mkdir(parents=True, exist_ok=True)
-    
+
     # Patch crypto module
     import mini_concierge.cli.core.crypto as crypto_mod
     monkeypatch.setattr(crypto_mod, "KEYSTORE_DIR", keystore_dir)
@@ -173,7 +169,7 @@ def setup_keystore(tmp_path, monkeypatch):
         monkeypatch.setattr(mc_crypto_mod, "KEYSTORE_FILE", keystore_file)
     except ImportError:
         pass
-    
+
     # Patch key_lifecycle module (new versioned key API)
     import mini_concierge.cli.core.key_lifecycle as kl_mod
     monkeypatch.setattr(kl_mod, "KEYSTORE_DIR", keystore_dir)
@@ -185,7 +181,7 @@ def setup_keystore(tmp_path, monkeypatch):
         monkeypatch.setattr(mc_kl_mod, "KEYSTORE_REGISTRY_FILE", keystore_file)
     except ImportError:
         pass
-    
+
     # Use new versioned key API
     from mini_concierge.cli.core.crypto import generate_keypair
     from mini_concierge.cli.core.key_lifecycle import (

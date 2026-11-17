@@ -1,19 +1,19 @@
-import typer
 import json
+
+import typer
 from rich.console import Console
-from rich.panel import Panel
 from rich.json import JSON
+from rich.panel import Panel
 from rich.table import Table
 
 from mini_concierge.cli.core.alpomega import (
-    IntentParser,
-    CheckpointGate,
-    DigestCapsule,
+    ALPOmegaInterpreter,
     ALPOmegaLexer,
     ALPOmegaParser,
-    ALPOmegaInterpreter
+    CheckpointGate,
+    DigestCapsule,
+    IntentParser,
 )
-
 from mini_concierge.cli.core.cab_driver import CabDriverEducator
 from mini_concierge.sentinel.chat_stream import SentinelChatStream
 
@@ -46,15 +46,15 @@ def civ_chat(
             # The local miniSLM provider exposes no token usage → recorded as "unknown".
             stream.record_usage(slm_res)
             console.print("[bold green]✔ miniSLM Intent Classification Validation: APPROVED[/bold green]")
-        
+
         # 1. Parse Intent / Script into DAG & Policies
         with console.status("[bold yellow]ALPOmega: Parsing intent into DAG nodes...[/bold yellow]"):
             interpreter = ALPOmegaInterpreter()
             eval_res = interpreter.evaluate(intent)
-            
+
             parser = IntentParser()
             dag_nodes = parser.parse_intent(intent)
-            
+
             if eval_res["nodes"]:
                 # Merge AST evaluated nodes with intent parser nodes
                 for n in eval_res["nodes"]:
@@ -68,13 +68,13 @@ def civ_chat(
             report = CheckpointGate.run_gates(dag_nodes, policies=eval_res.get("policies"))
 
         stream.transition("GOVERN", detail=f"C0-C4 gates: {report.get('overall_status', 'unknown')}")
-            
+
         # 2.1 Print ΩΣ-CIV Calculus Mathematical Trace
         if "convergence_history" in report:
             history = report["convergence_history"]
             coherence = report["final_coherence"]
             tau = 0.55
-            
+
             trace_table = Table(
                 title="[bold #A5D6A7]ΩΣ-CIV Calculus Banach Fixed-Point Convergence Trace[/bold #A5D6A7]",
                 show_header=True,
@@ -83,10 +83,10 @@ def civ_chat(
             trace_table.add_column("Iteration (t)", style="cyan")
             trace_table.add_column("Contraction Operator (α)", style="green")
             trace_table.add_column("Convergence Delta (||v_{t+1} - v_t||)", style="magenta")
-            
+
             for t_idx, delta in enumerate(history):
                 trace_table.add_row(f"{t_idx + 1}", "0.60", f"{delta:.8f}")
-                
+
             console.print()
             console.print(Panel(
                 trace_table,
@@ -94,7 +94,7 @@ def civ_chat(
                 border_style="green",
                 expand=False
             ))
-            
+
             # Print Coherence results
             coherence_style = "bold green" if coherence >= tau else "bold red"
             boundary_symbol = "✔" if coherence >= tau else "✖"
@@ -104,17 +104,17 @@ def civ_chat(
         if report["overall_status"] != "APPROVED":
             console.print(f"[bold red]✖ PLAN REJECTED BY GOVERNANCE GATES:[/bold red] {report['overall_status']}")
             raise typer.Exit(code=1)
-            
+
         # 3. Seal into DIGESTCAPSULE
         with console.status("[bold yellow]ALPOmega: Sealing DIGESTCAPSULE with E/I/H Provenance...[/bold yellow]"):
             capsule_short = DigestCapsule.create_short(intent, dag_nodes)
             capsule = DigestCapsule.create_long(intent, dag_nodes, report)
 
         stream.transition("VERIFY", detail=f"DIGESTCAPSULE sealed ({capsule_short.get('capsule_id', '?')})")
-            
+
         # 4. Output Immutable Capsule
         console.print("[bold green]✔ Schema-Valid DAG Plan Generated & Sealed.[/bold green]")
-        
+
         console.print(Panel(JSON(json.dumps(capsule_short, indent=2)), title="[bold cyan]DIGESTCAPSULE (Short Version)[/bold cyan]", border_style="cyan"))
         console.print(Panel(JSON(json.dumps(capsule, indent=2)), title="[bold cyan]DossierCapsule (Long Version)[/bold cyan]", border_style="cyan"))
 
@@ -126,7 +126,7 @@ def civ_chat(
             receipt=capsule_short.get("capsule_hash"),
         )
         console.print(f"[dim]{stream.usage_line()}[/dim]")
-        
+
     except Exception as e:
         console.print(f"[bold red]✖ ALPOmega Fault:[/bold red] {e}")
         raise typer.Exit(code=1)
@@ -176,10 +176,10 @@ def civ_eval(code: str = typer.Argument(..., help="ALPOmega DSL code or file pat
     try:
         import os
         if os.path.exists(code) and os.path.isfile(code):
-            with open(code, 'r', encoding='utf-8') as f:
+            with open(code, encoding='utf-8') as f:
                 code = f.read()
 
-        console.print(f"[bold cyan]Evaluating ALPOmega Code...[/bold cyan]")
+        console.print("[bold cyan]Evaluating ALPOmega Code...[/bold cyan]")
         interpreter = ALPOmegaInterpreter()
         res = interpreter.evaluate(code)
 

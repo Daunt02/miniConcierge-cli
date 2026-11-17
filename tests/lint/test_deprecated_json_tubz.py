@@ -2,10 +2,9 @@
 CI Lint test enforcing deprecation of inline JSON tubz fields in DAG manifests.
 """
 
-import os
 import glob
 import json
-import pytest
+import os
 
 
 def test_no_deprecated_json_tubz_in_manifests():
@@ -17,7 +16,7 @@ def test_no_deprecated_json_tubz_in_manifests():
         if ".pytest_cache" in filepath or ".venv" in filepath or "node_modules" in filepath:
             continue
         try:
-            with open(filepath, "r") as f:
+            with open(filepath) as f:
                 content = json.load(f)
                 if isinstance(content, dict) and "tubz" in content and isinstance(content["tubz"], dict):
                     violations.append(filepath)

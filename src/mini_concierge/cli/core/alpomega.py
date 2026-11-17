@@ -6,14 +6,14 @@ C0-C4 policy enforcement, and DAG transformation.
 """
 from __future__ import annotations
 
-import re
-import json
-import uuid
-import math
 import hashlib
-from enum import Enum, auto
+import json
+import math
+import re
+import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple, Union, Set
+from enum import Enum, auto
+from typing import Any, Dict, List, Optional
 
 # Attempt to import miniHDC Hypervector engine, fallback to lightweight inline vector math if unavailable
 try:
@@ -822,11 +822,11 @@ class CheckpointGate:
         }
 
         # Initialize Sentinel & SLM Translator
-        from mini_concierge.cli.core.sentinel_core import SentinelCore
         from mini_concierge.cli.core.mini_slm_translator import MiniSLMTranslator
-        
+        from mini_concierge.cli.core.sentinel_core import SentinelCore
+
         sentinel = SentinelCore()
-        
+
         # Check C0_Syntax
         if not dag_nodes:
             report["C0_Syntax"] = False
@@ -853,8 +853,8 @@ class CheckpointGate:
         # -------------------------------------------------------------------
         # ΩΣ-CIV Calculus: HDC Intent Vectors & Banach Contraction Fixed-Point Convergence
         # -------------------------------------------------------------------
-        import random
         import math
+        import random
 
         # 1. Initialize stable deterministic vectors from a hash of actions
         def generate_stable_vector(seed_str: str, dim: int = 100) -> List[float]:
@@ -877,18 +877,18 @@ class CheckpointGate:
         for vec in node_vectors:
             for idx in range(dim):
                 target_sum[idx] += vec[idx]
-        
+
         norm_t = math.sqrt(sum(x**2 for x in target_sum)) or 1.0
         target_vec = [x / norm_t for x in target_sum]
 
         # Initial state vector v_0 (genesis baseline)
         v_curr = generate_stable_vector("genesis_baseline", dim)
-        
+
         # Banach iteration parameters: alpha contraction weight
         alpha = 0.6
         convergence_history = []
         max_iters = 15
-        
+
         for iteration in range(max_iters):
             # Compute convex bundling/sum: Sum w_i * v_i
             # Equal weights for nodes in our simple calculus model
@@ -897,31 +897,31 @@ class CheckpointGate:
             for vec in node_vectors:
                 for idx in range(dim):
                     bundled[idx] += w * vec[idx]
-            
+
             # Normalize the aggregated bundled vector
             norm_b = math.sqrt(sum(x**2 for x in bundled)) or 1.0
             bundled_norm = [x / norm_b for x in bundled]
-            
+
             # Apply Banach contraction map: v_{t+1} = alpha * v_t + (1 - alpha) * bundled_norm
             v_next = []
             for idx in range(dim):
                 v_next.append(alpha * v_curr[idx] + (1.0 - alpha) * bundled_norm[idx])
-                
+
             # Normalize next state vector
             norm_n = math.sqrt(sum(x**2 for x in v_next)) or 1.0
             v_next = [x / norm_n for x in v_next]
-            
+
             # Compute Euclidean delta from previous iteration
             delta = math.sqrt(sum((v_next[idx] - v_curr[idx])**2 for idx in range(dim)))
             convergence_history.append(delta)
-            
+
             v_curr = v_next
             if delta < 1e-6:
                 break
 
         # Compute Coherence bound against target_vec: Cosine similarity
         coherence = sum(v_curr[idx] * target_vec[idx] for idx in range(dim))
-        
+
         report["convergence_history"] = convergence_history
         report["final_coherence"] = coherence
         report["fixed_point_vector"] = v_curr
@@ -939,14 +939,14 @@ class CheckpointGate:
         prev_vector = list(v_curr)
         for idx, node in enumerate(dag_nodes):
             action = node.get("action", "unknown")
-            
+
             # Generate a state-change potential using a mock next-state vector
             # Introduce transition spike if certain action names are encountered
             spike = 0.95 if "lock" in action or "hvm" in action else 0.1
             current_vector = [p + rng.gauss(spike, 0.05) for p in prev_vector]
             norm_c = math.sqrt(sum(x**2 for x in current_vector)) or 1.0
             current_vector = [x / norm_c for x in current_vector]
-            
+
             # Compute Kairos
             kairos_env = sentinel.compute_kairos("governance", f"gate_eval_{action}", current_vector, prev_vector)
             if kairos_env:
@@ -954,7 +954,7 @@ class CheckpointGate:
                 comment = MiniSLMTranslator.translate(kairos_env["payload"], "kairos")
                 kairos_env["payload"]["slm_comment"] = comment
                 report["telemetry"].append(kairos_env)
-                
+
             # Compute Inverse Artifact Check if baseline is configured
             # Assume expected lock release is required for any gate evaluation
             expected = f"{action}_release"
@@ -963,7 +963,7 @@ class CheckpointGate:
                 comment = MiniSLMTranslator.translate(artifact_env["payload"], "artifact")
                 artifact_env["payload"]["slm_comment"] = comment
                 report["telemetry"].append(artifact_env)
-                
+
             prev_vector = current_vector
 
         return report

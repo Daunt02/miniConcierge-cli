@@ -12,8 +12,9 @@ architecture-dependent jitter in ``exp``.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import List, Optional
 
 _DECIMAL_PLACES = 6
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+
 sys.stdout.reconfigure(encoding='utf-8')
 
 from typing import Optional
@@ -9,58 +10,52 @@ import typer
 from rich.console import Console
 
 import mini_concierge.cli.logging_cfg as logging_cfg
-from mini_concierge.cli.core.exceptions import ConfigError
 
 _VALID_LOG_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 # Import namespace commands
-from mini_concierge.cli.commands import pack
-from mini_concierge.cli.commands import run
-from mini_concierge.cli.commands import ledger
-from mini_concierge.cli.commands import civ
-from mini_concierge.cli.commands import execution
-from mini_concierge.cli.commands import worker
-from mini_concierge.cli.commands import minibuild
-from mini_concierge.cli.commands import matrix
-from mini_concierge.cli.commands import keygen
-from mini_concierge.cli.commands import dag
-from mini_concierge.cli.commands import vault
-from mini_concierge.cli.commands import audit
-from mini_concierge.cli.commands import docs_cmd
-from mini_concierge.cli.commands import system_cmd
+from mini_concierge.cli.commands import (
+    audit,
+    civ,
+    dag,
+    docs_cmd,
+    execution,
+    keygen,
+    ledger,
+    matrix,
+    minibuild,
+    pack,
+    run,
+    system_cmd,
+    vault,
+    worker,
+)
+
 try:
     from mini_concierge.cli.commands import hdc
 except ImportError:  # pragma: no cover
     hdc = None  # type: ignore[assignment]
     # hdc command unavailable; will be omitted from CLI
-from mini_concierge.cli.commands import slm
-from mini_concierge.cli.commands import sentinel
-from mini_concierge.cli.commands import portal
-from mini_concierge.cli.commands import minitest
-from mini_concierge.cli.commands import dossier
-from mini_concierge.cli.commands import cab
-from mini_concierge.cli.commands import tubz_cmd
-from mini_concierge.cli.commands import forge
-from mini_concierge.cli.commands import intake_v2
+import click
+from typer.core import TyperGroup
+
+from mini_concierge.cli.commands import cab, dossier, forge, intake_v2, minitest, portal, sentinel, slm, tubz_cmd
 from mini_concierge.cli.commands import mission as mission_cmd
 from mini_concierge.cli.commands import revenue as revenue_cmd
 from mini_concierge.cli.commands import tokens as tokens_cmd
 
-
-
-import click
-from typer.core import TyperGroup
 
 class CategorizedGroup(TyperGroup):
     def format_help(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
         from rich.console import Console
         from rich.panel import Panel
         from rich.table import Table
+
         from mini_concierge.cli.core.cab_driver import CabDriverEducator
 
         console = Console()
         console.print()
-        
+
         # Display the CabDriver Educator Panel
         console.print(CabDriverEducator.generate_guidance_panel("CLI Help Invitation"))
         console.print()

@@ -44,7 +44,7 @@ def deterministic_retry_delay(seed: int, attempt: int) -> float:
     Schedule is a pure function of seed + attempt, guaranteeing reproducible
     retry timing across replays.
     """
-    raw = f"{seed}:{attempt}".encode("utf-8")
+    raw = f"{seed}:{attempt}".encode()
     digest = hashlib.sha256(raw).hexdigest()
     # Map digest bytes to a stable float in [0.1, 2.0].
     base = int(digest[:8], 16) / float(0xFFFFFFFF)

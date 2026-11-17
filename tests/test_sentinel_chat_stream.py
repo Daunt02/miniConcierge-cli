@@ -5,9 +5,9 @@ Covers: forward-only stage order, event emission through the existing
 telemetry sink, honest token-usage reporting ("unknown", never estimated),
 bounded payloads, non-blocking behavior, and the `civ chat` integration.
 """
-import pytest
 from typer.testing import CliRunner
 
+from mini_concierge.cli.main import app
 from mini_concierge.sentinel.chat_stream import (
     EVENT_TYPE,
     STAGES,
@@ -15,7 +15,6 @@ from mini_concierge.sentinel.chat_stream import (
     SentinelChatStream,
     extract_usage,
 )
-from mini_concierge.cli.main import app
 
 runner = CliRunner()
 

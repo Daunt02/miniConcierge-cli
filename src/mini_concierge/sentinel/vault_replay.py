@@ -10,7 +10,7 @@ Features implemented:
 import hashlib
 import json
 import os
-from typing import Dict, Any, List, Optional, Callable
+from typing import Any, Callable, Dict
 
 
 class AppendOnlyVaultLedger:
@@ -28,16 +28,16 @@ class AppendOnlyVaultLedger:
     def get_last_hash(self) -> str:
         if not os.path.exists(self.ledger_file_path) or os.path.getsize(self.ledger_file_path) == 0:
             return "0000000000000000000000000000000000000000000000000000000000000000"
-        
+
         last_line = ""
-        with open(self.ledger_file_path, "r", encoding="utf-8") as f:
+        with open(self.ledger_file_path, encoding="utf-8") as f:
             for line in f:
                 if line.strip():
                     last_line = line.strip()
-        
+
         if not last_line:
             return "0000000000000000000000000000000000000000000000000000000000000000"
-        
+
         try:
             data = json.loads(last_line)
             return data.get("record_hash", "")
@@ -49,7 +49,7 @@ class AppendOnlyVaultLedger:
         payload_bytes = json.dumps(receipt_data, sort_keys=True).encode('utf-8')
         payload_hash = hashlib.sha256(payload_bytes).hexdigest()
 
-        chain_input = f"{prev_hash}:{payload_hash}".encode('utf-8')
+        chain_input = f"{prev_hash}:{payload_hash}".encode()
         record_hash = hashlib.sha256(chain_input).hexdigest()
 
         entry = {
@@ -71,7 +71,7 @@ class AppendOnlyVaultLedger:
         count = 0
         expected_prev = "0000000000000000000000000000000000000000000000000000000000000000"
 
-        with open(self.ledger_file_path, "r", encoding="utf-8") as f:
+        with open(self.ledger_file_path, encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
                     continue

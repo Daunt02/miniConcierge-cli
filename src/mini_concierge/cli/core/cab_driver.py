@@ -3,13 +3,16 @@ CabDriver Contract Layer - Parses free-form portal name context into strict vali
 """
 from __future__ import annotations
 
-import re
-import json
 import hashlib
-from typing import List, Dict, Any, Optional
-from rich.panel import Panel
+import json
+import re
+from typing import Any, Dict, List
+
 from rich.markdown import Markdown
+from rich.panel import Panel
+
 from mini_concierge.cli.core.hdc import ChronologicalLedger
+
 
 class PortalConfig:
     def __init__(

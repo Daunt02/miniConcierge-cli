@@ -1,7 +1,7 @@
 use crate::manifest::{Manifest, Node};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct ExecutionTrace {
@@ -16,8 +16,6 @@ pub struct ExecutionTrace {
 pub struct TraceEntry {
     pub node_id: String,
     pub node_type: String,
-    #[serde(skip_serializing)]
-    pub timestamp: DateTime<Utc>,
     pub input_snapshot: String,
     pub output_snapshot: String,
     pub correlation_id: String,
@@ -71,7 +69,6 @@ pub fn execute_manifest(
 
         for node_id in current_batch {
             let node = node_map.get(&node_id).unwrap();
-            let timestamp = Utc::now();
 
             let (input, output) = match node {
                 Node::Prompt { text, .. } => {
@@ -104,7 +101,6 @@ pub fn execute_manifest(
                     Node::Dig { .. } => "dig".to_string(),
                     Node::Emit { .. } => "emit".to_string(),
                 },
-                timestamp,
                 input_snapshot: redacted_input,
                 output_snapshot: redacted_output,
                 correlation_id: correlation_id.to_string(),

@@ -6,10 +6,11 @@ Uses the standard library `tomllib` (Python 3.11+) and Pydantic for validation
 from __future__ import annotations
 
 import pathlib
-import tomllib
 from typing import Any, Dict
 
-from pydantic import BaseModel, Field, ValidationError
+import tomllib
+from pydantic import BaseModel, Field
+
 
 # ----------------------------------------------------------------------
 # Configuration model – extend as needed

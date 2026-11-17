@@ -43,13 +43,13 @@ import os
 import platform
 import socket
 import uuid
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-
 
 # Protocol version for EventEnvelope schema versioning.
 EVENTLOG_PROTOCOL_VERSION = "v2"
@@ -110,7 +110,7 @@ class CanonicalEvent(BaseModel):
         return v
 
     @model_validator(mode='after')
-    def _validate_nondeterminism_reason(self) -> "CanonicalEvent":
+    def _validate_nondeterminism_reason(self) -> CanonicalEvent:
         """If deterministic=False, nondeterminism_reason must be present."""
         if not self.deterministic and not self.nondeterminism_reason:
             raise ValueError("nondeterminism_reason required when deterministic=False")
@@ -119,7 +119,7 @@ class CanonicalEvent(BaseModel):
         return self
 
     @model_validator(mode='after')
-    def _validate_payload_hash(self) -> "CanonicalEvent":
+    def _validate_payload_hash(self) -> CanonicalEvent:
         """Validate that payload_hash matches canonical_payload."""
         expected_hash = compute_canonical_hash(self.canonical_payload)
         if self.payload_hash != expected_hash:
@@ -480,7 +480,7 @@ class EventLogV2:
         return canonical_serialize(doc)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], name: str = "default") -> "EventLogV2":
+    def from_dict(cls, data: dict[str, Any], name: str = "default") -> EventLogV2:
         """Rebuild EventLog from persisted dict, verifying order.
 
         Args:
@@ -516,7 +516,7 @@ class EventLogV2:
         p.write_text(self.to_json(), encoding="utf-8")
 
     @classmethod
-    def load(cls, path: str | Path) -> "EventLogV2":
+    def load(cls, path: str | Path) -> EventLogV2:
         """Load EventLog from file.
 
         Args:

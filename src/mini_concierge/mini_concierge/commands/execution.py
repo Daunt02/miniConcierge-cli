@@ -11,12 +11,12 @@ execution_app = typer.Typer(help="Manage sandboxed intent generation and trace a
 def sandbox(intent: str = typer.Argument(..., help="The intent to execute")) -> None:
     """Execute intent inside an isolated sandbox subprocess."""
     console.print(f"[magenta]Executing intent in sandbox: {intent}[/magenta]")
-    
+
     from mini_concierge.core.orchestrator import Orchestrator
-    
+
     orch = Orchestrator()
     result = orch.run_intent(intent)
-    
+
     if result.get("metadata", {}).get("status") == "success":
         console.print(f"[bold green]Sandboxed Execution Complete![/bold green] Generated capsule: {result.get('capsule')}")
     else:
@@ -27,26 +27,26 @@ def sandbox(intent: str = typer.Argument(..., help="The intent to execute")) -> 
 def audit_trail(run_id: str = typer.Argument(..., help="The execution run ID or Capsule file path")) -> None:
     """Retrieve trace and mathematically prove state integrity."""
     console.print(f"[magenta]Auditing trace for run: {run_id}[/magenta]")
+    import hashlib
     import json
     import os
-    import hashlib
-    
+
     if not os.path.exists(run_id):
         console.print(f"[red]Error: Could not find capsule {run_id}[/red]")
         return
-        
-    with open(run_id, "r", encoding="utf-8") as f:
+
+    with open(run_id, encoding="utf-8") as f:
         data = json.load(f)
-        
+
     original_digest = data.pop("digest", None)
     capsule_json = json.dumps(data, indent=2)
     computed_digest = hashlib.sha256(capsule_json.encode('utf-8')).hexdigest()
-    
+
     if original_digest == computed_digest:
         console.print(f"[bold green]Audit Passed![/bold green] Integrity verified (SHA-256: {computed_digest})")
         console.print(json.dumps(data.get("trace", []), indent=2))
     else:
-        console.print(f"[bold red]Audit Failed![/bold red] Capsule has been tampered with.")
+        console.print("[bold red]Audit Failed![/bold red] Capsule has been tampered with.")
         console.print(f"Expected: {original_digest}")
         console.print(f"Computed: {computed_digest}")
 
@@ -54,13 +54,11 @@ def audit_trail(run_id: str = typer.Argument(..., help="The execution run ID or 
 def rewind(run_id: str = typer.Argument(..., help="The execution run ID to rewind to")) -> None:
     """Synthesize AST recipe to deterministically rewind system state."""
     console.print(f"[magenta]Rewinding to state at run: {run_id}[/magenta]")
-    import os
-    import json
     from datetime import datetime, timezone
-    
+
     from mini_concierge.services.ledger import Ledger
     ledger = Ledger()
-    
+
     # Add WORM event
     ledger.append("TEMPORAL_REVERSION", {
         "target_run_id": run_id,

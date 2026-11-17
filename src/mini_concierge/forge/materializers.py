@@ -1,9 +1,12 @@
 """Concrete Forge adapters — FORGE-04..09"""
 from __future__ import annotations
+
 import json
+
 from .adapter_contract import ForgeAdapter
-from .types import AdapterCapability, ArtifactSpec, VerificationCheck
 from .hash_utils import canonical_hash, stable_stringify
+from .types import AdapterCapability, ArtifactSpec, VerificationCheck
+
 
 def _enc(s: str) -> bytes:
     return s.encode("utf-8")
@@ -205,13 +208,13 @@ class PngAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.png", version="2.0.0", schemaHash=canonical_hash("forge.graphics.png-2.0.0"), inputArtifacts=["RasterImage","VectorScene","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["png"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["png-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_png
+        from .raster import coerce_svg_bytes, encode_png, rasterize_svg
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)  # ForgeError RASTERIZER_MISSING: fail closed
         return encode_png(img)
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.png")
         return run_raster_checks("png", data, width=w, height=h,
@@ -229,13 +232,13 @@ class JpegAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.jpeg", version="2.0.0", schemaHash=canonical_hash("forge.graphics.jpeg-2.0.0"), inputArtifacts=["RasterImage","Texture"], outputArtifacts=["RasterImage"], supportedFormats=["jpeg","jpg"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["jpeg-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_jpeg, JPEG_QUALITY
+        from .raster import JPEG_QUALITY, coerce_svg_bytes, encode_jpeg, rasterize_svg
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)
         return encode_jpeg(img, quality=int(spec.config.get("jpeg_quality", JPEG_QUALITY)))
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.jpg")
         return run_raster_checks("jpeg", data, width=w, height=h, require_alpha=False,
@@ -252,13 +255,13 @@ class WebpAdapter(ForgeAdapter):
     """
     capability = AdapterCapability(adapterId="forge.graphics.webp", version="2.0.0", schemaHash=canonical_hash("forge.graphics.webp-2.0.0"), inputArtifacts=["RasterImage"], outputArtifacts=["RasterImage"], supportedFormats=["webp"], dependencies=[], runtimeDependencies=["cairosvg"], platformConstraints=[], determinism="deterministic", permissions=["read","write"], costClass="low", executionModes=["portable"], capabilities=["webp-generation","svg-rasterization"])
     async def materialize(self, spec, ctx):
-        from .raster import coerce_svg_bytes, rasterize_svg, encode_webp, WEBP_QUALITY
+        from .raster import WEBP_QUALITY, coerce_svg_bytes, encode_webp, rasterize_svg
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         svg = coerce_svg_bytes(spec, w, h)
         img = rasterize_svg(svg, w, h)
         return encode_webp(img, quality=int(spec.config.get("webp_quality", WEBP_QUALITY)))
     async def run_verification_checks(self, spec, data):
-        from .raster import run_raster_checks, DEFAULT_MAX_BYTES
+        from .raster import DEFAULT_MAX_BYTES, run_raster_checks
         w = int(spec.config.get("width", 256)); h = int(spec.config.get("height", 256))
         name = str(spec.config.get("name") or f"{spec.id}.webp")
         return run_raster_checks("webp", data, width=w, height=h,

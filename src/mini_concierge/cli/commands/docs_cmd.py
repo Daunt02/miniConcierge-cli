@@ -1,6 +1,7 @@
+from pathlib import Path
+
 import typer
 from rich.console import Console
-from pathlib import Path
 
 app = typer.Typer(help="Manage repository documentation builds and scheduling")
 console = Console()

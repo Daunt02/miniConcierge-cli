@@ -30,8 +30,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .adapter_contract import ForgeAdapter
-from .types import AdapterCapability, ArtifactSpec, VerificationCheck, ForgeError
 from .hash_utils import canonical_hash
+from .types import AdapterCapability, ArtifactSpec, ForgeError, VerificationCheck
 
 # ---------------------------------------------------------------------------
 # Constants

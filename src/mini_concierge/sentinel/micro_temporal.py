@@ -11,10 +11,9 @@ Features implemented:
 """
 
 import hashlib
-import json
 import math
-from dataclasses import dataclass, asdict
-from typing import List, Dict, Any, Optional
+from dataclasses import asdict, dataclass
+from typing import Any, Dict, List
 
 
 @dataclass(frozen=True)
@@ -36,7 +35,7 @@ class MicroMacroSealer:
     def compute_merkle_root(frame_hashes: List[str]) -> str:
         if not frame_hashes:
             return hashlib.sha256(b"EMPTY_FRAME_STREAM").hexdigest()
-        
+
         current_layer = [h.encode('utf-8') if isinstance(h, str) else h for h in frame_hashes]
         while len(current_layer) > 1:
             if len(current_layer) % 2 != 0:
@@ -46,16 +45,16 @@ class MicroMacroSealer:
                 combined = current_layer[i] + current_layer[i+1]
                 next_layer.append(hashlib.sha256(combined).digest())
             current_layer = next_layer
-        
+
         return current_layer[0].hex() if isinstance(current_layer[0], bytes) else current_layer[0]
 
     def seal_micro_to_macro(self, frame_hashes: List[str], macro_artifact_bytes: bytes) -> Dict[str, Any]:
         merkle_root = self.compute_merkle_root(frame_hashes)
         macro_hash = hashlib.sha256(macro_artifact_bytes).hexdigest()
-        
-        combined_payload = f"{merkle_root}:{macro_hash}".encode('utf-8')
+
+        combined_payload = f"{merkle_root}:{macro_hash}".encode()
         sealed_hash = hashlib.sha256(combined_payload).hexdigest()
-        
+
         return {
             "micro_merkle_root": merkle_root,
             "macro_artifact_hash": macro_hash,

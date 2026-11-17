@@ -5,8 +5,8 @@ Exposes load-tubz, tubz-lookup, list-tubz, and seal-tubz subcommands.
 
 from __future__ import annotations
 
-import json
 import base64
+import json
 import os
 import uuid
 from typing import Optional
@@ -15,7 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from miniHDC.tubz import write_tubz, read_tubz, MiniHDCStore, TubzHeader
+from miniHDC.tubz import MiniHDCStore, read_tubz, write_tubz
 
 app = typer.Typer(
     help="CabDriver Binary TUBz Asset Management (v2.36)",
@@ -53,7 +53,7 @@ def load_tubz(
     # Resolve UUID alias via index file if applicable
     if not os.path.exists(target_path) and os.path.exists(index_file):
         try:
-            with open(index_file, "r") as f:
+            with open(index_file) as f:
                 index_map = json.load(f)
                 if path_or_uuid in index_map:
                     target_path = index_map[path_or_uuid]

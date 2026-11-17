@@ -6,14 +6,15 @@ Covers: domain exceptions hierarchy and exit codes
 from __future__ import annotations
 
 from mini_concierge.cli.exceptions import (
-    MiniConciergeError,
     ConfigError,
-    LedgerError,
-    SandboxError,
-    VerificationError,
     DiagnosticError,
     IntegrityError,
+    LedgerError,
+    MiniConciergeError,
+    SandboxError,
+    VerificationError,
 )
+
 
 def test_exceptions_exit_codes():
     """Verify that domain exceptions yield the correct exit code mapping."""

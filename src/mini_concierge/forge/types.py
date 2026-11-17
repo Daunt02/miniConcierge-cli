@@ -1,8 +1,10 @@
 """Forge Canonical Artifact Model — FORGE-01"""
 from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, List, Optional
+
 
 class ArtifactCategory(str, Enum):
     data = "data"; document = "document"; raster = "raster"; vector = "vector"

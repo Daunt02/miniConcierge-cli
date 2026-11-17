@@ -4,9 +4,10 @@ Wraps key generation, sealing (encryption DEK wrapping), and signing via TPM 2.0
 Falls back to standard software cryptography (cryptography package) if TPM is unavailable.
 """
 
-import os
 import logging
-from typing import Tuple, Optional
+import os
+from typing import Optional, Tuple
+
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -28,7 +29,7 @@ class TPMWrapper:
     def __init__(self, use_tpm: bool = True):
         self.use_tpm = use_tpm and HAS_TPM
         self._tpm_ctx = None
-        
+
         if self.use_tpm:
             try:
                 # Attempt to initialize ESYS context
@@ -52,14 +53,14 @@ class TPMWrapper:
                 raise NotImplementedError("TSS direct hardware key generation requires active TPM daemon configuration.")
             except Exception as e:
                 logger.warning(f"TPM KeyGen failed: {e}. Using software fallback.")
-        
+
         # Software fallback: Ed25519 keypair
         private_key = ed25519.Ed25519PrivateKey.generate()
         public_key = private_key.public_key()
-        
+
         priv_bytes = private_key.private_bytes_raw()
         pub_bytes = public_key.public_bytes_raw()
-        
+
         return priv_bytes, pub_bytes
 
     def sign(self, private_key_bytes: bytes, data: bytes) -> bytes:
@@ -105,7 +106,7 @@ class TPMWrapper:
             master_key = payload[:32]
             nonce = payload[32:44]
             encrypted = payload[44:]
-            
+
             aesgcm = AESGCM(master_key)
             return aesgcm.decrypt(nonce, encrypted, None)
         else:

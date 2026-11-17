@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -33,7 +32,7 @@ class ModelConfig(BaseModel):
     provider_snapshot_hash: str = ""
 
     @model_validator(mode="after")
-    def _validate_determinism(self) -> "ModelConfig":
+    def _validate_determinism(self) -> ModelConfig:
         if abs(self.temperature - 0) > 1e-9:
             raise VerificationError(
                 f"ModelConfig.temperature must be 0 for determinism, got {self.temperature}."

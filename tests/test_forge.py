@@ -1,12 +1,15 @@
 """Forge canonical tests — FORGE-01..10 verification."""
 from __future__ import annotations
+
 import asyncio
-import json
+
 import pytest
+
 from mini_concierge.forge import create_default_forge
-from mini_concierge.forge.types import ArtifactSpec, ArtifactSource, ArtifactTarget, ArtifactDependency, DeliverableSpec
 from mini_concierge.forge.adapter_contract import build_execution_context, envelope_identity_hash
-from mini_concierge.forge.hash_utils import stable_stringify, canonical_hash, content_hash
+from mini_concierge.forge.hash_utils import canonical_hash, stable_stringify
+from mini_concierge.forge.types import ArtifactDependency, ArtifactSource, ArtifactSpec, ArtifactTarget, DeliverableSpec
+
 
 def _forge():
     return create_default_forge()

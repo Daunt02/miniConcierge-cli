@@ -11,12 +11,12 @@ alpomega_app = typer.Typer(help="ALPOmega runtime integration and execution.")
 def run(intent: str = typer.Argument(..., help="The intent to execute as an ALPOmega DAG")) -> None:
     """Run an ALPOmega DAG inside the runtime."""
     console.print(f"[bold blue]Starting ALPOmega runtime for intent: '{intent}'...[/bold blue]")
-    
+
     from mini_concierge.core.orchestrator import Orchestrator
-    
+
     orch = Orchestrator()
     result = orch.run_intent(intent)
-    
+
     if result.get("metadata", {}).get("status") == "success":
         console.print(f"[bold green]Success![/bold green] Sealed capsule generated at: {result.get('capsule')}")
     else:

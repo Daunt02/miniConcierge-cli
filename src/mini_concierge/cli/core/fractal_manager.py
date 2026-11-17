@@ -8,10 +8,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mini_concierge.cli.exceptions import IntegrityError, SandboxError
-from mini_concierge.cli.core.crypto import generate_geometry_hash, sign_payload, verify_payload
 from mini_concierge.cli.core.adapter_manifest import AdapterManifest
+from mini_concierge.cli.core.crypto import generate_geometry_hash, sign_payload, verify_payload
 from mini_concierge.cli.core.environment_fingerprint import EnvironmentFingerprint
+from mini_concierge.cli.exceptions import IntegrityError, SandboxError
 
 
 def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> dict[str, Any]:
@@ -26,14 +26,14 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
         if filepath.is_file():
             try:
                 # Read text files only
-                with open(filepath, 'r', encoding='utf-8') as f:
+                with open(filepath, encoding='utf-8') as f:
                     combined_text += f.read() + "\n"
             except Exception:
                 pass
-                
+
     from mini_concierge.cli.core.tubz_encoder import encode_text
     doc_vec = encode_text(combined_text, n=3, d=1024)
-    
+
     # Compress 1024-dimension bipolar vector into 128 bytes (1 bit per dimension)
     v_bytes = bytearray()
     for i in range(0, 1024, 8):
@@ -43,7 +43,7 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
             bit = 1 if val == 1 else 0
             byte_val |= (bit << bit_idx)
         v_bytes.append(byte_val)
-        
+
     import hashlib
     v_hash = hashlib.sha256(v_bytes).hexdigest()
 
@@ -52,7 +52,7 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
     manifest_file = Path("minibuild_manifest.json")
     if manifest_file.exists():
         try:
-            with open(manifest_file, "r", encoding="utf-8") as f:
+            with open(manifest_file, encoding="utf-8") as f:
                 manifest_data = json.load(f)
                 if "sentinel" in manifest_data:
                     sentinel_config = manifest_data["sentinel"]
@@ -60,16 +60,16 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
             pass
 
     geo_hash = generate_geometry_hash(source_dir)
-    
+
     # ── Automatic Build DigestCapsule and Dossier Integration ──
-    from mini_concierge.cli.core.dag_ir import ExecutionDag, DagNode
+    from mini_concierge.cli.core.dag_ir import DagNode, ExecutionDag
     from mini_concierge.cli.core.digestcapsule import DossierCapsule
     from mini_concierge.cli.core.dossier import Dossier
-    
+
     node = DagNode(nodeId="build_node", type="SystemAction", action="minibuild:run")
     dag = ExecutionDag(dagId=f"DAG-BUILD-{version}", nodes=[node], edges=[])
     dag.intentHash = geo_hash
-    
+
     digest_capsule = DossierCapsule.produce(
         dag=dag,
         execution_trace_hash=v_hash,
@@ -77,7 +77,7 @@ def seal_worm_capsule(source_dir: str, output_tubz_path: str, version: str) -> d
         adapter_manifest=AdapterManifest.seal("minibuild.system", "1.0.0").model_dump(mode="json"),
         environment_fingerprint=EnvironmentFingerprint.capture().model_dump(mode="json")
     )
-    
+
     dossier_data = {
         "BaseCapsule": digest_capsule,
         "AnalysisEngineOutput": {

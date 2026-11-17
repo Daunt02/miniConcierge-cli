@@ -1,16 +1,26 @@
 """Universal Forge Adapter Contract — FORGE-02 (extended by P3: Artifact Contract)."""
 from __future__ import annotations
+
 import time
 from abc import ABC, abstractmethod
 from dataclasses import asdict
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Optional
+
+from .hash_utils import canonical_hash, content_hash, stable_stringify
 from .types import (
-    ArtifactSpec, ArtifactManifest, ArtifactVerification, VerificationCheck,
-    ArtifactReceipt, AdapterCapability, ForgeError, ArtifactEnvelope,
-    CapabilityState, ARTIFACT_ENVELOPE_CONTRACT_VERSION,
-    ENVELOPE_REQUIRED_FIELDS, ENVELOPE_EXTENSION_FIELDS,
+    ARTIFACT_ENVELOPE_CONTRACT_VERSION,
+    ENVELOPE_EXTENSION_FIELDS,
+    ENVELOPE_REQUIRED_FIELDS,
+    AdapterCapability,
+    ArtifactEnvelope,
+    ArtifactManifest,
+    ArtifactReceipt,
+    ArtifactSpec,
+    ArtifactVerification,
+    CapabilityState,
+    ForgeError,
+    VerificationCheck,
 )
-from .hash_utils import canonical_hash, stable_stringify, content_hash
 
 AdapterContext = Dict[str, Any]
 
@@ -170,7 +180,7 @@ def envelope_identity_hash(envelope: ArtifactEnvelope) -> str:
     return canonical_hash(data)
 
 
-def receipt_identity_hash(receipt: "ArtifactReceipt") -> str:
+def receipt_identity_hash(receipt: ArtifactReceipt) -> str:
     """Canonical identity hash of a receipt.
 
     Same determinism rule: the receipt's wall-clock timestamp and its
@@ -185,7 +195,7 @@ def receipt_identity_hash(receipt: "ArtifactReceipt") -> str:
     return canonical_hash(data)
 
 
-def describe_adapter(adapter: "ForgeAdapter") -> Dict[str, Any]:
+def describe_adapter(adapter: ForgeAdapter) -> Dict[str, Any]:
     """Describe stage of the contract: machine-readable adapter description."""
     cap = adapter.capability
     return {
@@ -203,7 +213,7 @@ def describe_adapter(adapter: "ForgeAdapter") -> Dict[str, Any]:
     }
 
 
-def check_contract_conformance(adapter: "ForgeAdapter") -> Dict[str, Any]:
+def check_contract_conformance(adapter: ForgeAdapter) -> Dict[str, Any]:
     """Machine-checkable Describe/Execute/Verify conformance (P3).
 
     Structural check: the adapter exposes every contract member with the
@@ -444,7 +454,7 @@ class AdapterCapabilityRegistry:
         return {"compatible": True}
     def hash(self): return canonical_hash(sorted([{"id": a.id, "v": a.version, "h": a.schema_hash} for a in self._adapters.values()], key=lambda x: x["id"]))
 
-def validate_adapter_capability(cap: AdapterCapability): 
+def validate_adapter_capability(cap: AdapterCapability):
     errors=[]
     if not cap.adapterId: errors.append("adapterId required")
     if not cap.version: errors.append("version required")

@@ -15,7 +15,7 @@ Hard rules:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
 
 # Muse-facing states. Distinct from the raw ExecutionStatus: capability

@@ -12,19 +12,17 @@ import os
 from datetime import datetime, timezone
 
 import pytest
-
 from cryptography.hazmat.primitives import serialization
 
+from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.cli.core.governance_verify import (
     canonical_decision_bytes,
     fingerprint_of_pem,
 )
-from mini_concierge.cli.core.crypto import generate_keypair
 from mini_concierge.muse_adapter import (
     AdapterInvocationError,
     CapabilityCheck,
     CapabilityExecutionError,
-    ExecutionStatus,
     MiniConciergeExecutionRequest,
     build_request,
     consume_verdict,

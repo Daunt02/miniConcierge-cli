@@ -5,9 +5,10 @@ import hashlib
 import json
 from typing import Any, Dict
 
+
 class IntakeV2:
     """Normalizes raw input into schema-valid execution plans (C0-C1)."""
-    
+
     def __init__(self, portal_name: str, intent: str):
         self.portal_name = portal_name
         self.intent = intent
@@ -44,11 +45,11 @@ class IntakeV2:
         """C1 Check: Build acyclic PlanGraph DAG based on intent."""
         # C0 Ingress Heuristic Check
         self.check_prompt_injection()
-        
+
         # Check C0 configuration before allowing scrape
         if "scrape" in self.intent.lower():
             self.assert_scrape_allowed()
-            
+
         nodes = []
         if self.config.get("ScrapeAllowed"):
             nodes.append({
@@ -66,7 +67,7 @@ class IntakeV2:
                 "task": "scrape:seal",
                 "depends_on": ["n2"]
             })
-            
+
         # Hard limits check
         if len(nodes) > 25:
             raise ValueError("C1 Policy Error: MaxNodes limit (25) exceeded.")
@@ -79,7 +80,7 @@ class IntakeV2:
             "nodes": nodes,
             "topology": "acyclic"
         }
-        
+
         # Emit Config and DAG Hashes
         config_hash = hashlib.sha256(json.dumps(self.config, sort_keys=True).encode()).hexdigest()
         dag_hash = hashlib.sha256(json.dumps(nodes, sort_keys=True).encode()).hexdigest()
@@ -116,7 +117,7 @@ class IntakeV2:
         while queue:
             curr = queue.pop(0)
             visited_count += 1
-            
+
             curr_depth = depth[curr]
             if curr_depth > 3:
                 raise ValueError(f"C1 Policy Error: MaxDepth limit (3) exceeded at node {curr}.")

@@ -4,23 +4,22 @@ and its integration into the config loader context.
 """
 from __future__ import annotations
 
-import os
 import json
-import pytest
-from pathlib import Path
 
+import pytest
+
+from mini_concierge.cli.core.config_loader import get_config_value, load_config
 from mini_concierge.cli.core.vault_encryption import (
+    decrypt_data,
     derive_key,
     encrypt_data,
-    decrypt_data,
-    init_vault_key,
+    get_credential,
     get_vault_key,
+    init_vault_key,
     load_vault,
     save_vault,
     set_credential,
-    get_credential,
 )
-from mini_concierge.cli.core.config_loader import load_config, get_config_value
 
 
 def test_key_derivation():
@@ -76,7 +75,7 @@ def test_vault_read_write(tmp_path):
     assert vault_file.exists()
     with pytest.raises(Exception):
         # Plain json parsing should fail
-        with open(vault_file, "r") as f:
+        with open(vault_file) as f:
             json.load(f)
 
     # Decrypted load

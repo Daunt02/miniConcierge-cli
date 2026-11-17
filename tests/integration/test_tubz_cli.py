@@ -2,14 +2,12 @@
 Integration tests for CabDriver binary TUBz subcommands.
 """
 
-import os
 import json
-import uuid
-import pytest
+
 from typer.testing import CliRunner
 
 from mini_concierge.cli.commands.tubz_cmd import app
-from miniHDC.tubz import write_tubz, MiniHDCStore, U64_PER_VECTOR
+from miniHDC.tubz import MiniHDCStore
 
 runner = CliRunner()
 
@@ -31,7 +29,7 @@ def test_cli_seal_and_load_flow(tmp_path):
     sealed_uuid = ref_data["uuid"]
     assert "payload_sha256" in ref_data
 
-    with open(env_file, "r") as f:
+    with open(env_file) as f:
         env_data = json.load(f)
         assert len(env_data["tubz_refs"]) == 1
         assert env_data["tubz_refs"][0]["uuid"] == sealed_uuid

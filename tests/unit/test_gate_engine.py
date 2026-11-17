@@ -3,9 +3,7 @@ tests/unit/test_gate_engine.py — Unit tests for the deontic gate compliance en
 """
 from __future__ import annotations
 
-import pytest
-
-from mini_concierge.cli.core.dag_ir import DagNode, DagEdge, ExecutionDag
+from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
 from mini_concierge.cli.core.gate_engine import (
     C0_intake,
     C1_integrity,

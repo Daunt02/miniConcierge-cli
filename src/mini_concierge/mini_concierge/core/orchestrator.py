@@ -7,9 +7,10 @@ class with stub methods that can be expanded later.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from mini_concierge.core.alpomega_engine import ALPOmegaEngine, Node, ValidationException
+
 
 class Orchestrator:
     """
@@ -32,14 +33,14 @@ class Orchestrator:
             from mini_concierge.core.intake import IntakeV2
             intake = IntakeV2(portal_name, intent)
             plan = intake.build_plan_graph()
-            
+
             # Map IntakeV2 plan to ALPOmega nodes
             nodes = [Node(**d) for d in plan.get("nodes", [])]
-            
+
             # C2 Validation and Execution (ALPOmega)
             capsule_path = self.engine.run_dag(nodes, expected_dag_hash=plan.get("dag_hash"))
             return {
-                "result": f"Executed via ALPOmega", 
+                "result": "Executed via ALPOmega",
                 "capsule": capsule_path,
                 "metadata": {"status": "success", "trace": self.engine.execution_trace}
             }

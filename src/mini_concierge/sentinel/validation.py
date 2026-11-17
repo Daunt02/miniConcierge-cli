@@ -9,8 +9,7 @@ Features implemented:
 """
 
 import hashlib
-import json
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 class MiniSLMVetoAuthority:
@@ -89,7 +88,7 @@ class SnapshotCitationAnchor:
         snapshot_hash = hashlib.sha256(snapshot_bytes).hexdigest()
         claim_hash = hashlib.sha256(claim_text.encode('utf-8')).hexdigest()
 
-        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode('utf-8')).hexdigest()
+        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode()).hexdigest()
 
         return {
             "claim_text": claim_text,

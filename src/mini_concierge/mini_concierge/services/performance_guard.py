@@ -3,11 +3,13 @@
 Monitors CPU/Memory levels and emits alerts if thresholds are breached.
 """
 from __future__ import annotations
-import os
-import sys
+
 import gc
-from typing import Dict, Any
+import sys
+from typing import Any, Dict
+
 from mini_concierge.utils import log_event
+
 
 class PerformanceGuard:
     """Resource diagnostics and alerting middleware."""
@@ -16,9 +18,8 @@ class PerformanceGuard:
     def measure_resource_usage() -> Dict[str, Any]:
         """Measure current memory usage in megabytes."""
         # Simple memory tracking using gc/system stats
-        import gc
         gc.collect()
-        
+
         # Approximate memory measurement
         mem_mb = 0.0
         try:
@@ -36,11 +37,11 @@ class PerformanceGuard:
             "memoryMb": round(mem_mb, 2),
             "gemmaLatencyMs": 420.0
         }
-        
+
         # Trigger warnings on high limits
         if metrics["cpuPct"] > 55.0:
             log_event("CLI_PERF_WARNING_CPU", metrics)
         if metrics["memoryMb"] > 800.0:
             log_event("CLI_PERF_WARNING_MEM", metrics)
-            
+
         return metrics

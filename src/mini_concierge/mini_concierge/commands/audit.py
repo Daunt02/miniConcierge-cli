@@ -11,27 +11,28 @@ audit_app = typer.Typer(help="Auditing and compliance reports.")
 def run_audit() -> None:
     """Run compliance checks (FSIS, EDFT, FLRT)."""
     console.print("[magenta]Running full governance audit...[/magenta]")
-    import os
     import json
+    import os
+
     from cryptography.hazmat.primitives import serialization
-    
+
     if not os.path.exists("miniHDC_vault"):
         console.print("[yellow]No miniHDC_vault folder found. Nothing to audit.[/yellow]")
         return
-        
+
     capsules = [f for f in os.listdir("miniHDC_vault") if f.endswith("_capsule.json")]
-    
+
     passed = 0
     failed = 0
     for c in capsules:
         c_path = os.path.join("miniHDC_vault", c)
-        with open(c_path, "r", encoding="utf-8") as f:
+        with open(c_path, encoding="utf-8") as f:
             capsule = json.load(f)
-            
+
         sig = capsule.get("signature")
         payload = capsule.copy()
         payload.pop("signature", None)
-        
+
         try:
             private_pem = load_private_key()
             if private_pem is None:
@@ -46,7 +47,7 @@ def run_audit() -> None:
         except Exception as e:
             console.print(f"  [red]FAIL[/red]: {c} failed verification: {e}")
             failed += 1
-            
+
     console.print(f"[bold green]Audit Summary: {passed} passed, {failed} failed.[/bold green]")
     if failed > 0:
         raise typer.Exit(code=1)
@@ -55,39 +56,39 @@ def run_audit() -> None:
 def zero_drift() -> None:
     """Scan WORM event sequence and guarantee mathematically bounded WORM state consistency."""
     console.print("[magenta]Running zero-drift integrity checks...[/magenta]")
-    import os
-    import json
     import hashlib
-    
+    import json
+    import os
+
     ledger_path = "miniHDC_vault/ledger.json"
     if not os.path.exists(ledger_path):
         console.print("[yellow]No WORM ledger found at miniHDC_vault/ledger.json. Zero-drift check skipped.[/yellow]")
         return
-        
-    with open(ledger_path, "r", encoding="utf-8") as f:
+
+    with open(ledger_path, encoding="utf-8") as f:
         ledger = json.load(f)
-        
+
     prev_hash = "0" * 64
     drift_detected = False
     for idx, record in enumerate(ledger):
         entry = record.get("entry")
         entry_hash = record.get("entry_hash")
         chain_hash = record.get("chain_hash")
-        
+
         computed_entry_hash = hashlib.sha256(json.dumps(entry, sort_keys=True).encode()).hexdigest()
         if computed_entry_hash != entry_hash:
             console.print(f"  [red]Drift Detected![/red] Record {idx} entry hash mismatch.")
             drift_detected = True
-            
+
         chain_hasher = hashlib.sha256()
         chain_hasher.update((prev_hash + entry_hash).encode())
         computed_chain_hash = chain_hasher.hexdigest()
         if computed_chain_hash != chain_hash:
             console.print(f"  [red]Drift Detected![/red] Record {idx} chain hash broken.")
             drift_detected = True
-            
+
         prev_hash = chain_hash
-        
+
     if drift_detected:
         console.print("[bold red]Zero-drift check failed! State sequence is corrupted.[/bold red]")
         raise typer.Exit(code=1)

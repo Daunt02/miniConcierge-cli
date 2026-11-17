@@ -8,7 +8,6 @@ buyer contact, no money movement.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 
 import pytest
@@ -17,7 +16,7 @@ from mini_concierge.cli.core import lifecycle as L
 from mini_concierge.cli.core import mission as M
 from mini_concierge.cli.core import revenue as R
 from mini_concierge.cli.core.crypto import generate_keypair, verify_payload
-from mini_concierge.cli.core.dag_ir import DagEdge, DagNode, ExecutionDag
+from mini_concierge.cli.core.dag_ir import DagNode, ExecutionDag
 from mini_concierge.cli.core.gate_engine import run_gate_sequence
 from mini_concierge.cli.core.mission_store import MissionStore
 
