@@ -1,3 +1,24 @@
+<!-- SUPERSESSION NOTICE — MINIHDC-HARDEN-002 / D6
+     To be prepended to docs/spec/dipf/03_minihdc_semantic_memory_spec.md
+     on a separately authorized application step. NOT applied by slice 002.
+     This file is the notice text only; it is not a repo edit. -->
+
+# SUPERSEDED — DO NOT CITE AS NORMATIVE
+
+**Status:** SUPERSEDED as a specification by MINIHDC-HARDEN-002 / D6
+(canonical: `docs/spec/dipf/03_dipf_minihdc_semantic_memory_spec.md`,
+DIPF-SPEC-VOL-03). Retained for history only.
+
+**Reason:** duplicate of the canonical semantic-memory specification, in
+v1.0.0-beta form. Contains withdrawn claims (blanket associativity /
+invertibility, two-vector majority, per-word rotation presented as the
+permutation operator) and unimplemented formats (proto3 persistence,
+HMAC signing) that contradict the implemented TUBZ v1 format and the
+D2-corrected mathematics. See `missions/MINIHDC-HARDEN-001/002/
+D6-SPEC-RECONCILIATION-NOTE.md` §4 for the full defect list (B1–B8).
+
+**Canonical source:** `docs/spec/dipf/03_dipf_minihdc_semantic_memory_spec.md`
+as amended by D2 (`D2-AMENDED-SPEC-VOL-03.md`, v1.1.0-draft).
 # 03_minihdc_semantic_memory_spec.md
 # miniHDC Semantic Memory Subsystem Specification
 # Version: 1.0.0‑beta

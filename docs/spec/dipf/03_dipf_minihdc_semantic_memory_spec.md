@@ -1,11 +1,12 @@
 # Canonical Specification: DigestCapsule / Dossier Intelligence Publication Framework (DIPF)
 ## Volume III: miniHDC Semantic Memory Subsystem Specification
 
-**Status:** Canonical Architecture Specification  
+**Status:** Amendment Draft — Not Sealed (amends v1.0.0 §2 only; v1.0.0 seal remains valid for v1.0.0 as filed)  
 **Domain:** miniSuite Intelligence Publication Layer / miniHDC Memory Subsystem  
 **Document ID:** DIPF-SPEC-VOL-03  
-**Version:** 1.0.0  
+**Version:** 1.1.0-draft  
 **Provenance Standard:** E/I/H Tagged (E = Empirical Evidence, I = Inference, H = Hypothesis)  
+**Amendment:** MINIHDC-HARDEN-002 / D2 (2026-11-20) — §2 replaced per `D2-CORRECTED-MATH-SPEC.md`. Unsealed draft; new seal computed at application time, never backdated.  
 
 ---
 
@@ -45,19 +46,19 @@ miniHDC relies on three primary algebraic operations to compose, bind, and seque
 ```
        OPERATOR                SYMBOL              MATHEMATICAL IMPLEMENTATION
 ┌───────────────────────┐   ┌───────────┐   ┌──────────────────────────────────────┐
-│  XOR Binding          │   │  A ⊗ B    │   │ Bitwise XOR (AVX-512 _mm512_xor_si512)│
+│  XOR Binding          │   │  A ⊗ B    │   │ Element-wise product (XNOR on packed bits)│
 └───────────────────────┘   └───────────┘   └──────────────────────────────────────┘
 ┌───────────────────────┐   ┌───────────┐   ┌──────────────────────────────────────┐
 │  Superposition        │   │  A ⊕ B    │   │ Bitwise Majority Vote (Odd N)        │
 └───────────────────────┘   └───────────┘   └──────────────────────────────────────┘
 ┌───────────────────────┐   ┌───────────┐   ┌──────────────────────────────────────┐
-│  Permutation          │   │   Π(A)    │   │ Cyclic Bit-Shift (Rotate Left 1 bit) │
+│  Permutation          │   │   Π(A)    │   │ Global circular left rotation by k bits (Π^k); per-word rotation is Π_word, a different operator │
 └───────────────────────┘   └───────────┘   └──────────────────────────────────────┘
 ```
 
 ### 2.1 XOR Binding ($\otimes$)
 - **Purpose:** Association of variable role and filler (e.g., `Entity ⊗ Subject`).
-- **Mathematical Property:** Symmetric ($A \otimes B = B \otimes A$), Self-Inverse ($A \otimes A = 0$), Preserves Hamming Distance ($\delta(A \otimes C, B \otimes C) = \delta(A, B)$).
+- **Mathematical Property:** Symmetric ($A \otimes B = B \otimes A$), Associative, Self-Inverse ($A \otimes A = +1$-vector, the identity), Invertible given either operand, Preserves Hamming Distance ($\delta(A \otimes C, B \otimes C) = \delta(A, B)$). Binding is the element-wise PRODUCT (XNOR on packed bits) under mapping M (bit 1 ↔ +1, bit 0 ↔ −1) — see D2 §1. The legacy reading 'bitwise XOR' is SUPERSEDED: under M, XOR-binding is the exact negation of product-binding (D4 falsifier F-XOR). The result of ⊗ is always a bipolar vector; the legacy '$A \otimes A = 0$' conflated the zero bit-vector of the F₂ presentation with a bipolar zero vector, which is not a member of {−1,+1}^D.
 
 ### 2.2 Superposition / Bundling ($\oplus$)
 - **Purpose:** Aggregation of multiple concepts into a single memory vector.
@@ -65,11 +66,11 @@ miniHDC relies on three primary algebraic operations to compose, bind, and seque
 
 $$\mathbf{S}_k = \text{sign}\left( \sum_{i=1}^N V_{i, k} \right)$$
 
-- If $N$ is even, a deterministic pseudo-random tie-breaker seed is applied based on `tenant_id`.
+- **N MUST be odd.** Even-N majority is FORBIDDEN (tie-rule proposal, D2 §6 — owner to rule at acceptance). The former tenant-seeded pseudo-random tie-breaker is WITHDRAWN: it couples a mathematical operator to tenancy and is not reproducible without the tenant context. ⊕ is NOT associative under nesting (D2 §2, falsifier F-NONASSOC); a single-level vote over a fixed set is commutative. ⊕ is NOT invertible (many-to-one; D2 §2, falsifier F-INVERT).
 
 ### 2.3 Permutation ($\Pi$)
 - **Purpose:** Encoding order, sequence, temporal progression, or causal hierarchy.
-- **Mathematical Property:** Cyclic shift operator $\Pi^k(V)$ shifts bit array $V$ by $k$ positions. Permutation produces orthogonal vectors: $\delta(V, \Pi^k(V)) \approx 0.5$ for $k \ne 0$.
+- **Mathematical Property:** Global circular left rotation: $\Pi^k(V)$ moves the bit at position $p$ to position $(p+k) \bmod 10240$ (packed-bit convention D1 §0). $\Pi$ is invertible ($\Pi^{-k}$ rotates right; $\Pi^{10240}$ is the identity). Near-orthogonality $\delta(V, \Pi^k(V)) \approx 0.5$ holds ONLY for V drawn uniformly at random (or isotropic), for fixed $k \not\equiv 0 \pmod{10240}$, with the §1.1 concentration bound. For arbitrary V there is no such guarantee (D2 §3, falsifier F-PERM). Per-word rotation is a different operator $\Pi_{word}$ and MUST NOT be substituted for $\Pi$ (D2 §3, falsifier F-ROT).
 
 ---
 
@@ -84,7 +85,7 @@ Where:
 - $\mathbf{C}_i \in \mathcal{H}$: Bound domain context category vector.
 - $\mathbf{T}_i \in \mathcal{H}$: Temporal epoch anchor vector permuted by discrete time step $t$.
 - $\mathbf{\Psi}(\text{Conf}_i) \in \mathcal{H}$: Thermometer-encoded confidence hypervector.
-- $[\cdot]_{\text{majority}}$: Thresholded majority voting superposition operator.
+- $[\cdot]_{\text{majority}}$: Thresholded majority voting superposition operator. M MUST be odd (D2 §2); an even M requires an explicit, provenance-recorded tie-breaking vector.
 
 ---
 
@@ -220,3 +221,15 @@ $$\text{SNR}(K) = \frac{D}{2 \sqrt{K}}$$
   }
 }
 ```
+
+---
+
+## Amendment Note (v1.1.0-draft, MINIHDC-HARDEN-002 / D2, 2026-11-20)
+
+This file amends v1.0.0 §2 only (operator definitions) and the §3 majority
+parity note. All other sections are unchanged from v1.0.0. The v1.0.0 seal
+(hash `c9a3e291048b7f11902a34b8c9d10e52187641c89012e345b128fa90128471e0`,
+DIPF §8) remains valid for v1.0.0 AS FILED. This draft is UNSEALED; a new
+seal is computed at application time, never backdated. Withdrawn text is
+shown as removals in `D2-SPEC-DIFF.diff` and retained verbatim in
+`D2-CORRECTED-MATH-SPEC.md` Appendix W — never silently deleted.
