@@ -30,6 +30,13 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
 
+    /// <summary>R5: the run/queue tables (this slice's own migration).</summary>
+    public DbSet<Run> Runs => Set<Run>();
+
+    public DbSet<RunStep> RunSteps => Set<RunStep>();
+
+    public DbSet<QueueItem> QueueItems => Set<QueueItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasSequence<long>("outbox_rows_sequence_seq");
@@ -234,6 +241,80 @@ public sealed class AppDbContext : DbContext
             entity.Property(e => e.CreatedAtUtc).HasColumnName("created_at_utc");
             entity.HasIndex(e => e.Sequence).IsUnique();
             entity.HasIndex(e => e.AggregateId);
+        });
+
+        modelBuilder.Entity<Run>(entity =>
+        {
+            entity.ToTable("runs");
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.Id).HasColumnName("id");
+            entity.Property(r => r.MissionId).HasColumnName("mission_id").IsRequired();
+            entity.Property(r => r.GrantId).HasColumnName("grant_id").IsRequired();
+            entity.Property(r => r.ReceiptId).HasColumnName("receipt_id").HasMaxLength(64);
+            entity.Property(r => r.Status).HasColumnName("status").IsRequired().HasMaxLength(32);
+            entity.Property(r => r.ExecutionKind)
+                .HasColumnName("execution_kind").IsRequired().HasMaxLength(16)
+                .HasDefaultValue("LIVE");
+            entity.Property(r => r.IdempotencyKey)
+                .HasColumnName("idempotency_key").IsRequired().HasMaxLength(512);
+            entity.Property(r => r.Attempt).HasColumnName("attempt").IsRequired();
+            entity.Property(r => r.StepIndex).HasColumnName("step_index").IsRequired();
+            entity.Property(r => r.Priority).HasColumnName("priority").IsRequired();
+            entity.Property(r => r.WorkerId).HasColumnName("worker_id").HasMaxLength(128);
+            entity.Property(r => r.ClaimLeaseExpiresAtUtc).HasColumnName("claim_lease_expires_at_utc");
+            entity.Property(r => r.FailureRecord).HasColumnName("failure_record").HasMaxLength(8000);
+            entity.Property(r => r.PartialOutputsJson).HasColumnName("partial_outputs").HasColumnType("jsonb");
+            entity.Property(r => r.GateDecisionsJson).HasColumnName("gate_decisions").HasColumnType("jsonb");
+            entity.Property(r => r.C4SealPending).HasColumnName("c4_seal_pending").IsRequired();
+            entity.Property(r => r.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.Property(r => r.StartedAtUtc).HasColumnName("started_at_utc");
+            entity.Property(r => r.CompletedAtUtc).HasColumnName("completed_at_utc");
+            // One row per idempotency key: a replay resolves to the
+            // existing run instead of executing twice (R5-AC3).
+            entity.HasIndex(r => r.IdempotencyKey).IsUnique();
+            entity.HasIndex(r => r.MissionId);
+            entity.HasIndex(r => r.Status);
+            entity.HasIndex(r => r.GrantId);
+        });
+
+        modelBuilder.Entity<RunStep>(entity =>
+        {
+            entity.ToTable("run_steps");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.Id).HasColumnName("id");
+            entity.Property(s => s.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(s => s.StepIndex).HasColumnName("step_index").IsRequired();
+            entity.Property(s => s.Name).HasColumnName("name").IsRequired().HasMaxLength(256);
+            entity.Property(s => s.Action).HasColumnName("action").IsRequired().HasMaxLength(32);
+            entity.Property(s => s.ActionInput).HasColumnName("action_input").HasMaxLength(8000);
+            entity.Property(s => s.Status).HasColumnName("status").IsRequired().HasMaxLength(32);
+            entity.Property(s => s.LogDigest).HasColumnName("log_digest").HasMaxLength(64);
+            entity.Property(s => s.ArtifactDigestsJson).HasColumnName("artifact_digests").HasColumnType("jsonb");
+            entity.Property(s => s.StartedAtUtc).HasColumnName("started_at_utc");
+            entity.Property(s => s.CompletedAtUtc).HasColumnName("completed_at_utc");
+            entity.Property(s => s.RetryCount).HasColumnName("retry_count").IsRequired();
+            entity.Property(s => s.FailureKind).HasColumnName("failure_kind").HasMaxLength(32);
+            entity.Property(s => s.FailureReason).HasColumnName("failure_reason").HasMaxLength(2000);
+            entity.HasIndex(s => s.RunId);
+            entity.HasIndex(s => new { s.RunId, s.StepIndex }).IsUnique();
+        });
+
+        modelBuilder.Entity<QueueItem>(entity =>
+        {
+            entity.ToTable("queue_items");
+            entity.HasKey(q => q.Id);
+            entity.Property(q => q.Id).HasColumnName("id");
+            entity.Property(q => q.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(q => q.MissionId).HasColumnName("mission_id").IsRequired();
+            entity.Property(q => q.GrantId).HasColumnName("grant_id").IsRequired();
+            entity.Property(q => q.Priority).HasColumnName("priority").IsRequired();
+            entity.Property(q => q.Eligibility).HasColumnName("eligibility").IsRequired();
+            entity.Property(q => q.EligibilityReason).HasColumnName("eligibility_reason").IsRequired().HasMaxLength(2000);
+            entity.Property(q => q.Position).HasColumnName("position").IsRequired();
+            entity.Property(q => q.EnqueuedAtUtc).HasColumnName("enqueued_at_utc");
+            entity.HasIndex(q => q.RunId);
+            entity.HasIndex(q => q.MissionId);
+            entity.HasIndex(q => new { q.Priority, q.EnqueuedAtUtc });
         });
     }
 }
