@@ -16,7 +16,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-from miniHDC.engine import Hypervector, HDCMemory
+from miniHDC.engine import Hypervector, HDCMemory, encoded_bytes_to_bipolar
 from miniSLM.encoder import SemanticEncoder
 
 log = logging.getLogger(__name__)
@@ -163,13 +163,21 @@ class SLMAdapter:
         if vector is not None:
             hv = Hypervector(vector)
         else:
+            # Explicit conversion (MINIHDC-HARDEN-003 / F-002-08): encoder
+            # bytes are HDC-ENCODED-BINARY and must NOT be passed to
+            # Hypervector() raw. The bipolar map (D3 R2) converts them to
+            # ±1.0 floats at the encoder dimension; the 240-zero pad (D3
+            # R1) is NOT applied — this memory is a 10,000-dim dense
+            # store, not the HDC-BIPOLAR-10240 profile (see D-003-2).
             raw_bytes = self.encoder.encode(prompt, seed=seed)
-            hv = Hypervector(raw_bytes)
+            hv = Hypervector(encoded_bytes_to_bipolar(raw_bytes))
 
         meta = metadata or {}
         if prompt is not None:
             meta["prompt"] = prompt
             meta["sourceHash"] = f"sha256:{hashlib.sha256(prompt.encode('utf-8')).hexdigest()}"
+            # D3 R6: a stored record produced by the conversion names it.
+            meta["conversion"] = "encoded-bytes-to-bipolar (D3 R2; zero-pad NOT applied — dense 10000-dim store)"
         meta["insertedAt"] = datetime.now(timezone.utc).isoformat()
 
         is_update = record_id in self.memory.records
@@ -207,8 +215,10 @@ class SLMAdapter:
         if query_vector is not None:
             hv = Hypervector(query_vector)
         else:
+            # Explicit conversion (MINIHDC-HARDEN-003 / F-002-08): see
+            # insert() — bipolar map (D3 R2), no zero-pad (dense store).
             raw_bytes = self.encoder.encode(prompt, seed=seed)
-            hv = Hypervector(raw_bytes)
+            hv = Hypervector(encoded_bytes_to_bipolar(raw_bytes))
 
 
         candidates = self.memory.query(hv, k=k*2, threshold=threshold)
