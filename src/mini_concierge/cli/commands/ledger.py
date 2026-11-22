@@ -1,4 +1,5 @@
 import json
+from typing import Optional
 
 import typer
 from rich.console import Console
@@ -63,18 +64,68 @@ def ledger_log():
         raise typer.Exit(code=1)
 
 @app.command("verify")
-def ledger_verify():
+def ledger_verify(
+    lineage: bool = typer.Option(False, "--lineage", help="Audit lineage: verify the chain and every evidence block's signature"),
+    record: Optional[str] = typer.Option(None, "--record", help="Verify one record's lineage (record id)"),
+    tenant: Optional[str] = typer.Option(None, "--tenant", help="Tenant scoping the --record check"),
+    ledger_path: Optional[str] = typer.Option(None, "--ledger-path", help="Ledger path (default .miniconcierge/hdc_ledger.json)"),
+):
     """
     Cryptographically verifies the entire HDC ledger chain to ensure immutability.
+    With --lineage, also verifies every evidence block's signature.
+    With --record, verifies one record's lineage instead.
     """
     try:
-        ledger = ChronologicalLedger()
+        ledger = ChronologicalLedger(ledger_path=ledger_path) if ledger_path else ChronologicalLedger()
+        if record is not None:
+            verdict = ledger.verify_lineage(record, tenant=tenant)
+            if verdict["lineage_verified"]:
+                console.print(f"[bold green][OK] Lineage verified for record '{record}' ({verdict['blocks_checked']} block(s) checked).[/bold green]")
+            else:
+                console.print(f"[bold red][ERROR] Lineage NOT verified for record '{record}': {verdict['failures']}[/bold red]")
+                raise typer.Exit(code=1)
+            return
+        if lineage:
+            with console.status("[bold yellow]Verifying chain and evidence signatures...[/bold yellow]"):
+                result = ledger.verify_evidence_signatures()
+            if result["verified"]:
+                console.print(f"[bold green][OK] Ledger integrity + lineage verified ({result['blocks_checked']} evidence block(s)). Zero tampering detected.[/bold green]")
+            else:
+                console.print(f"[bold red][ERROR] Lineage audit failed: {result['failures']}[/bold red]")
+                raise typer.Exit(code=1)
+            return
         with console.status("[bold yellow]Verifying cryptographic hash chain...[/bold yellow]"):
             ledger.verify_chain()
         console.print("[bold green][OK] Ledger integrity verified. Zero tampering detected.[/bold green]")
+    except typer.Exit:
+        raise
     except PermissionError as pe:
         console.print(f"[bold red][ERROR][/bold red] {pe}")
         raise typer.Exit(code=1)
+    except Exception as e:
+        console.print(f"[bold red][ERROR][/bold red] {e}")
+        raise typer.Exit(code=1)
+
+
+@app.command("lineage")
+def ledger_lineage(
+    record_id: str = typer.Argument(..., help="Record id whose lineage to re-check"),
+    tenant: Optional[str] = typer.Option(None, "--tenant", help="Tenant scoping the check"),
+    ledger_path: Optional[str] = typer.Option(None, "--ledger-path", help="Ledger path (default .miniconcierge/hdc_ledger.json)"),
+):
+    """
+    Re-check one record's lineage (design G2 verify_lineage): verify the
+    chain, then every block signature for the record, then any referenced
+    bundle's v2 signature. Prints the verdict as JSON — never silent trust.
+    """
+    try:
+        ledger = ChronologicalLedger(ledger_path=ledger_path) if ledger_path else ChronologicalLedger()
+        verdict = ledger.verify_lineage(record_id, tenant=tenant)
+        console.print(json.dumps({"record_id": record_id, **verdict}, indent=2))
+        if not verdict["lineage_verified"]:
+            raise typer.Exit(code=1)
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[bold red][ERROR][/bold red] {e}")
         raise typer.Exit(code=1)
@@ -116,13 +167,40 @@ def ledger_status():
 
 @app.command("proof")
 def ledger_proof(
-    target_id: str = typer.Argument(..., help="Block Index, Hash, or Capsule ID/Name to verify")
+    target_id: str = typer.Argument(None, help="Block Index, Hash, or Capsule ID/Name to verify"),
+    record: Optional[str] = typer.Option(None, "--record", help="Lineage mode: Merkle proofs for a record's blocks"),
+    ledger_path: Optional[str] = typer.Option(None, "--ledger-path", help="Ledger path (default .miniconcierge/hdc_ledger.json)"),
 ):
     """
     Generate and print a Merkle inclusion proof for the specified block.
+    With --record, prints a proof for each of the record's lineage blocks.
     """
     try:
-        ledger = ChronologicalLedger()
+        ledger = ChronologicalLedger(ledger_path=ledger_path) if ledger_path else ChronologicalLedger()
+        if record is not None:
+            chain = ledger._read_ledger()
+            blocks = [
+                b for b in chain
+                if b.get("metadata", {}).get("record_id") == record
+            ]
+            if not blocks:
+                console.print(f"[bold red][ERROR] No lineage blocks for record '{record}'.[/bold red]")
+                raise typer.Exit(code=1)
+            for block in blocks:
+                res = ledger.get_proof(str(block["block_index"]))
+                if not res:
+                    console.print(f"[bold red][ERROR] No proof for block {block['block_index']}.[/bold red]")
+                    raise typer.Exit(code=1)
+                root, proof = res
+                console.print(f"[bold cyan]Block {block['block_index']} ({block['event_type']}) — Merkle Root:[/bold cyan] {root}")
+                table = Table("Sibling Hash", "Direction")
+                for p in proof:
+                    table.add_row(p["hash"], p["dir"])
+                console.print(table)
+            return
+        if target_id is None:
+            console.print("[bold red][ERROR] Provide a target id or --record.[/bold red]")
+            raise typer.Exit(code=1)
         res = ledger.get_proof(target_id)
         if not res:
             console.print(f"[bold red][ERROR] Target ID '{target_id}' not found in ledger.[/bold red]")
@@ -136,6 +214,8 @@ def ledger_proof(
         for p in proof:
             table.add_row(p["hash"], p["dir"])
         console.print(table)
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[bold red][ERROR] Proof generation failed:[/bold red] {e}")
         raise typer.Exit(code=1)

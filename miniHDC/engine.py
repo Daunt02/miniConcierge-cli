@@ -253,6 +253,13 @@ class HDCMemory:
     """
     Associative Memory Layer backed by HDC hypervectors.
     Enforces false-positive collision bounds per miniHDC TRD Theorem 1.
+
+    MINIHDC-HARDEN-006 (design G5): this memory is a rebuildable cache
+    over the durable SQLite records table, never the authority. The
+    adapter rebuilds it from records at startup (tombstones excluded);
+    a cache loss is recovered by rebuilding, never by re-deriving
+    state from memory. Query results are deep-copied at the registry
+    boundary (OF-004-4), not inside this engine.
     """
 
     def __init__(self, dimension: int = 1024):

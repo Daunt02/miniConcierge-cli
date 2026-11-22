@@ -1,16 +1,19 @@
 """
-miniSLM ↔ miniHDC Adapter Contract Implementation (v1.0)
+miniSLM ↔ miniHDC Adapter Contract Implementation (v4.0)
 Exposes standardized operations (Encode, Insert, Query, Delete, GetRecord, GetHealth)
-per miniSLM-miniHDC-Adapter-Contract-v1.0.md.
+per miniSLM-miniHDC-Adapter-Contract-v1.0.md (contract version 4.0).
 
-Persistence posture (MINIHDC-HARDEN-004 / D-H006): this adapter is a
-single-node, SINGLE-WRITER prototype memory surface, not a durable
-evidence database. Writes are atomic (temp file + fsync + atomic
-replace) and failures surface loudly; a second live adapter on the same
-persistence path is refused at startup (exclusive lock file). Record
-overwrites keep an immutable version history. See TRUST-BOUNDARY-STATEMENT.md
-in the MINIHDC-HARDEN-001 mission (004/) for what is NOT established
-(provenance, durability).
+Persistence posture (MINIHDC-HARDEN-006 / D-H004): this adapter is a
+single-node, tenant-scoped, SQLite-backed durable evidence store. Every
+mutation runs as one BEGIN IMMEDIATE transaction against the registry
+(miniHDC/registry.py: records + append-only history + bundles, WAL +
+synchronous=FULL); the in-memory HDCMemory is a rebuildable cache over
+the records table, never the authority. Deletes are tombstones. Record
+keys are (tenant, record_id); a missing tenant is 401, a direct
+GetRecord of another tenant's id is 403, a stale expected_version is 409.
+Lineage blocks (ChronologicalLedger, signed evidence blocks) are written
+on insert/update/delete; a failed lineage append leaves the record
+durable with lineage_status pending and the response says so.
 
 Safety-net fixes (GBUF Quick-Start):
   - Configuration fingerprint comparison on startup (drift notice)
@@ -18,10 +21,8 @@ Safety-net fixes (GBUF Quick-Start):
 """
 
 import copy
-import fcntl
 import os
 import json
-import tempfile
 import time
 import hashlib
 import logging
@@ -29,6 +30,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 from miniHDC.engine import Hypervector, HDCMemory, encoded_bytes_to_bipolar
+from miniHDC.registry import AdapterError, DurableRegistry
 from miniSLM.encoder import SemanticEncoder
 
 log = logging.getLogger(__name__)
@@ -50,94 +52,126 @@ class SLMAdapter:
 
     def __init__(
         self,
+        tenant: Optional[str] = None,
         dimension: int = 10000,
         model_version: str = "miniSLM-3.0",
-        contract_version: str = "3.0",
+        contract_version: str = "4.0",
         index_version: str = "ann-2026-v3",
         persistence_path: str = PERSISTENCE_FILE,
         repetition_penalty: float = 1.3,
+        source_name: str = "slm-adapter",
+        key_version: Optional[str] = None,
     ):
+        # G3: tenant is REQUIRED. There is no default tenant — a missing
+        # tenant is 401 (the contract's error model), never a silent
+        # shared namespace. The None default exists only so the coded
+        # 401 can be raised instead of a bare TypeError.
+        if not tenant:
+            raise AdapterError(
+                401, "tenant is required: every adapter operation is "
+                "tenant-scoped and there is no default tenant (contract 4.0)"
+            )
+        self.tenant = tenant
         self.dimension = dimension
         self.model_version = model_version
         self.contract_version = contract_version
         self.index_version = index_version
         self.persistence_path = Path(persistence_path)
         self.repetition_penalty = repetition_penalty
+        self.source_name = source_name
+        self.key_version = key_version
+        # G2: every record and every lineage block carries source
+        # identity of the form tenant:<id>:source:<name>.
+        self.source = f"tenant:{tenant}:source:{source_name}"
         self.encoder = SemanticEncoder(dimension=dimension, model_version=model_version)
         self.memory = HDCMemory(dimension=dimension)
         # Per-record version counters + immutable histories (D-H006 req 7).
-        # Populated by _load_memory; kept alongside HDCMemory.records.
+        # Mirrors of the durable history table, rebuilt from it at load.
         self._record_versions: Dict[str, int] = {}
         self._record_history: Dict[str, List[Dict[str, Any]]] = {}
-        self._lock_file = None
-        self._lock_path = None
-        # Compute the configuration fingerprint, then take the
-        # single-writer lock BEFORE any file is read or written, so a
-        # second live adapter on this path fails fast (D-004-2).
+        # Lineage append failures are recorded here for the reconciler;
+        # the record stays durable with lineage_status pending.
+        self._lineage_failures: List[str] = []
         self.config_fingerprint = self._compute_config_fingerprint()
-        self._acquire_single_writer_lock()
-        try:
-            self._compare_configuration_fingerprint()
-            self._load_memory()
-        except BaseException:
-            self.close()
-            raise
+        # G5: the SQLite registry is the authority; the JSON persistence
+        # path is retired (its file is never written again).
+        self.registry = DurableRegistry.for_store(
+            self.persistence_path.with_suffix(".db")
+        )
+        self._ledger_path = self.persistence_path.parent / "hdc_ledger.json"
+        self._ledger = self._open_ledger()
+        self._compare_configuration_fingerprint()
+        self._load_memory()
+        # G2/G6 reconciler: complete pending lineage linkage left by
+        # earlier failed appends (best-effort; failures stay pending).
+        if self._ledger is not None:
+            try:
+                self.registry.reconcile_pending_lineage(self._ledger)
+            except Exception as exc:
+                log.warning("miniSLM: lineage reconciliation failed: %s", exc)
 
-    def _acquire_single_writer_lock(self) -> None:
-        """Enforce the single-writer limitation (D-H006 req 3, D-004-2).
+    def _open_ledger(self):
+        """Open the per-store lineage ledger (best-effort).
 
-        Holds an exclusive, non-blocking flock on
-        <persistence_path>.lock for the lifetime of this adapter
-        instance. A second live adapter on the same persistence path
-        raises RuntimeError naming the limitation, instead of silently
-        racing the first writer's load-modify-save cycle (last writer
-        wins, the other's records lost). A save-only lock cannot
-        prevent that race, and a merge-under-lock would need conflict
-        semantics for deletes/updates this prototype cannot define
-        honestly — so the limitation is enforced at startup, not
-        documented as a comment. The lock file is an empty token file;
-        it is NOT removed on release (removal would race). Release with
-        close(); __del__ releases best-effort.
+        The ledger is the G2 lineage store. If mini_concierge is not
+        importable in this process, lineage degrades to pending with a
+        loud warning — the store still works and the response says so —
+        instead of failing construction for a caller that only needs
+        generation (run()/generate_core()).
         """
-        self._lock_path = Path(str(self.persistence_path) + ".lock")
-        self._lock_file = None
         try:
-            self._lock_path.parent.mkdir(parents=True, exist_ok=True)
-            self._lock_file = open(self._lock_path, "a+", encoding="utf-8")
-            fcntl.flock(self._lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            if self._lock_file is not None:
-                try:
-                    self._lock_file.close()
-                except Exception:
-                    pass
-                self._lock_file = None
-            raise RuntimeError(
-                "miniSLM adapter is single-writer: persistence path "
-                f"{self.persistence_path} is already held by another live adapter "
-                "instance. Concurrent writers are not supported (D-H006 req 3); "
-                "use a separate persistence path per instance."
+            from mini_concierge.cli.core.hdc import ChronologicalLedger
+
+            return ChronologicalLedger(ledger_path=str(self._ledger_path))
+        except Exception as exc:
+            log.warning(
+                "miniSLM: lineage ledger unavailable (%s); lineage will "
+                "stay pending for this adapter instance.",
+                exc,
             )
+            return None
 
-    def close(self) -> None:
-        """Release the single-writer lock. Idempotent."""
-        lock_file = getattr(self, "_lock_file", None)
-        if lock_file is not None:
-            try:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-            except (OSError, ValueError):
-                pass
-            try:
-                lock_file.close()
-            except Exception:
-                pass
-            self._lock_file = None
-
-    def __del__(self):  # best-effort release; close() is the supported path
+    def _resolved_key_version(self) -> Optional[str]:
+        """The key version lineage blocks are signed with: the adapter's
+        explicit key_version, else the ACTIVE version of the tenant's key
+        family, else None (lineage stays pending — never unsigned)."""
+        if self.key_version:
+            return self.key_version
         try:
-            self.close()
+            from miniHDC.tubz import active_key_version_for_tenant
+
+            return active_key_version_for_tenant(self.tenant)
         except Exception:
-            pass
+            return None
+
+    def _write_lineage(
+        self, event_type: str, metadata: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """Attempt one lineage block; fail to pending, never silently.
+
+        Returns {"lineage_block": int|None, "lineage_status": str}.
+        A failed append is recorded in _lineage_failures for the
+        reconciler; the record itself is already durable.
+        """
+        if self._ledger is None:
+            return {"lineage_block": None, "lineage_status": "pending"}
+        key_version = self._resolved_key_version()
+        if key_version is None:
+            return {"lineage_block": None, "lineage_status": "pending"}
+        try:
+            block = self._ledger.record_evidence(
+                event_type, metadata,
+                key_version=key_version, source=self.source,
+            )
+            return {"lineage_block": block["block_index"], "lineage_status": "verified"}
+        except Exception as exc:
+            msg = (
+                f"lineage append failed for {metadata.get('record_id')}: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            log.warning("miniSLM: LINEAGE %s", msg)
+            self._lineage_failures.append(msg)
+            return {"lineage_block": None, "lineage_status": "pending"}
 
     def _compute_config_fingerprint(self) -> str:
         """
@@ -225,91 +259,31 @@ class SLMAdapter:
             )
 
     def _load_memory(self):
-        """Load persisted records. Fail loudly on corrupt persistence.
+        """Rebuild the in-memory cache from the durable records table.
 
-        A missing file is first-run (empty memory). A present-but-corrupt
-        or wrongly-shaped file raises — corrupt persistence must never
-        silently become empty memory (D-H006 req 1). Understands both
-        the v2 format ({"formatVersion": 2, "records": {...}}) and the
-        legacy v1 flat format ({rec_id: {"vector": [...], "metadata":
-        {...}}}); v1 records load as version 1 with empty history, and
-        the next save upgrades the file to v2.
+        HDCMemory is a rebuildable cache over the SQLite index, never the
+        authority (design G5). Tombstoned rows are excluded from the
+        cache, as from queries. A corrupt database raises loudly — it
+        must never silently become empty memory.
         """
-        if not self.persistence_path.exists():
-            return
-        with open(self.persistence_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, dict):
-            raise ValueError(
-                f"corrupt persistence file {self.persistence_path}: "
-                f"top-level value must be an object, got {type(data).__name__}"
-            )
-        fmt = data.get("formatVersion")
-        if isinstance(fmt, int):
-            if fmt != 2 or not isinstance(data.get("records"), dict):
-                raise ValueError(
-                    f"unsupported persistence format version: {fmt!r} "
-                    f"(file {self.persistence_path})"
-                )
-            records = data["records"]
-        else:
-            records = data  # legacy v1 flat format
-        for rec_id, item in records.items():
-            if not isinstance(item, dict) or "vector" not in item or "metadata" not in item:
-                raise ValueError(
-                    f"corrupt persistence record {rec_id!r} in "
-                    f"{self.persistence_path}: each record needs 'vector' "
-                    "and 'metadata'"
-                )
-            if not isinstance(item["metadata"], dict):
-                raise ValueError(
-                    f"corrupt persistence record {rec_id!r} in "
-                    f"{self.persistence_path}: 'metadata' must be an object"
-                )
-            hv = Hypervector(item["vector"], normalized=True)
-            self.memory.insert(rec_id, hv, item["metadata"])
-            self._record_versions[rec_id] = int(item.get("version", 1))
-            self._record_history[rec_id] = list(item.get("history", []))
-
-    def _save_memory(self):
-        """Persist the in-memory records atomically (D-H006 reqs 1, 2).
-
-        Writes the v2 format ({"formatVersion": 2, "records": {...}})
-        to a temporary file in the same directory, fsyncs, then
-        atomically replaces the destination (os.replace) — the same
-        shape TUBZ already uses (R3.11). Any failure raises: a failed
-        write must surface to the caller, never be silently swallowed,
-        and the previous file is left intact by the atomic replace.
-        The temporary file is unlinked on any failure.
-        """
-        self.persistence_path.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "formatVersion": 2,
-            "records": {
-                rec_id: {
-                    "vector": item["vector"].data,
-                    "metadata": item["metadata"],
-                    "version": self._record_versions.get(rec_id, 1),
-                    "history": self._record_history.get(rec_id, []),
+        for row in self.registry.list_records(self.tenant):
+            if row["tombstone"]:
+                continue
+            doc = json.loads(row["record_json"])
+            hv = Hypervector(doc["vector"], normalized=True)
+            self.memory.insert(row["record_id"], hv, doc["metadata"])
+            self._record_versions[row["record_id"]] = int(row["version"])
+            history = [
+                {
+                    "version": h["version"],
+                    "insertedAt": h["inserted_at"],
+                    "metadata": json.loads(h["metadata_json"]),
+                    "vectorSha256": h["vector_sha256"],
                 }
-                for rec_id, item in self.memory.records.items()
-            },
-        }
-        fd, tmp_name = tempfile.mkstemp(
-            dir=str(self.persistence_path.parent), prefix=".slm-tmp-"
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(payload, f, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp_name, self.persistence_path)
-        except BaseException:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
-            raise
+                for h in self.registry.history_rows(self.tenant, row["record_id"])
+                if h["version"] < int(row["version"])
+            ]
+            self._record_history[row["record_id"]] = history
 
     def encode(self, prompt: str, seed: Optional[int] = 42, options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
@@ -336,11 +310,16 @@ class SLMAdapter:
         vector: Optional[List[float]] = None,
         prompt: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None,
-        seed: Optional[int] = 42
+        seed: Optional[int] = 42,
+        expected_version: Optional[int] = None
     ) -> Dict[str, Any]:
         """
         Insert(id, vector/prompt, metadata) -> {status, version, id}
-        Idempotent upsert operation.
+        Idempotent upsert operation (contract 4.0, tenant-scoped).
+
+        expected_version (G4, I-006-1) is OPTIONAL: when absent, upsert
+        proceeds as the contract's idempotent Insert; when present it is
+        enforced strictly (stale -> 409 carrying the current version).
         """
         start = time.perf_counter()
         if vector is None and prompt is None:
@@ -369,59 +348,83 @@ class SLMAdapter:
             # D3 R6: a stored record produced by the conversion names it.
             meta["conversion"] = "encoded-bytes-to-bipolar (D3 R2; zero-pad NOT applied — dense 10000-dim store)"
         meta["insertedAt"] = datetime.now(timezone.utc).isoformat()
+        # G2: every record carries source identity (sourceHash is content
+        # evidence only, never source identity).
+        meta["source"] = self.source
 
         # Immutable version history (D-H006 req 7, D-004-4): an overwrite
         # appends the prior version — metadata, insertion time, and a
         # content fingerprint of the prior vector — to an append-only
         # history. Full prior vectors are NOT stored: one vector per
-        # version would multiply the JSON file size by the version
-        # count; the history preserves what changed, when, and a hash
-        # that names the prior content. The response surfaces the
-        # version transition the contract requires ("version" is the
-        # RECORD version; the ANN index version stays in meta).
-        is_update = record_id in self.memory.records
-        if is_update:
-            prior_item = self.memory.records[record_id]
-            prior_version = self._record_versions.get(record_id, 1)
-            prior_history = list(self._record_history.get(record_id, []))
-            new_history = prior_history + [{
-                "version": prior_version,
-                "insertedAt": prior_item["metadata"].get("insertedAt"),
-                "metadata": copy.deepcopy(prior_item["metadata"]),
-                "vectorSha256": _vector_sha256(prior_item["vector"].data),
-            }]
-            new_version = prior_version + 1
-        else:
-            prior_item = None
-            prior_version = 0
-            prior_history = []
-            new_history = []
-            new_version = 1
+        # version would multiply the store size by the version count;
+        # the history preserves what changed, when, and a hash that
+        # names the prior content. The embedded history is built from
+        # the durable history table (not the cache mirror), so a record
+        # re-inserted after a tombstone keeps its pre-delete versions.
+        current_row = self.registry.get_record_row(self.tenant, record_id)
+        prior_version = int(current_row["version"]) if current_row else 0
+        new_history = [
+            {
+                "version": h["version"],
+                "insertedAt": h["inserted_at"],
+                "metadata": json.loads(h["metadata_json"]),
+                "vectorSha256": h["vector_sha256"],
+            }
+            for h in self.registry.history_rows(self.tenant, record_id)
+            if h["version"] <= prior_version
+        ]
+        new_version = prior_version + 1
+        record_json = json.dumps(
+            {
+                "vector": hv.data,
+                "metadata": meta,
+                "version": new_version,
+                "history": new_history,
+            },
+            sort_keys=True,
+        )
+        # One SQLite transaction per mutation (G4/G5). A 409 raises
+        # before any mirror is touched, so memory and DB cannot disagree.
+        res = self.registry.insert_record(
+            self.tenant, record_id, record_json,
+            meta.get("namespace", "default"),
+            expected_version=expected_version,
+            lineage_status="pending",
+        )
+        new_version = res["version"]
+        is_update = res["status"] == "updated"
         self.memory.insert(record_id, hv, meta)
         self._record_versions[record_id] = new_version
         self._record_history[record_id] = new_history
-        try:
-            self._save_memory()
-        except BaseException:
-            # The write did not land: roll the in-memory mutation back
-            # so memory and file cannot disagree silently.
-            if is_update:
-                self.memory.records[record_id] = prior_item
-                self._record_versions[record_id] = prior_version
-                self._record_history[record_id] = prior_history
-            else:
-                self.memory.records.pop(record_id, None)
-                self._record_versions.pop(record_id, None)
-                self._record_history.pop(record_id, None)
-            raise
+
+        # G2 lineage: the record is durable; the block is best-effort
+        # and the response says which it is.
+        lineage = self._write_lineage(
+            "RECORD_UPDATED" if is_update else "RECORD_INSERTED",
+            {
+                "record_id": record_id,
+                "tenant": self.tenant,
+                "source": self.source,
+                "source_hash": meta.get("sourceHash"),
+                "vector_sha256": _vector_sha256(hv.data),
+                "version": new_version,
+                "previous_version": res["previous_version"] or 0,
+            },
+        )
+        if lineage["lineage_status"] == "verified":
+            self.registry.update_lineage(
+                self.tenant, record_id,
+                lineage["lineage_block"], "verified",
+            )
         duration_ms = (time.perf_counter() - start) * 1000.0
 
-
         return {
-            "status": "updated" if is_update else "created",
+            "status": res["status"],
             "id": record_id,
             "version": new_version,
-            "previousVersion": prior_version if is_update else None,
+            "previousVersion": res["previous_version"],
+            "lineage_status": lineage["lineage_status"],
+            "lineage_block": lineage["lineage_block"],
             "meta": {
                 "contractVersion": self.contract_version,
                 "indexVersion": self.index_version,
@@ -440,6 +443,12 @@ class SLMAdapter:
     ) -> Dict[str, Any]:
         """
         Query(vector/prompt, k, threshold) -> {items, meta}
+
+        Tenant-scoped by construction: the cache holds only this
+        tenant's rows. Items carry deep copies of metadata (OF-004-4:
+        the registry boundary returns copies, never live references)
+        plus the stored lineage status and a live lineage verdict
+        (one chain check per query, then per-item block checks).
         """
         start = time.perf_counter()
         if query_vector is None and prompt is None:
@@ -462,7 +471,30 @@ class SLMAdapter:
         # filter after) is gone.
         candidates = self.memory.query(hv, k=k, threshold=threshold, namespace=namespace)
 
-        items = list(candidates)
+        # One chain verification for the whole query; per-item block
+        # signature checks reuse it. A chain fault fails closed: every
+        # item reports lineage_verified False.
+        chain = None
+        if self._ledger is not None:
+            try:
+                if self._ledger.verify_chain():
+                    chain = self._ledger._read_ledger()
+            except Exception:
+                chain = None
+
+        items = []
+        for candidate in candidates:
+            item = copy.deepcopy(candidate)
+            row = self.registry.get_record_row(self.tenant, candidate["id"])
+            item["lineage_status"] = row["lineage_status"] if row else "pending"
+            if chain is not None:
+                verdict = self._ledger.verify_lineage(
+                    candidate["id"], tenant=self.tenant, chain=chain
+                )
+                item["lineage_verified"] = verdict["lineage_verified"]
+            else:
+                item["lineage_verified"] = False
+            items.append(item)
 
         duration_ms = (time.perf_counter() - start) * 1000.0
 
@@ -477,37 +509,62 @@ class SLMAdapter:
             }
         }
 
-    def delete(self, record_id: str) -> Dict[str, Any]:
+    def delete(self, record_id: str, expected_version: Optional[int] = None) -> Dict[str, Any]:
         """
         Delete(id) -> {status, deletedAt}
+
+        Tombstone delete (G4): the row is retained (tombstone=1,
+        deletedAt, version+1), its history is preserved, and standard
+        queries never return it. expected_version is optional (I-006-1);
+        when present it is enforced strictly (stale -> 409).
         """
         start = time.perf_counter()
-        existed = record_id in self.memory.records
-        if existed:
-            # Hard delete (permitted by the contract). The record AND its
-            # version history are removed; if the persist fails, the
-            # delete is rolled back so the response cannot claim a
-            # deletion the file does not hold (D-H006 req 1).
-            prior_item = self.memory.records[record_id]
-            prior_version = self._record_versions.get(record_id, 1)
-            prior_history = list(self._record_history.get(record_id, []))
-            del self.memory.records[record_id]
-            self._record_versions.pop(record_id, None)
-            self._record_history.pop(record_id, None)
-            try:
-                self._save_memory()
-            except BaseException:
-                self.memory.records[record_id] = prior_item
-                self._record_versions[record_id] = prior_version
-                self._record_history[record_id] = prior_history
-                raise
+        res = self.registry.delete_record(
+            self.tenant, record_id, expected_version=expected_version
+        )
+        if res["status"] == "not_found":
+            duration_ms = (time.perf_counter() - start) * 1000.0
+            return {
+                "status": "not_found",
+                "id": record_id,
+                "deletedAt": datetime.now(timezone.utc).isoformat(),
+                "meta": {
+                    "contractVersion": self.contract_version,
+                    "durationMs": round(duration_ms, 3)
+                }
+            }
 
+        # The tombstone is durable; drop the record from the cache.
+        self.memory.records.pop(record_id, None)
+        self._record_versions.pop(record_id, None)
+        self._record_history.pop(record_id, None)
+
+        lineage = self._write_lineage(
+            "RECORD_DELETED",
+            {
+                "record_id": record_id,
+                "tenant": self.tenant,
+                "source": self.source,
+                "source_hash": None,
+                "vector_sha256": None,
+                "version": res["version"],
+                "previous_version": res["version"] - 1,
+            },
+        )
+        if lineage["lineage_status"] == "verified":
+            self.registry.update_lineage(
+                self.tenant, record_id,
+                lineage["lineage_block"], "verified",
+            )
         duration_ms = (time.perf_counter() - start) * 1000.0
 
         return {
-            "status": "deleted" if existed else "not_found",
+            "status": "deleted",
             "id": record_id,
-            "deletedAt": datetime.now(timezone.utc).isoformat(),
+            "deletedAt": res["deletedAt"],
+            "version": res["version"],
+            "lineage_status": lineage["lineage_status"],
+            "lineage_block": lineage["lineage_block"],
             "meta": {
                 "contractVersion": self.contract_version,
                 "durationMs": round(duration_ms, 3)
@@ -517,21 +574,61 @@ class SLMAdapter:
     def get_record(self, record_id: str) -> Dict[str, Any]:
         """
         GetRecord(id) -> {record}
+
+        Tenant-scoped: a direct GetRecord of another tenant's id is 403
+        (the id exists, just not under this tenant); an id that exists
+        nowhere is not_found. A tombstoned record is not_found. The
+        response carries a live lineage verdict (verify_lineage).
         """
-        if record_id not in self.memory.records:
+        row = self.registry.get_record_row(self.tenant, record_id)
+        if row is None:
+            if self.registry.record_exists_any_tenant(record_id):
+                raise AdapterError(
+                    403,
+                    f"record {record_id!r} exists under another tenant",
+                )
+            return {"status": "not_found", "id": record_id}
+        if row["tombstone"]:
             return {"status": "not_found", "id": record_id}
 
-        item = self.memory.records[record_id]
+        item = self.memory.records.get(record_id)
+        doc = json.loads(row["record_json"])
+        if item is not None:
+            vector = list(item["vector"].data)
+            metadata = copy.deepcopy(item["metadata"])
+        else:
+            vector = list(doc["vector"])
+            metadata = copy.deepcopy(doc["metadata"])
+        history = [
+            {
+                "version": h["version"],
+                "insertedAt": h["inserted_at"],
+                "metadata": json.loads(h["metadata_json"]),
+                "vectorSha256": h["vector_sha256"],
+            }
+            for h in self.registry.history_rows(self.tenant, record_id)
+            if h["version"] < int(row["version"])
+        ]
+        lineage_verified = False
+        if self._ledger is not None:
+            try:
+                verdict = self._ledger.verify_lineage(record_id, tenant=self.tenant)
+                lineage_verified = verdict["lineage_verified"]
+            except Exception:
+                lineage_verified = False
         # Deep copies: the caller must not be able to mutate stored
         # state through the returned record (see the version-history
         # surfacing, D-H006 req 7).
         return {
             "status": "found",
             "id": record_id,
-            "vector": list(item["vector"].data),
-            "metadata": copy.deepcopy(item["metadata"]),
-            "version": self._record_versions.get(record_id, 1),
-            "history": copy.deepcopy(self._record_history.get(record_id, [])),
+            "vector": vector,
+            "metadata": metadata,
+            "version": int(row["version"]),
+            "history": copy.deepcopy(history),
+            "lineage_block": row["lineage_block"],
+            "lineage_status": row["lineage_status"],
+            "lineage_verified": lineage_verified,
         }
 
     def get_health(self) -> Dict[str, Any]:
@@ -545,7 +642,8 @@ class SLMAdapter:
                 "dimension": self.dimension,
                 "modelVersion": self.model_version,
                 "indexVersion": self.index_version,
-                "contractVersion": self.contract_version
+                "contractVersion": self.contract_version,
+                "tenant": self.tenant
             }
         }
 
@@ -602,4 +700,3 @@ class SLMAdapter:
                 }
             ]
         }
-

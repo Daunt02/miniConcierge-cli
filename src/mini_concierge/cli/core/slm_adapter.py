@@ -13,7 +13,9 @@ try:
 except ImportError:  # pragma: no cover
     SLMAdapter = None  # type: ignore[assignment]
     class _FallbackAdapter:
-        def __init__(self):
+        def __init__(self, tenant: Optional[str] = None, **kwargs: Any):
+            # D-006-1: the bridge passes tenant="cli"; the fallback
+            # accepts (and ignores) it so the fallback path keeps working.
             pass
         def generate_core(self, prompt: str | None = None):
             return {"fallback": f"core for {prompt}"}
@@ -33,7 +35,10 @@ _GLOBAL_L1_CACHE: Optional[L1Cache] = None
 def get_slm_adapter(model_id: str = "gemma3-1b") -> SLMAdapter:
     global _GLOBAL_ADAPTER, _GLOBAL_PROFILE
     if _GLOBAL_ADAPTER is None:
-        _GLOBAL_ADAPTER = SLMAdapter()
+        # D-006-1 (MINIHDC-HARDEN-006, contract 4.0): the CLI bridge is
+        # tenant "cli". The bridge serves civ.py, run.py, slm.py,
+        # orchestrator.py, matrix_engine.py, and minibuild.py.
+        _GLOBAL_ADAPTER = SLMAdapter(tenant="cli")
     if _GLOBAL_PROFILE is None:
         _GLOBAL_PROFILE = detect_gemma3_profile(model_id=model_id)
     return _GLOBAL_ADAPTER

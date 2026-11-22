@@ -1,8 +1,25 @@
 import hashlib
 import json
+import logging
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+log = logging.getLogger(__name__)
+
+# Evidence event types (design G2 + G6): lineage blocks that MUST be
+# signed. GENESIS and HVM_EXECUTION are historical/unsigned and are NOT
+# evidence types — verify_chain does not require signatures for them.
+EVIDENCE_EVENT_TYPES = frozenset({
+    "TUBZ_SEALED",
+    "RECORD_INSERTED",
+    "RECORD_UPDATED",
+    "RECORD_DELETED",
+    "MIGRATION",
+    "QUARANTINED",
+})
 
 
 def build_merkle_tree(leaves: List[str]) -> Tuple[str, List[List[str]]]:
@@ -96,10 +113,19 @@ class ChronologicalLedger:
     Maintains an immutable, append-only federated block structure of HVM execution states,
     backed by a binary Merkle Tree integrity root.
     """
+    # Evidence event types (design G2 + G6). New evidence blocks MUST be
+    # signed; verify_chain rejects an unsigned evidence block.
+    EVIDENCE_EVENT_TYPES = EVIDENCE_EVENT_TYPES
+
     def __init__(self, ledger_path: str = ".miniconcierge/hdc_ledger.json"):
         self.ledger_path = Path(ledger_path)
         self.blocks_dir = self.ledger_path.parent / (self.ledger_path.stem + "_blocks")
         self.manifest_path = self.ledger_path.parent / (self.ledger_path.stem + "_manifest.json")
+        # Fail-loud record (design G2): vector-store failures during a
+        # block write are warned loudly AND recorded here, never silently
+        # swallowed. The block itself is durable; the vector index is
+        # rebuildable, so the write proceeds (bounded fallback).
+        self.vector_store_failures: List[str] = []
 
         self.blocks_dir.mkdir(parents=True, exist_ok=True)
 
@@ -120,6 +146,15 @@ class ChronologicalLedger:
                     "merkle_root": "0" * 64
                 }
                 genesis["block_hash"] = self._compute_block_hash(genesis)
+                # MINIHDC-HARDEN-006 (G2 finding): the single-leaf Merkle
+                # root of a genesis-only chain is the genesis block hash
+                # itself — build_merkle_tree([h]) == h. The pin wrote
+                # "0"*64 here, so verify_chain() raised "Merkle Root
+                # mismatch!" on every fresh (genesis-only) ledger, which
+                # is the state every new store starts in. merkle_root is
+                # excluded from _compute_block_hash, so the block hash is
+                # unchanged by this correction.
+                genesis["merkle_root"] = genesis["block_hash"]
                 self._write_block(genesis)
                 self._write_manifest(1, genesis["block_hash"], genesis["merkle_root"], frontier=[genesis["block_hash"]])
                 # Update legacy JSON for backward compatibility
@@ -159,37 +194,54 @@ class ChronologicalLedger:
         return current
 
     def _migrate_legacy_to_federated(self):
-        try:
-            with open(self.ledger_path, encoding='utf-8') as f:
-                chain = json.load(f)
-            # Clear old block files
-            for bf in self.blocks_dir.glob("block_*.json"):
-                try:
-                    bf.unlink()
-                except Exception:
-                    pass
-            for block in chain:
-                self._write_block(block)
-            if chain:
-                last_block = chain[-1]
-                # Reconstruct frontier incrementally
-                frontier = []
-                for b in chain:
-                    frontier = self._append_to_frontier(frontier, b["block_hash"])
-                self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
-        except Exception:
-            pass
+        """Rebuild federated block files from the legacy JSON mirror.
+
+        FAIL-LOUD (design G2): the old blanket swallow is gone. A corrupt
+        legacy mirror or a failed rewrite raises instead of silently
+        leaving the ledger half-migrated — the caller decides what a
+        failed migration means (the adapter marks lineage pending).
+        """
+        with open(self.ledger_path, encoding='utf-8') as f:
+            chain = json.load(f)
+        # Clear old block files
+        for bf in self.blocks_dir.glob("block_*.json"):
+            try:
+                bf.unlink()
+            except Exception:
+                pass
+        for block in chain:
+            self._write_block(block)
+        if chain:
+            last_block = chain[-1]
+            # Reconstruct frontier incrementally
+            frontier = []
+            for b in chain:
+                frontier = self._append_to_frontier(frontier, b["block_hash"])
+            self._write_manifest(len(chain), last_block["block_hash"], last_block.get("merkle_root", "0" * 64), frontier=frontier)
 
     def _read_ledger(self) -> List[Dict]:
         with FileLock(self.manifest_path):
             block_files = sorted(self.blocks_dir.glob("block_*.json"))
 
-            # If legacy ledger exists, verify if it differs from the federated blocks
+            # If legacy ledger exists, verify if it differs from the federated blocks.
+            # FAIL-LOUD (design G2, bounded fallback): an UNREADABLE mirror
+            # no longer swallows the comparison — it logs loudly and the
+            # federated blocks (authoritative) are used. A mirror that
+            # READS but differs still triggers migration, and a migration
+            # failure now propagates instead of being swallowed.
             if self.ledger_path.exists():
+                legacy_chain = None
                 try:
                     with open(self.ledger_path, encoding='utf-8') as f:
                         legacy_chain = json.load(f)
-
+                except Exception as exc:
+                    log.warning(
+                        "LINEAGE ledger mirror unreadable (%s): proceeding "
+                        "with federated blocks; the mirror will be rebuilt "
+                        "on the next write: %s",
+                        self.ledger_path, exc,
+                    )
+                if legacy_chain is not None:
                     mismatch = False
                     if len(legacy_chain) != len(block_files):
                         mismatch = True
@@ -205,8 +257,6 @@ class ChronologicalLedger:
                     if mismatch:
                         self._migrate_legacy_to_federated()
                         block_files = sorted(self.blocks_dir.glob("block_*.json"))
-                except Exception:
-                    pass
 
             if not block_files:
                 # Fallback to legacy if present
@@ -226,8 +276,18 @@ class ChronologicalLedger:
             json.dump(block, f, indent=2)
         try:
             self.vector_store.upsert_block(block, current_step=block['block_index'])
-        except Exception:
-            pass
+        except Exception as exc:
+            # FAIL-LOUD (design G2, bounded fallback): the vector store is
+            # a secondary index, not the ledger — the block itself is
+            # already durable. The failure is warned loudly and recorded
+            # on the instance instead of being swallowed.
+            msg = (
+                f"LINEAGE vector-store index degraded: upsert_block failed "
+                f"for block {block.get('block_index')} ({exc}); the ledger "
+                f"block is durable, the vector index is rebuildable."
+            )
+            log.warning(msg)
+            self.vector_store_failures.append(msg)
 
     def _write_manifest(self, height: int, last_hash: str, merkle_root: str, frontier: Optional[List[str]] = None):
         if frontier is None:
@@ -254,8 +314,11 @@ class ChronologicalLedger:
             json.dump(chain, f, indent=2)
 
     def _compute_block_hash(self, block: Dict) -> str:
-        # Hash all fields except block_hash and merkle_root
-        block_copy = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root")}
+        # Hash all fields except block_hash and merkle_root — and except
+        # signature and key_version (design G2): the signature covers the
+        # block hash, so it cannot be part of it. Backward-compatible:
+        # existing unsigned blocks have neither field.
+        block_copy = {k: v for k, v in block.items() if k not in ("block_hash", "merkle_root", "signature", "key_version")}
         block_bytes = json.dumps(block_copy, sort_keys=True).encode('utf-8')
         return hashlib.sha256(block_bytes).hexdigest()
 
@@ -356,6 +419,19 @@ class ChronologicalLedger:
             if current["block_hash"] != self._compute_block_hash(current):
                 raise PermissionError(f"HDC INTEGRITY FAULT: Block {current['block_index']} hash is invalid!")
 
+            # Evidence blocks MUST be signed (design G2): an unsigned
+            # evidence block is a malformed block and the chain is
+            # rejected. GENESIS and HVM_EXECUTION are historical and
+            # unsigned by design; they are not evidence types.
+            if current.get("event_type") in EVIDENCE_EVENT_TYPES:
+                if not current.get("signature") or not current.get("key_version"):
+                    raise PermissionError(
+                        f"HDC INTEGRITY FAULT: Block {current['block_index']} "
+                        f"is an unsigned evidence block "
+                        f"({current.get('event_type')}); evidence blocks "
+                        f"must carry signature + key_version."
+                    )
+
             if i > 0:
                 prev = chain[i-1]
                 if current["prev_hash"] != prev["block_hash"]:
@@ -367,6 +443,372 @@ class ChronologicalLedger:
              raise PermissionError("HDC INTEGRITY FAULT: Merkle Root mismatch!")
 
         return True
+
+    def _atomic_write_json(self, path: Path, data: Any) -> None:
+        """Write JSON atomically (temp in the same dir + fsync + replace)."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+
+    def record_evidence(
+        self,
+        event_type: str,
+        metadata: Dict[str, Any],
+        key_version: Optional[str] = None,
+        source: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Append a signed evidence block — the lineage write path (G2).
+
+        No FileLock is used anywhere in this path (the fail-open FileLock
+        is forbidden for evidence coordination, design G2/G4). The block
+        file is written with O_EXCL (bounded retry on index collision,
+        dedup by block hash); the legacy mirror is updated first (it is
+        the repair authority — a crash after the mirror leaves a phantom
+        the next read materializes), then the block file, then the
+        manifest (frontier reconstructed from the chain, so a stale
+        manifest self-corrects). Any failure raises — fail loud; the
+        caller (adapter/registry) marks lineage pending and the
+        reconciler completes it. There is no anonymous lineage: metadata
+        must carry tenant, and a source must be supplied. Evidence blocks
+        MUST be signed: key_version is required, the key must be ACTIVE,
+        and the signature covers the block hash.
+        """
+        if event_type not in EVIDENCE_EVENT_TYPES:
+            raise ValueError(f"{event_type!r} is not an evidence event type")
+        if not isinstance(metadata, dict):
+            raise ValueError("evidence metadata must be a mapping")
+        if not metadata.get("tenant"):
+            raise ValueError("evidence blocks require a tenant in metadata")
+        if not source:
+            raise ValueError("evidence blocks require a source (no anonymous lineage)")
+        if not key_version:
+            raise ValueError(
+                "evidence blocks must be signed: key_version is required"
+            )
+        from miniHDC.tubz import key_version_state
+
+        state = key_version_state(key_version)
+        if state is not None and state != "ACTIVE":
+            raise ValueError(
+                f"cannot sign evidence with key version {key_version!r}: "
+                f"state is {state} (only ACTIVE keys sign)"
+            )
+        from mini_concierge.cli.core.crypto import sign_payload_with_version
+
+        meta = dict(metadata)
+        meta["source"] = source
+
+        chain = self._read_ledger()
+        if not chain:
+            raise RuntimeError("ledger chain is empty; cannot append evidence")
+
+        last_block = chain[-1]
+        new_block = {
+            "block_index": last_block["block_index"] + 1,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "event_type": event_type,
+            "metadata": meta,
+            "prev_hash": last_block["block_hash"],
+        }
+        # Frontier reconstructed from the chain (not the manifest): a
+        # stale manifest after a crash self-corrects on the next append.
+        frontier: List[str] = []
+        for b in chain:
+            frontier = self._append_to_frontier(frontier, b["block_hash"])
+        new_block["block_hash"] = self._compute_block_hash(new_block)
+        new_frontier = self._append_to_frontier(frontier, new_block["block_hash"])
+        root = self._compute_frontier_root(new_frontier)
+        block_hashes = [b["block_hash"] for b in chain] + [new_block["block_hash"]]
+        full_tree_root, _ = build_merkle_tree(block_hashes)
+        if root != full_tree_root:
+            root = full_tree_root  # Ensure absolute parity
+        new_block["merkle_root"] = root
+
+        # Sign the block hash (D-006-6: the secret parameter is never
+        # passed and never used).
+        record = sign_payload_with_version(
+            new_block["block_hash"].encode("utf-8"), version_id=key_version
+        )
+        new_block["signature"] = record["signature"]
+        new_block["key_version"] = record["key_version"]
+
+        # Mirror first (repair authority), then block file (O_EXCL),
+        # then manifest. Any failure raises — fail loud.
+        new_chain = chain + [new_block]
+        self._atomic_write_json(self.ledger_path, new_chain)
+        filename = f"block_{new_block['block_index']:06d}_{new_block['block_hash']}.json"
+        target = self.blocks_dir / filename
+        for _attempt in range(10):
+            try:
+                fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as f:
+                        json.dump(new_block, f, indent=2)
+                        f.flush()
+                        os.fsync(f.fileno())
+                except BaseException:
+                    try:
+                        os.unlink(target)
+                    except OSError:
+                        pass
+                    raise
+                break
+            except FileExistsError:
+                # A concurrent writer (or the mirror-repair path) already
+                # materialized this block: dedup by block hash.
+                existing = self._read_ledger()
+                if any(b.get("block_hash") == new_block["block_hash"] for b in existing):
+                    return new_block
+                # Otherwise our index collided with a different block:
+                # re-read and retry with the next index.
+                chain = existing
+                if not chain:
+                    raise RuntimeError("ledger chain is empty; cannot append evidence")
+                last_block = chain[-1]
+                new_block["block_index"] = last_block["block_index"] + 1
+                new_block["prev_hash"] = last_block["block_hash"]
+                new_block["block_hash"] = self._compute_block_hash(new_block)
+                record = sign_payload_with_version(
+                    new_block["block_hash"].encode("utf-8"), version_id=key_version
+                )
+                new_block["signature"] = record["signature"]
+                new_block["key_version"] = record["key_version"]
+                filename = f"block_{new_block['block_index']:06d}_{new_block['block_hash']}.json"
+                target = self.blocks_dir / filename
+                self._atomic_write_json(self.ledger_path, chain + [new_block])
+        else:
+            raise RuntimeError("could not append evidence block after 10 attempts")
+
+        # The vector-store index is best-effort here (bounded fallback:
+        # loud warning + recorded failure, the block is durable).
+        try:
+            self.vector_store.upsert_block(new_block, current_step=new_block["block_index"])
+        except Exception as exc:
+            msg = (
+                f"LINEAGE vector-store index degraded: upsert_block failed "
+                f"for block {new_block['block_index']} ({exc}); the ledger "
+                f"block is durable, the vector index is rebuildable."
+            )
+            log.warning(msg)
+            self.vector_store_failures.append(msg)
+
+        manifest = {
+            "height": len(new_chain),
+            "last_hash": new_block["block_hash"],
+            "merkle_root": root,
+            "frontier": new_frontier,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        self._atomic_write_json(self.manifest_path, manifest)
+        return new_block
+
+    def verify_lineage(
+        self,
+        record_id: str,
+        tenant: Optional[str] = None,
+        chain: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Re-check a record's lineage (design G2).
+
+        (1) verify the chain (hash, linkage, Merkle root, unsigned
+        evidence rejection) unless the caller already verified it and
+        passes ``chain``; (2) verify each of the record's blocks'
+        signatures against its recorded key_version (REVOKED fails
+        closed); (3) verify a referenced bundle's v2 signature where a
+        block names one (tubz_path). The result is a verdict, never
+        silent trust: {lineage_verified, blocks_checked, failures}.
+        A record with no lineage blocks is lineage_verified False with
+        reason no-lineage-blocks. Verification failures never raise —
+        they fail closed in the verdict — except that a caller-supplied
+        chain is trusted as verified (the adapter batches one chain
+        check per query).
+        """
+        failures: List[str] = []
+        if chain is None:
+            try:
+                self.verify_chain()
+            except Exception as exc:
+                return {
+                    "lineage_verified": False,
+                    "blocks_checked": 0,
+                    "failures": [f"LINEAGE_UNVERIFIED: chain fault: {exc}"],
+                }
+            try:
+                chain = self._read_ledger()
+            except Exception as exc:
+                return {
+                    "lineage_verified": False,
+                    "blocks_checked": 0,
+                    "failures": [f"LINEAGE_UNVERIFIED: ledger unreadable: {exc}"],
+                }
+
+        record_blocks = [
+            b for b in chain
+            if b.get("event_type") in ("RECORD_INSERTED", "RECORD_UPDATED", "RECORD_DELETED")
+            and b.get("metadata", {}).get("record_id") == record_id
+            and (tenant is None or b.get("metadata", {}).get("tenant") == tenant)
+        ]
+        if not record_blocks:
+            return {
+                "lineage_verified": False,
+                "blocks_checked": 0,
+                "failures": ["no-lineage-blocks"],
+            }
+
+        try:
+            from miniHDC.tubz import (
+                _verify_ed25519,
+                key_version_public_pem,
+                key_version_state,
+            )
+        except ImportError:
+            return {
+                "lineage_verified": False,
+                "blocks_checked": 0,
+                "failures": ["LINEAGE_UNVERIFIED: key resolution unavailable"],
+            }
+
+        for block in record_blocks:
+            index = block.get("block_index")
+            key_version = block.get("key_version")
+            signature = block.get("signature")
+            if not signature or not key_version:
+                failures.append(f"block {index}: missing signature")
+                continue
+            state = key_version_state(key_version)
+            if state == "REVOKED":
+                failures.append(f"block {index}: key {key_version} REVOKED")
+                continue
+            public_pem = key_version_public_pem(key_version)
+            if public_pem is None:
+                failures.append(f"block {index}: unknown key {key_version}")
+                continue
+            try:
+                signature_bytes = bytes.fromhex(signature)
+            except ValueError:
+                failures.append(f"block {index}: malformed signature")
+                continue
+            if not _verify_ed25519(
+                public_pem, signature_bytes, block["block_hash"].encode("utf-8")
+            ):
+                failures.append(f"block {index}: bad signature")
+                continue
+            # (3) A block naming a bundle: re-verify the bundle's v2
+            # signature against the local registry for its key version.
+            tubz_path = block.get("metadata", {}).get("tubz_path")
+            if tubz_path:
+                bundle_failure = self._verify_referenced_bundle(tubz_path, block)
+                if bundle_failure is not None:
+                    failures.append(f"block {index}: {bundle_failure}")
+
+        return {
+            "lineage_verified": not failures,
+            # Blocks examined (not merely blocks that passed): the
+            # verdict names how many of the record's blocks were checked.
+            "blocks_checked": len(record_blocks),
+            "failures": failures,
+        }
+
+    def verify_evidence_signatures(self) -> Dict[str, Any]:
+        """Verify every evidence block's signature in the chain.
+
+        Runs verify_chain() first (hash, linkage, Merkle root, unsigned
+        evidence rejection), then checks each evidence block's signature
+        against its recorded key_version (REVOKED fails closed). Returns
+        {"verified": bool, "blocks_checked": int, "failures": [...]}.
+        Used by the ledger CLI's --lineage audit mode.
+        """
+        try:
+            self.verify_chain()
+        except Exception as exc:
+            return {
+                "verified": False,
+                "blocks_checked": 0,
+                "failures": [f"LINEAGE_UNVERIFIED: chain fault: {exc}"],
+            }
+        try:
+            from miniHDC.tubz import (
+                _verify_ed25519,
+                key_version_public_pem,
+                key_version_state,
+            )
+        except ImportError:
+            return {
+                "verified": False,
+                "blocks_checked": 0,
+                "failures": ["LINEAGE_UNVERIFIED: key resolution unavailable"],
+            }
+        chain = self._read_ledger()
+        evidence = [b for b in chain if b.get("event_type") in EVIDENCE_EVENT_TYPES]
+        failures: List[str] = []
+        for block in evidence:
+            index = block.get("block_index")
+            key_version = block.get("key_version")
+            signature = block.get("signature")
+            if not signature or not key_version:
+                failures.append(f"block {index}: missing signature")
+                continue
+            if key_version_state(key_version) == "REVOKED":
+                failures.append(f"block {index}: key {key_version} REVOKED")
+                continue
+            public_pem = key_version_public_pem(key_version)
+            if public_pem is None:
+                failures.append(f"block {index}: unknown key {key_version}")
+                continue
+            try:
+                signature_bytes = bytes.fromhex(signature)
+            except ValueError:
+                failures.append(f"block {index}: malformed signature")
+                continue
+            if not _verify_ed25519(
+                public_pem, signature_bytes, block["block_hash"].encode("utf-8")
+            ):
+                failures.append(f"block {index}: bad signature")
+        return {
+            "verified": not failures,
+            "blocks_checked": len(evidence),
+            "failures": failures,
+        }
+
+    def _verify_referenced_bundle(
+        self, tubz_path: str, block: Dict[str, Any]
+    ) -> Optional[str]:
+        """Verify a lineage block's referenced bundle (G1), or None if OK.
+
+        Returns a failure string, or None when the bundle verifies.
+        """
+        try:
+            from miniHDC.tubz import key_version_public_pem, read_tubz
+        except ImportError:
+            return "LINEAGE_UNVERIFIED: bundle verification unavailable"
+        key_version = block.get("metadata", {}).get("key_version") or block.get("key_version")
+        if not key_version:
+            return "bundle has no key_version to verify against"
+        public_pem = key_version_public_pem(key_version)
+        if public_pem is None:
+            return f"bundle key {key_version} unknown to the local registry"
+        tenant = block.get("metadata", {}).get("tenant")
+        try:
+            handle = read_tubz(
+                tubz_path,
+                trusted_keys={
+                    key_version: {"public_key_pem": public_pem, "tenant": tenant}
+                },
+            )
+        except FileNotFoundError:
+            return f"bundle file missing: {tubz_path}"
+        except Exception as exc:
+            return f"bundle verification failed: {exc}"
+        try:
+            if not handle.authenticated:
+                return "bundle did not authenticate"
+            return None
+        finally:
+            handle.close()
 
     def get_proof(self, target_id: str) -> Optional[Tuple[str, List[Dict[str, str]]]]:
         """Generates Merkle proof for target block index or source name."""

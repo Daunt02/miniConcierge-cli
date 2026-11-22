@@ -20,6 +20,84 @@ Any future authenticated format is a separately versioned format. Do not cite v1
 
 ---
 
+## TUBZ v2 — Authenticated format (MINIHDC-HARDEN-006, design G1)
+
+TUBZ v2 is a separately versioned authenticated format. It reuses the v1
+header layout exactly and fills the reserved signature field with a real
+Ed25519 signature. Version 2 means "authenticated", never "v1 with a
+different number": **v2 REQUIRES a signature** — there is no unsigned v2
+file; an unsigned bundle stays v1.
+
+### What is signed
+
+The signature covers the canonical 68-byte header prefix with `sig_len`
+excluded — `struct.pack("<4sH16sQIH32s", magic, version=2, uuid, tick,
+vector_count, vector_dim, payload_hash)`. Because `payload_hash` is the
+SHA-256 of the payload, signing the prefix binds the payload too. The
+writer never signs raw payload bytes.
+
+### Signature-field layout (offset 70, budget 186 bytes)
+
+`key_version` as a length-prefixed UTF-8 string (1-byte length, max 32
+bytes) followed by the 64-byte Ed25519 signature. Maximum field size 97
+bytes — inside the 186-byte budget with room to spare. `sig_len` is the
+total field length; the R3.5 bound (≤186) and the R3.8 zero-padding rule
+are unchanged.
+
+### Key material
+
+Keys live in the existing keystore (`.miniconcierge/keys`, 0o700; registry
+`.miniconcierge/keys.json`, 0o600) with the existing version states. Key
+families are per-tenant: the `key_id` IS the tenant id. Only ACTIVE keys
+sign. ACTIVE and RETIRED keys verify (historical verification after
+rotation). **REVOKED keys NEVER verify** — the design decides the policy
+`key_model.py` leaves open. The writer signs via
+`sign_payload_with_version()`; the `secret` parameter is never passed
+and never used.
+
+### Trusted-keys file
+
+A TOML file mapping `key_version` → `{public_key_pem, tenant}`:
+
+```toml
+[alice-v1]
+public_key_pem = '''-----BEGIN PUBLIC KEY-----
+...
+-----END PUBLIC KEY-----'''
+tenant = "alice"
+```
+
+`public_key_pem` may be inline PEM or a path to a PEM file. The reader
+accepts either a path to such a file or an in-memory mapping of the same
+shape. The `trusted_keys` parameter keeps its current name and meaning
+(a supplied trust set), and the fail-closed rule is preserved.
+
+### Reader rules (v2)
+
+- `trusted_keys=None` → `TUBZ_UNTRUSTED` (v2 never does a legacy
+  integrity-only read — that is a v1-only behavior).
+- Unknown `key_version` → `TUBZ_UNTRUSTED`.
+- REVOKED key version → `TUBZ_UNTRUSTED`.
+- Bad signature → `TUBZ_UNTRUSTED`.
+- Malformed signature field (bad length, bad UTF-8) → `TUBZ_SIG_INVALID`.
+- Tampered payload → `TUBZ_HASH_MISMATCH` (the v1 integrity check runs
+  first, before any signature logic).
+- Signing key missing / not ACTIVE → the writer raises before writing
+  anything (no partial file).
+- On success the handle carries `authenticated=True`,
+  `integrity_only=False`, `key_version`, and `signer` (the key id /
+  tenant).
+
+### What counts as authentication
+
+A valid Ed25519 signature over the canonical prefix by a key in the
+trusted set whose version is ACTIVE or RETIRED (not REVOKED). What does
+NOT count: the payload hash alone, the config fingerprint, the mere
+presence of signature bytes (`has_signature`), the ledger hash-chain
+alone, or any self-asserted metadata. A hash is not authentication.
+
+---
+
 ## File Structure Layout
 
 ```
