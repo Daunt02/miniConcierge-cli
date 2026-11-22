@@ -1,4 +1,4 @@
-# MiniConcierge.Api — FIX-001-S1 + R4 (miniGovern authority)
+# MiniConcierge.Api — FIX-001-S1 + R4 (miniGovern authority) + R5 (execution runtime)
 
 First .NET vertical slice for MC-MASTER-COMPLETION-001: mission intake →
 persist in PostgreSQL → read back, with data surviving an API restart.
@@ -7,6 +7,13 @@ R4 adds the authorization authority (miniGovern) in the API: real identity,
 durable authority records, Ed25519-signed grants issued by the authority
 only, and the enforcement point at the API boundary. Every endpoint now
 requires a valid session (no valid session → 401, state unchanged).
+
+R5 adds the execution runtime (miniQueue in the API + a local Python
+worker): authorized dispatch, atomic claim, step receipts, HOLD/resume/
+abort, retry/dead-letter, fan-out, and the queue — all against real
+PostgreSQL, all gated on the R4 authority. The SIMULATED path stays only
+as an explicit labeled simulation mode; every R5 run is `executionKind:
+'LIVE'`.
 
 **Slice-only security posture (read this first):** this API binds to
 **localhost only** (`http://127.0.0.1:5199`). That is a slice-only property
@@ -25,8 +32,12 @@ without a hosting decision (O5/O6, separate).
   mission's origin. Mission creation does NOT require a grant (intake
   precedes authorization).
 - `GET /missions/{id}` — `200` with the mission, `404` when unknown or in
-  another tenant.
-- `GET /missions` — list, newest first, tenant-scoped.
+  another tenant. R5: the mission read includes its run links (`runs`:
+  run id + status + execution kind + grant id + C4 seal-pending state +
+  step index); the gate decisions are on the run read
+  (`GET /api/v2/runs/{id}`), and the capsule is R6's.
+- `GET /missions` — list, newest first, tenant-scoped (each mission with
+  its run links).
 
 ### Authorization (R4, base /api/v2/)
 
@@ -49,6 +60,46 @@ without a hosting decision (O5/O6, separate).
 - `POST /api/v2/auth/grants/{id}/revoke` — revoke (reason recorded; bumps
   `consentVersion`; writes the revocation ledger entry).
 - `GET /api/v2/policy/active` — read the active policy (version + hash).
+
+### Execution runtime (R5, base /api/v2/)
+
+- `POST /api/v2/runs/dispatch` — dispatch an authorized mission. Body
+  `{ "missionId", "grantId", "priority": 50, "steps": [{ "name", "action":
+  "log"|"digest"|"write", "input" }] }`; the `Idempotency-Key` header is
+  REQUIRED (a replay returns the existing run, `200`; a fresh dispatch
+  `201`). The grant is revalidated server-side at the moment of the call
+  (C1 via the seam + C3); the caller must be the grantee. An invalid
+  grant refuses the dispatch (403, error code `grant-invalid`, specific
+  reason in `reasonCode`, e.g. `grant-expired`) and moves the mission to
+  BLOCKED (or AWAITING_APPROVAL when the spec changed).
+- `GET /api/v2/runs/{id}` — read one run (tenant-scoped).
+- `POST /api/v2/runs/{id}/steps` — worker step report (role `worker`).
+  Body `{ "stepIndex", "status": "completed"|"failed", "logText",
+  "artifacts": [{ "name", "contentBase64" }], "failureKind",
+  "failureReason", "workerId", "receipt" }`. The receipt is the one the
+  API derived at dispatch, echoed verbatim; it must verify against the
+  STORED grant (a client-supplied grant is refused, 403). Every report
+  extends the claim lease (the step report IS the heartbeat).
+- `POST /api/v2/runs/{id}/hold` — HOLD a RUNNING run with exact state
+  (step index, partial outputs, receipts so far). Optional body
+  `{ "partialOutputs": <any JSON value> }`.
+- `POST /api/v2/runs/{id}/resume` — resume a HOLD run: a live lease
+  resumes to RUNNING on the same worker; a lapsed lease resumes to
+  QUEUED for re-claim. A revoked/expired grant blocks resume (403) and
+  the mission goes BLOCKED.
+- `POST /api/v2/runs/{id}/abort` — abort (QUEUED/RUNNING/HOLD/RETRYING →
+  CANCELLED). Fail-safe: NO grant revalidation — a revoked grant must
+  never trap a run in HOLD. Requires the grantee or an approver.
+- `GET /api/v2/queue/items` — the queue (tenant-scoped): ordered by
+  priority DESC / enqueued ASC, positions recomputed live. The list is
+  the admission record — eligible AND ineligible items, each with its
+  reason; it does not reorder the queue.
+- `POST /api/v2/queue/claim` — worker claim (role `worker`). Body
+  `{ "grantId", "workerId" }`. Atomic: one statement, one row, one
+  worker (`FOR UPDATE SKIP LOCKED`); a lost race changes no state. The
+  grant is revalidated FOR ITS GRANTEE (the worker is not the grantee)
+  + C3 + CAS consent-version match; a refusal rolls the claim back (the
+  run stays QUEUED) and is recorded as `RUN_CLAIM_REFUSED`.
 
 ## R4 slice decisions (recorded)
 
@@ -105,6 +156,64 @@ valid grant behind it verifies as false. The receipt is NEVER the authority.
 `outbox_rows` accumulate with `published_at_utc` null until the relay slice
 exists. The atomic-write rule holds (state change + outbox row in the same
 transaction); publication is deferred, not hidden.
+
+## R5 slice decisions (recorded)
+
+### Worker identity: R4's opaque session (O7), role "worker"
+The worker authenticates with a session token provisioned by an operator
+via `POST /api/v2/auth/sessions` with roles `["worker"]` (dev bootstrap),
+placed in the worker's env as `MINICONCIERGE_WORKER_SESSION_TOKEN` — never
+committed, never logged. Revocation is the existing session revocation (a
+revoked/expired worker session claims nothing — the middleware 401s before
+any handler runs). Rationale: it reuses R4's verified session authority —
+no new secret scheme, no new table, real revocation, least-privilege via
+the role check. Operational limit: a long-running worker needs its token
+re-provisioned when the 8h session lifetime expires. The worker never
+holds the authority's signing key, never issues or verifies grants, never
+presents a client-supplied grant, never dispatches, never touches the
+database directly.
+
+### Claim lease + heartbeat
+`Queue:ClaimLeaseSeconds` 60, `Queue:HeartbeatIntervalSeconds` 15 (the
+step report IS the heartbeat — there is no separate heartbeat endpoint
+among the scope's 8). Rationale: local workers, steps bounded-fast; 60s
+is 4x the heartbeat, so a step that takes under a minute never loses its
+lease, and a crashed worker's run is re-queued within a minute (lazy
+sweep on the claim path).
+
+### Retry policy
+`Queue:MaxStepRetries` 3 (4 executions max per step), `Queue:MaxExecutionDurationSeconds`
+3600. A transient failure within the limit moves the run to RETRYING with
+a NEW idempotency key (`idem_<missionId>_<attempt>`); at the limit, or on
+a permanent failure, the run dead-letters (`RUN_DEAD_LETTERED` + terminal
+ledger entry).
+
+### C4 completion gate: DEFINED, NOT YET ENFORCED
+A run completes when its steps pass and its receipts are captured; the C4
+conjunct is defined in `RunReceiptService.EvaluateCompletionGate` and
+recorded `c4Enforced: false` / `c4Pending: true` in the run's gate
+decisions. A COMPLETED run carries `c4SealPending: true` and no C4 seal
+entry. R6 owns C4 verification — R5 never claims it.
+
+### GitHub Actions is NOT the execution engine
+GitHub Actions is CI + repository-native jobs only. There is no Actions
+execution workflow in this slice; the runtime is the API + the local
+Python worker (`src/MiniConcierge.Worker/`).
+
+### The Python worker
+`src/MiniConcierge.Worker/` — `worker.py` (claim loop + step driver,
+stdlib only), `executor.py` (the closed action set: `log` / `digest` /
+`write` — the worker performs exactly the declared action and receipts
+it; domain task execution is a future slice), `config.py` (env-only;
+required values fail fast, never default). See its README for the claim
+protocol and provisioning.
+
+## Out of scope in R4
+
+R6 evidence verification. R7–R9. The evaluator port (E1). The outbox
+relay. Vue/React, Netlify, the v03 cockpit. O5/O6 hosting. The charter
+amendment. CI workflow changes. (R5 execution runtime is no longer out of
+scope — it is this slice.)
 
 ## Prerequisites
 
@@ -186,18 +295,19 @@ Integration tests run against the real local PostgreSQL (no mocks, no
 Testcontainers — Docker is unavailable in this environment). The test
 fixture truncates the authority tables + `missions` in
 `miniconcierge_fix001_test` before each test class and never touches
-`miniconcierge_fix001`.
+`miniconcierge_fix001`. R5 adds `R5ExecutionTests` (17 tests: full LIVE
+run, idempotency, admission refusal, claim race, lease expiry, receipt +
+worker binding, retry/dead-letter, HOLD/resume/abort, fan-out, queue
+ordering, mission run links, R4 regression) — they build clean but **cannot execute on this
+VM**: `dotnet test` fails to connect its testhost after 90s (the AC12
+environmental block recorded in R4; reproduced for R5, 0 tests executed).
+The live-API evidence in the R5 receipt (curl sequence, worker end-to-end,
+restart survival, `psql` read-backs) is recorded as live-API evidence,
+never as `dotnet test` evidence.
 
 ## Out of scope in S1
 
 No Vue/React frontend, no miniGovern / miniQueue / miniJudge / miniHDC, no
-auth provider, no GitHub integration, no Python workers, no inference, no CI
-workflow changes, no deploy. Each is a separate slice with its own
-authorization.
-
-## Out of scope in R4
-
-R5 execution runtime (dispatch/hold/resume/abort, lifecycle state machine)
-— R4 defines the dispatch gate contract only. R6 evidence verification.
-R7–R9. The evaluator port (E1). The outbox relay. Vue/React, Netlify, the
-v03 cockpit. O5/O6 hosting. The charter amendment. CI workflow changes.
+auth provider, no GitHub integration, no inference, no CI workflow
+changes, no deploy. Each is a separate slice with its own authorization.
+(The Python worker is R5, not S1.)

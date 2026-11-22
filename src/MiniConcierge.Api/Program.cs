@@ -27,12 +27,19 @@ builder.Services.AddScoped<AuthorizationReceiptService>();
 builder.Services.AddScoped<MiniConcierge.Kernel.Contracts.IAuthorizationReceiptVerifier,
     AuthorizationReceiptService.AuthorizationReceiptVerifier>();
 
+// R5 execution runtime (miniQueue / workers). The claim service
+// revalidates grants through the frozen seam (r4-seam-1); it implements
+// no evaluator logic.
+builder.Services.AddScoped<MiniQueueService>();
+builder.Services.AddScoped<RunClaimService>();
+builder.Services.AddScoped<RunReceiptService>();
+
 var app = builder.Build();
 
 // Fail fast when no signing key is configured (see GrantSigningService).
 app.Services.GetRequiredService<GrantSigningService>();
 
-// Apply migrations (S1 InitialCreate + R4 authority tables) at startup.
+// Apply migrations (S1 InitialCreate + R4 authority tables + R5 run/queue tables) at startup.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -71,6 +78,8 @@ app.Use(async (context, next) =>
 
 app.MapMissionEndpoints();
 app.MapAuthorizationEndpoints();
+app.MapQueueEndpoints();
+app.MapRunEndpoints();
 
 app.Run();
 

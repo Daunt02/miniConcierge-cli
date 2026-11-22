@@ -66,8 +66,9 @@ public static class MissionEndpoints
                 .FirstOrDefaultAsync(m => m.IdempotencyKey == key.Value, cancellationToken);
             if (existing is not null)
             {
+                var existingRuns = await LoadRunsAsync(db, existing.Id, cancellationToken);
                 return TypedResults.Created(
-                    $"/missions/{existing.Id}", MissionResponse.From(existing));
+                    $"/missions/{existing.Id}", MissionResponse.From(existing, existingRuns));
             }
         }
 
@@ -96,6 +97,22 @@ public static class MissionEndpoints
             $"/missions/{mission.Id}", MissionResponse.From(mission));
     }
 
+    /// <summary>
+    /// R5: a mission read includes its run links (§5.1) — the run's id +
+    /// status + execution kind + grant + C4 seal-pending state. The gate
+    /// decisions are on the run read (GET /api/v2/runs/{id}); the capsule
+    /// is R6's. A fresh mission has no runs (empty list).
+    /// </summary>
+    private static async Task<List<Run>> LoadRunsAsync(
+        AppDbContext db,
+        Guid missionId,
+        CancellationToken cancellationToken) =>
+        await db.Runs
+            .Where(r => r.MissionId == missionId)
+            .OrderBy(r => r.CreatedAtUtc)
+            .ThenBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+
     private static async Task<Results<Ok<MissionResponse>, NotFound>> GetMissionAsync(
         Guid id,
         HttpContext http,
@@ -106,9 +123,13 @@ public static class MissionEndpoints
         var mission = await db.Missions.FindAsync([id], cancellationToken);
         // Tenant-scoped read: a mission from another tenant (or a pre-R4
         // row with no tenant) is not visible — it reads as not found.
-        return mission is null || mission.TenantId != principal.TenantId
-            ? TypedResults.NotFound()
-            : TypedResults.Ok(MissionResponse.From(mission));
+        if (mission is null || mission.TenantId != principal.TenantId)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var runs = await LoadRunsAsync(db, id, cancellationToken);
+        return TypedResults.Ok(MissionResponse.From(mission, runs));
     }
 
     private static async Task<Ok<List<MissionResponse>>> ListMissionsAsync(
@@ -121,9 +142,19 @@ public static class MissionEndpoints
             .Where(m => m.TenantId == principal.TenantId)
             .OrderByDescending(m => m.CreatedAtUtc)
             .ThenByDescending(m => m.Id)
-            .Select(m => MissionResponse.From(m))
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(missions);
+        var missionIds = missions.Select(m => m.Id).ToList();
+        var runsByMission = await db.Runs
+            .Where(r => missionIds.Contains(r.MissionId))
+            .OrderBy(r => r.CreatedAtUtc)
+            .ThenBy(r => r.Id)
+            .ToListAsync(cancellationToken);
+        var responses = missions
+            .Select(m => MissionResponse.From(
+                m,
+                runsByMission.Where(r => r.MissionId == m.Id).ToList()))
+            .ToList();
+        return TypedResults.Ok(responses);
     }
 
     /// <summary>

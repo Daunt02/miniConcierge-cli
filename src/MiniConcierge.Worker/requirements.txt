@@ -1,0 +1,3 @@
+# No third-party dependencies: the worker uses the Python standard
+# library only (urllib for HTTP, hashlib for digests). $0 new spend.
+# pytest (for the tests) is already installed in this VM (9.1.1).

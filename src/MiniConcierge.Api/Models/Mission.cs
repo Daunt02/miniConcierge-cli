@@ -75,6 +75,67 @@ public sealed class Mission
     }
 }
 
+/// <summary>
+/// R5 §4 mission lifecycle: the status state machine. S1/R4 left
+/// <see cref="Mission.Status"/> as "Created"; R5 implements these
+/// transitions on the mission record. The status values are exactly §4's;
+/// no SEALED mission status is added (sealing is a capsule/evidence
+/// transition, not a mission status). AUTHORIZED is the grant-verified
+/// admission state: it is entered and left inside the dispatch
+/// transaction (the stored row moves Created → QUEUED); the grant's
+/// existence is the AUTHORIZED evidence. FAILED is in the §4 vocabulary
+/// but is NOT produced by R5 (a failed step moves the run to RETRYING or
+/// DEAD_LETTER). EXPIRED is not produced by R5 (no expiry timer in this
+/// slice). A transition not in this table is refused with a reason and
+/// an audit entry (R5-AC9).
+/// </summary>
+public static class MissionLifecycle
+{
+    public const string Created = "Created";
+    public const string Intake = "INTAKE";
+    public const string Proposal = "PROPOSAL";
+    public const string Validating = "VALIDATING";
+    public const string AwaitingApproval = "AWAITING_APPROVAL";
+    public const string Authorized = "AUTHORIZED";
+    public const string Queued = "QUEUED";
+    public const string Running = "RUNNING";
+    public const string Completed = "COMPLETED";
+    public const string Failed = "FAILED";
+    public const string Blocked = "BLOCKED";
+    public const string Expired = "EXPIRED";
+    public const string Cancelled = "CANCELLED";
+    public const string Hold = "HOLD";
+    public const string Retrying = "RETRYING";
+    public const string DeadLetter = "DEAD_LETTER";
+
+    private static readonly Dictionary<string, HashSet<string>> Allowed = new()
+    {
+        [Created] = new() { Queued, Blocked, AwaitingApproval },
+        [AwaitingApproval] = new() { Queued, Blocked },
+        [Authorized] = new() { Queued, Blocked },
+        [Queued] = new() { Running, Cancelled, Blocked },
+        // RUNNING → QUEUED is the lease-expiry re-queue (a crashed
+        // worker's run returns to QUEUED for re-claim) — the only
+        // re-queue path; it is not a dispatch.
+        [Running] = new() { Hold, Retrying, Queued, Completed, DeadLetter, Cancelled, Blocked },
+        [Hold] = new() { Running, Queued, Cancelled, Blocked },
+        [Retrying] = new() { Running, Queued, DeadLetter, Cancelled, Blocked },
+        [Blocked] = new() { Queued, AwaitingApproval },
+        [Completed] = new(),
+        [Failed] = new(),
+        [DeadLetter] = new(),
+        [Cancelled] = new(),
+        [Expired] = new(),
+        [Intake] = new() { Proposal, Cancelled },
+        [Proposal] = new() { Validating, Cancelled },
+        [Validating] = new() { AwaitingApproval, Cancelled },
+    };
+
+    /// <summary>True iff the §4 transition table allows from → to.</summary>
+    public static bool IsValidTransition(string from, string to) =>
+        Allowed.TryGetValue(from, out var allowed) && allowed.Contains(to);
+}
+
 /// <summary>POST /missions request body.</summary>
 public sealed record CreateMissionRequest(
     string? Objective,
@@ -125,9 +186,13 @@ public sealed record MissionResponse(
     string? Origin,
     Guid? PrincipalId,
     string SpecVersion,
-    string SpecHash)
+    string SpecHash,
+    List<MissionRunLink> Runs)
 {
-    public static MissionResponse From(Mission mission) => new(
+    /// <summary>A mission with no run links loaded (create path — a fresh mission has no runs).</summary>
+    public static MissionResponse From(Mission mission) => From(mission, []);
+
+    public static MissionResponse From(Mission mission, List<Run> runs) => new(
         mission.Id,
         mission.Objective,
         mission.Scope,
@@ -139,5 +204,34 @@ public sealed record MissionResponse(
         mission.Origin,
         mission.PrincipalId,
         mission.SpecVersion,
-        mission.ComputeSpecHash());
+        mission.ComputeSpecHash(),
+        runs.Select(MissionRunLink.From).ToList());
+}
+
+/// <summary>
+/// One run link on a mission read (R5 §5.1: mission reads include run
+/// links — gate decisions + grant + run + capsule links). The link carries
+/// the run's id, status, execution kind, grant id, and C4 seal-pending
+/// state; the gate decisions themselves are on the run read
+/// (<c>GET /api/v2/runs/{id}</c>), and the capsule is R6's — the link's
+/// <c>C4SealPending</c> is the handoff state, and the terminal receipt set
+/// is the RUN_COMPLETED ledger entry for the run id.
+/// </summary>
+public sealed record MissionRunLink(
+    Guid RunId,
+    string Status,
+    string ExecutionKind,
+    Guid GrantId,
+    bool C4SealPending,
+    int StepIndex,
+    DateTime CreatedAtUtc)
+{
+    public static MissionRunLink From(Run run) => new(
+        run.Id,
+        run.Status,
+        run.ExecutionKind,
+        run.GrantId,
+        run.C4SealPending,
+        run.StepIndex,
+        run.CreatedAtUtc);
 }
