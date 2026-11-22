@@ -39,9 +39,13 @@ def test_mcp_client_stochastic_isolation():
     with pytest.raises(ValueError):
         client.execute_tool("random_sample", {}, tool_effect="STOCHASTIC")
 
-def test_slm_adapter_run():
+def test_slm_adapter_run(tmp_path):
     from miniSLM.adapter import SLMAdapter
-    adapter = SLMAdapter()
+    # D-006-1 (MINIHDC-HARDEN-006, contract 4.0): the adapter requires a
+    # tenant; the repo test uses "test" on an isolated tmp persistence
+    # path (the default CWD-relative path must not gain real state from
+    # a test run). No assertion changed.
+    adapter = SLMAdapter(tenant="test", persistence_path=str(tmp_path / "mem.json"))
     res = adapter.run("Generate test function")
     assert "bluf" in res or "Deterministic" in res
 

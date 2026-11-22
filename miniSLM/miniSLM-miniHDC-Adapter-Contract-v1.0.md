@@ -1,5 +1,38 @@
 % miniSLM ↔ miniHDC Adapter Contract (API Boundary Spec) — v1.0
 
+## Contract version 4.0 (MINIHDC-HARDEN-006, 2026-11-21)
+
+The adapter reports contract version **4.0**. This is a breaking change
+from 3.0 (the contract's own versioning rules: breaking changes MUST
+require a new major version), and the v3.0 surface is gone — there is no
+silent fallback to untenant-ed operation.
+
+What changed in 4.0 (tenant access control, design G3):
+
+- **Tenant is REQUIRED on every operation.** The adapter constructor
+  takes `tenant: str` (required, no default). A missing tenant → `401`.
+  There is no default tenant: a default would let callers silently share
+  a namespace, which is exactly the confusion tenancy exists to prevent.
+- **Record ids are tenant-scoped.** The record key is
+  `(tenant, record_id)`. The same id under two tenants names two
+  different records. A query only ever sees the caller's tenant's
+  records. A direct `GetRecord` of another tenant's id → `403`.
+- **Writes carry optimistic concurrency.** Mutations accept
+  `expected_version`; a stale version → `409` carrying the current
+  version.
+- **Deletes are tombstones.** A deleted record is retained with
+  `tombstone = 1` and `deletedAt`; standard queries MUST NOT return
+  tombstoned items.
+- **Audit.** Every lineage block carries `tenant` and `signer_key_id`
+  (the contract's audit-metadata MUST, made concrete).
+- **Lineage.** Insert/update/delete write signed lineage blocks;
+  records carry `source` (`tenant:<id>:source:<name>`) and
+  `lineage_verified` on read.
+
+Existing callers (tests, the MCP client, the CLI bridge) must pass a
+tenant. The 3.0 behavior (untenant-ed construction, hard deletes, the
+single-writer flock) is removed, not deprecated.
+
 # Table of Contents
 
 - Overview
@@ -39,12 +72,13 @@ The adapter contract is designed to guarantee:
 
 ## API Surface
 
-The contract defines the following logical operations:
+The contract defines the following logical operations (all tenant-scoped
+in 4.0 — every operation takes the constructor's tenant):
 
 - `Encode(prompt, options) -> {vector, seed, meta}`
-- `Insert(id, vector, metadata) -> {status, version}`
+- `Insert(id, vector, metadata, expected_version?) -> {status, version}`
 - `Query(vector, k, options) -> {items, meta}`
-- `Delete(id, options) -> {status, deletedAt}`
+- `Delete(id, options, expected_version?) -> {status, deletedAt}`
 - `GetRecord(id) -> {record}`
 - `GetHealth() -> {status, stats}`
 
@@ -124,7 +158,9 @@ Vectors are logically float arrays of length $d$. Encoded transfer formats may u
 
 ### Delete
 
-- `Delete` may be hard delete or tombstone depending on configuration.
+- `Delete` is a tombstone delete in 4.0: the row is retained with
+  `tombstone = 1` and `deletedAt`, its history is preserved, and it
+  writes a `RECORD_DELETED` lineage block. The 3.0 hard delete is gone.
 - Standard query operations `MUST NOT` return tombstoned or deleted items unless explicitly requested by an administrative mode.
 
 ## Consistency and Ordering Guarantees

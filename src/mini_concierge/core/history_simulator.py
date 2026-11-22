@@ -41,7 +41,10 @@ class HistorySimulator:
     def __init__(self, c_level: int, output_dir: Path) -> None:
         self.c_level = c_level
         self.output_dir = output_dir
-        self.adapter = SLMAdapter()
+        # D-006-1 (MINIHDC-HARDEN-006, contract 4.0): the simulator only
+        # ever calls .run() (generation, no store access), but the
+        # constructor requires a tenant; it gets "history-simulator".
+        self.adapter = SLMAdapter(tenant="history-simulator")
         self.ledger_root = data_root() / "hdc_ledger_blocks"
 
     def run(self, interval: int) -> None:

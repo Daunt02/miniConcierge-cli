@@ -60,9 +60,12 @@ def test_parser_and_ast_building():
 
 
 def test_interpreter_evaluation_and_hdc_math():
+    # MINIHDC-HARDEN-003 (D-003-1): the language's BUNDLE op is the spec ⊕
+    # (majority vote), so it takes an ODD number of operands — the old
+    # two-operand bundle is now a tie-BAN violation. Three operands here.
     code = """
     $vecA = bind("intent_1", "policy_1")
-    $vecB = bundle([$vecA, "intent_2"])
+    $vecB = bundle([$vecA, "intent_2", "intent_3"])
     ⊙ hvm_execute
     ∇ coherence >= 0.9
     """
@@ -76,6 +79,15 @@ def test_interpreter_evaluation_and_hdc_math():
     assert isinstance(res["env"]["vecB"], Hypervector)
     assert len(res["nodes"]) >= 1
     assert res["nodes"][0]["action"] == "hvm_execute"
+    # BUNDLE is the spec ⊕: the result is a majority-vote (bipolar, one
+    # magnitude) bundle of the three operand vectors.
+    assert len({round(abs(x), 9) for x in res["env"]["vecB"].data}) == 1
+    expected_b = Hypervector.bundle([
+        res["env"]["vecA"],
+        interpreter._to_hypervector("intent_2"),
+        interpreter._to_hypervector("intent_3"),
+    ])
+    assert res["env"]["vecB"].data == expected_b.data
 
 
 def test_checkpoint_gates_approval_and_rejection():
