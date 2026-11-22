@@ -45,8 +45,9 @@ def load_tubz(
     json_output: bool = typer.Option(False, "--json", help="Emit raw JSON output"),
 ) -> None:
     """
-    Memory-map a binary .tubz file, validate payload hash and optional signature,
-    and register the bundle in MiniHDCStore.
+    Read a binary .tubz file into a verified snapshot, validate the
+    payload hash (integrity-only; no authentication, no signature
+    mechanism in v1), and register the bundle in MiniHDCStore.
     """
     target_path = path_or_uuid
 

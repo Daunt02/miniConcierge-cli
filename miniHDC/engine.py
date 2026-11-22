@@ -268,15 +268,26 @@ class HDCMemory:
         }
         return True
 
-    def query(self, query_vec: Hypervector, k: int = 10, threshold: float = 0.25) -> List[Dict[str, Any]]:
+    def query(self, query_vec: Hypervector, k: int = 10, threshold: float = 0.25, namespace: Optional[str] = None) -> List[Dict[str, Any]]:
         """
         Ranked retrieval by cosine similarity score above threshold.
+
+        Namespace filtering (MINIHDC-HARDEN-004 / D-004-1) happens DURING
+        candidate selection: records whose metadata namespace does not
+        match are excluded before ranking and truncation, so a namespace
+        query can never return zero results merely because higher-ranked
+        records belong to other namespaces. namespace=None (default)
+        disables filtering; existing callers are unaffected.
         """
         if query_vec.dimension != self.dimension:
             raise ValueError(f"Query vector dimension {query_vec.dimension} != memory dimension {self.dimension}")
 
         results = []
         for rec_id, item in self.records.items():
+            if namespace is not None:
+                item_ns = (item.get("metadata") or {}).get("namespace", "default")
+                if item_ns != namespace:
+                    continue
             score = query_vec.similarity(item["vector"])
             if score >= threshold:
                 results.append({

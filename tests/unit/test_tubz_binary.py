@@ -1,5 +1,5 @@
 """
-Unit tests for binary TUBz serialization, mmap deserialization, and MiniHDCStore.
+Unit tests for binary TUBz serialization, snapshot deserialization, and MiniHDCStore.
 """
 
 import os
@@ -31,7 +31,7 @@ def test_tubz_binary_roundtrip(tmp_path):
     assert os.path.exists(written_path)
     assert os.path.getsize(written_path) == 256 + (5 * 1280)
 
-    # 2. Read binary bundle via zero-copy mmap
+    # 2. Read binary bundle into a verified snapshot
     handle = read_tubz(written_path)
 
     assert handle.header.bundle_uuid == bundle_uuid
