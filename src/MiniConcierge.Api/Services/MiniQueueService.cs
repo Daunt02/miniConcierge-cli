@@ -55,18 +55,21 @@ public sealed class MiniQueueService
     private readonly MiniGovernService _govern;
     private readonly AuthorizationReceiptService _receipts;
     private readonly IAuthorizationReceiptVerifier _receiptVerifier;
+    private readonly C4EvaluationService _c4;
 
     public MiniQueueService(
         AppDbContext db,
         MiniGovernService govern,
         AuthorizationReceiptService receipts,
         IAuthorizationReceiptVerifier receiptVerifier,
+        C4EvaluationService c4,
         IConfiguration configuration)
     {
         _db = db;
         _govern = govern;
         _receipts = receipts;
         _receiptVerifier = receiptVerifier;
+        _c4 = c4;
         ClaimLeaseSeconds = configuration.GetValue("Queue:ClaimLeaseSeconds", 60);
         HeartbeatIntervalSeconds = configuration.GetValue("Queue:HeartbeatIntervalSeconds", 15);
         MaxStepRetries = configuration.GetValue("Queue:MaxStepRetries", 3);
@@ -686,7 +689,15 @@ public sealed class MiniQueueService
             }
             else
             {
-                // Last step completed: evaluate the completion gate.
+                // Last step completed: evaluate the completion gate. R6
+                // ENFORCES the C4 conjunct (R5 recorded it NOT YET
+                // ENFORCED): the completion transition calls the C4 check.
+                // Without ALLOW the run does NOT complete — it stays
+                // RUNNING with all steps done, C4SealPending true, and the
+                // refusal recorded (reason + diagnostics on the run's gate
+                // decisions and in a C4_COMPLETION_REFUSED outbox row). No
+                // state is lost: the operator repairs the evidence and
+                // re-requests the seal via POST /api/v2/runs/{id}/seal.
                 var gate = RunReceiptService.EvaluateCompletionGate(run, steps);
                 AppendGateDecision(run, new Dictionary<string, object?>
                 {
@@ -694,9 +705,9 @@ public sealed class MiniQueueService
                     ["outcome"] = gate.CanComplete ? "ALLOW" : "DENY",
                     ["stepsPass"] = gate.StepsPass,
                     ["receiptsCaptured"] = gate.ReceiptsCaptured,
-                    ["c4Enforced"] = gate.C4Enforced,
+                    ["c4Enforced"] = true,
                     ["c4Pending"] = true,
-                    ["c4PendingReason"] = gate.C4PendingReason,
+                    ["c4PendingReason"] = "C4 check runs now (R6); the seal request is pending until it ALLOWs.",
                 });
                 if (!gate.CanComplete)
                 {
@@ -706,25 +717,51 @@ public sealed class MiniQueueService
                     return (null, "completion-gate-failed", "completion-gate-failed");
                 }
 
-                run.Status = MissionLifecycle.Completed;
                 run.C4SealPending = true;
-                run.CompletedAtUtc = now;
-                TransitionMission(mission, MissionLifecycle.Completed);
-                await MarkQueueItemAsync(run, eligible: false, "completed", cancellationToken);
-                var terminalSet = RunReceiptService.BuildTerminalReceiptSet(run, steps, mission);
-                AppendOutbox(
-                    "RUN_COMPLETED",
-                    run.Id.ToString(),
-                    CanonicalJson.Stringify(new Dictionary<string, object?>
-                    {
-                        ["runId"] = run.Id.ToString(),
-                        ["missionId"] = run.MissionId.ToString(),
-                        ["executionKind"] = "LIVE",
-                        ["terminalReceiptSet"] = JsonSerializer.Deserialize<JsonElement>(terminalSet),
-                    }),
-                    correlationId: run.Id,
-                    causationId: null);
-                await AppendLedgerEntryAsync("RUN_COMPLETED", run.Id.ToString(), terminalSet, cancellationToken);
+                var c4 = await _c4.EvaluateAsync(run.Id, cancellationToken);
+                AppendGateDecision(run, new Dictionary<string, object?>
+                {
+                    ["gate"] = "c4",
+                    ["outcome"] = c4.Outcome,
+                    ["reasonCode"] = c4.ReasonCode,
+                    ["evaluationId"] = c4.EvaluationId,
+                    ["capsuleId"] = c4.CapsuleId?.ToString(),
+                });
+                if (c4.Outcome != "ALLOW")
+                {
+                    // C4 refusal semantics (R6 slice decision, recorded in
+                    // the receipt): the run STAYS RUNNING. BLOCKED would
+                    // conflate a repairable verification failure with an
+                    // authorization failure (R5's meaning of BLOCKED) and
+                    // would need a separate unblock path; RUNNING keeps
+                    // the seal-retry path open without inventing a new
+                    // status. The step report itself succeeded (200) —
+                    // the run just did not complete.
+                    run.C4SealPending = true;
+                    AppendOutbox(
+                        "C4_COMPLETION_REFUSED",
+                        run.Id.ToString(),
+                        CanonicalJson.Stringify(new Dictionary<string, object?>
+                        {
+                            ["runId"] = run.Id.ToString(),
+                            ["missionId"] = run.MissionId.ToString(),
+                            ["reasonCode"] = c4.ReasonCode,
+                            ["evaluationId"] = c4.EvaluationId,
+                            ["diagnostics"] = c4.Diagnostics.Select(d => new Dictionary<string, object?>
+                            {
+                                ["code"] = d.Code,
+                                ["severity"] = d.Severity,
+                                ["message"] = d.Message,
+                                ["path"] = d.Path,
+                            }).ToList(),
+                        }),
+                        correlationId: run.Id,
+                        causationId: null);
+                    await _db.SaveChangesAsync(cancellationToken);
+                    return (run, null, null);
+                }
+
+                await CompleteSealedRunAsync(run, mission, steps, cancellationToken);
             }
         }
         else if (report.Status == "failed")
@@ -919,6 +956,42 @@ public sealed class MiniQueueService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// Completes a run whose C4 check ALLOWed (R6): run + mission →
+    /// COMPLETED, queue item ineligible, RUN_COMPLETED outbox row +
+    /// terminal ledger entry. Called from the last-step report path and
+    /// from the seal endpoint (a run sealed after a C4 refusal completes
+    /// through the same transition). C4SealPending is already false —
+    /// the seal cleared it on success.
+    /// </summary>
+    internal async Task CompleteSealedRunAsync(
+        Run run,
+        Mission mission,
+        List<RunStep> steps,
+        CancellationToken cancellationToken)
+    {
+        var now = TruncateToMicroseconds(DateTime.UtcNow);
+        run.Status = MissionLifecycle.Completed;
+        run.C4SealPending = false;
+        run.CompletedAtUtc = now;
+        TransitionMission(mission, MissionLifecycle.Completed);
+        await MarkQueueItemAsync(run, eligible: false, "completed", cancellationToken);
+        var terminalSet = RunReceiptService.BuildTerminalReceiptSet(run, steps, mission);
+        AppendOutbox(
+            "RUN_COMPLETED",
+            run.Id.ToString(),
+            CanonicalJson.Stringify(new Dictionary<string, object?>
+            {
+                ["runId"] = run.Id.ToString(),
+                ["missionId"] = run.MissionId.ToString(),
+                ["executionKind"] = "LIVE",
+                ["terminalReceiptSet"] = JsonSerializer.Deserialize<JsonElement>(terminalSet),
+            }),
+            correlationId: run.Id,
+            causationId: null);
+        await AppendLedgerEntryAsync("RUN_COMPLETED", run.Id.ToString(), terminalSet, cancellationToken);
+    }
+
     /// <summary>Marks the run's queue item ineligible with the reason (claim/abort/dead-letter/complete).</summary>
     internal async Task MarkQueueItemAsync(Run run, bool eligible, string reason, CancellationToken cancellationToken)
     {
@@ -1028,7 +1101,25 @@ public sealed class MiniQueueService
     /// <summary>
     /// Hash-chained ledger append (R4's rule, reused): hash(i) =
     /// SHA256(hash(i-1) + canonicalPayload); genesis previous hash is 64
-    /// zeros.
+    /// zeros. R6 fix (revised 2026-11-25 after live evidence): entries
+    /// added earlier in THIS transaction are not yet in the database, so
+    /// the DB query alone would chain every entry in one transaction to
+    /// the same previous hash (the seal + verify + complete sequence
+    /// appends three entries in one transaction). The in-flight tail is
+    /// the last ADDED entry in this transaction, ordered by CreatedAtUtc
+    /// — the true append order. Two earlier forms were WRONG and are
+    /// recorded so they are not reintroduced: (a)
+    /// <c>Local.LastOrDefault()</c> — DbSet.Local does NOT guarantee
+    /// insertion order (observed live: in the seal+verify+complete
+    /// triple every entry chained to the pre-transaction tail);
+    /// (b) max-Sequence as the DB tail — the database-assigned Sequence
+    /// reflects EF's insert order at SaveChanges, not the order entries
+    /// were added (observed live: two same-transaction entries swapped
+    /// sequence order, so the next transaction's tail query picked the
+    /// wrong predecessor). The DB fallback therefore orders by
+    /// CreatedAtUtc, then Sequence as a tiebreak. (The cross-request
+    /// race — two concurrent transactions reading the same DB tail — is
+    /// pre-existing R5 behavior, unchanged here.)
     /// </summary>
     internal async Task AppendLedgerEntryAsync(
         string entryType,
@@ -1036,10 +1127,24 @@ public sealed class MiniQueueService
         string canonicalPayload,
         CancellationToken cancellationToken)
     {
-        var last = await _db.LedgerEntries
-            .OrderByDescending(e => e.Sequence)
-            .FirstOrDefaultAsync(cancellationToken);
-        var previousHash = last?.Hash ?? new string('0', 64);
+        var localAdded = _db.LedgerEntries.Local
+            .Where(e => _db.Entry(e).State == EntityState.Added)
+            .OrderByDescending(e => e.CreatedAtUtc)
+            .FirstOrDefault();
+        string previousHash;
+        if (localAdded is not null)
+        {
+            previousHash = localAdded.Hash;
+        }
+        else
+        {
+            var last = await _db.LedgerEntries
+                .OrderByDescending(e => e.CreatedAtUtc)
+                .ThenByDescending(e => e.Sequence)
+                .FirstOrDefaultAsync(cancellationToken);
+            previousHash = last?.Hash ?? new string('0', 64);
+        }
+
         var hash = CanonicalJson.Sha256Hex(previousHash + canonicalPayload);
         _db.LedgerEntries.Add(new LedgerEntry
         {

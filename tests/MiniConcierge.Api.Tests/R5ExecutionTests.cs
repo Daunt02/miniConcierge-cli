@@ -21,9 +21,10 @@ namespace MiniConcierge.Api.Tests;
 /// missions before each test and never touches the development database.
 ///
 /// Covers R5-AC1–AC15 + the seven S1-carried requirements (AC14: the R4
-/// mission flow still works). The C4 completion-gate conjunct is DEFINED
-/// and recorded NOT YET ENFORCED (R6 owns it): a COMPLETED run carries
-/// C4SealPending = true and no C4 seal entry.
+/// mission flow still works). R6 SUPERSEDES the C4 deferral recorded here
+/// at R5 time: the C4 completion-gate conjunct is now ENFORCED (R6) — a
+/// run completes WITH a capsule and C4SealPending = false, and a run
+/// whose C4 check DENYs does not complete (see R6EvidenceTests).
 /// </summary>
 public sealed class R5ExecutionTests : IAsyncLifetime
 {
@@ -264,7 +265,9 @@ public sealed class R5ExecutionTests : IAsyncLifetime
         Assert.Equal(Sha256("one"), afterStep0.Steps[0].LogDigest);
         Assert.Contains(Sha256("artifact-a"), afterStep0.Steps[0].ArtifactDigestsJson);
 
-        // Step 1 completes the run: COMPLETED, C4 seal pending (R6 owns it).
+        // Step 1 completes the run: COMPLETED with a capsule (R6 enforces
+        // the C4 conjunct at the completion transition — the R5 deferral
+        // "C4 seal pending" is superseded; see the class docstring).
         var (step1Status, completed, _) = await ReportStepAsync(worker, run.Id, new
         {
             stepIndex = 1,
@@ -278,7 +281,7 @@ public sealed class R5ExecutionTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.OK, step1Status);
         Assert.Equal("COMPLETED", completed!.Status);
-        Assert.True(completed.C4SealPending);
+        Assert.False(completed.C4SealPending);
         Assert.Equal(Sha256("two"), completed.Steps[1].LogDigest);
 
         // One outbox row per transition (AC11), terminal ledger entry (AC8).
@@ -297,12 +300,17 @@ public sealed class R5ExecutionTests : IAsyncLifetime
             .ToListAsync();
         Assert.Single(ledger);
         Assert.Contains("c4SealPending", ledger[0].CanonicalPayload);
-        // C4 is NOT enforced by R5: no C4 seal entry exists.
+        // C4 IS enforced by R6: the seal entry exists (entry type
+        // CAPSULE_SEALED, not the R5-time placeholder RUN_C4_SEALED) and
+        // the gate decisions record c4Enforced: true.
         Assert.Empty(await db.LedgerEntries
             .Where(e => e.EntryType == "RUN_C4_SEALED")
             .ToListAsync());
+        Assert.NotEmpty(await db.LedgerEntries
+            .Where(e => e.EntryType == "CAPSULE_SEALED")
+            .ToListAsync());
         var storedRun = await db.Runs.FindAsync(run.Id);
-        Assert.Contains("\"c4Enforced\":false", storedRun!.GateDecisionsJson);
+        Assert.Contains("\"c4Enforced\":true", storedRun!.GateDecisionsJson);
         Assert.Contains("\"c4Pending\":true", storedRun.GateDecisionsJson);
         var item = await db.QueueItems.FirstAsync(q => q.RunId == run.Id);
         Assert.False(item.Eligibility);
@@ -860,7 +868,9 @@ public sealed class R5ExecutionTests : IAsyncLifetime
         var done = await requester.GetFromJsonAsync<MissionResponse>($"/missions/{missionId}", JsonOptions);
         var doneLink = Assert.Single(done!.Runs);
         Assert.Equal("COMPLETED", doneLink.Status);
-        Assert.True(doneLink.C4SealPending);
+        // R6: a completed run carries its capsule (seal pending cleared).
+        Assert.False(doneLink.C4SealPending);
+        Assert.NotNull(doneLink.CapsuleId);
     }
 
     // ---- AC14: R4 regression — the S1 mission flow still works ----

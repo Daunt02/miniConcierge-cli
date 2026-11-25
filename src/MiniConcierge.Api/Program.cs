@@ -34,12 +34,24 @@ builder.Services.AddScoped<MiniQueueService>();
 builder.Services.AddScoped<RunClaimService>();
 builder.Services.AddScoped<RunReceiptService>();
 
+// R6 evidence verification (miniEvidence). The evidence signing service
+// is a singleton: it holds the Ed25519 evidence key (env/user-secrets
+// only — see EvidenceSigningService), distinct from miniGovern's
+// grant-signing key. It is resolved eagerly at startup so a missing key
+// fails fast with a clear error instead of on the first request.
+builder.Services.AddSingleton<EvidenceSigningService>();
+builder.Services.AddScoped<CapsuleService>();
+builder.Services.AddScoped<EvidenceVerificationService>();
+builder.Services.AddScoped<IEvidenceVerifier, EvidenceVerificationService>();
+builder.Services.AddScoped<C4EvaluationService>();
+
 var app = builder.Build();
 
 // Fail fast when no signing key is configured (see GrantSigningService).
 app.Services.GetRequiredService<GrantSigningService>();
+app.Services.GetRequiredService<EvidenceSigningService>();
 
-// Apply migrations (S1 InitialCreate + R4 authority tables + R5 run/queue tables) at startup.
+// Apply migrations (S1 InitialCreate + R4 authority tables + R5 run/queue tables + R6 evidence tables) at startup.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -80,6 +92,7 @@ app.MapMissionEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapQueueEndpoints();
 app.MapRunEndpoints();
+app.MapEvidenceEndpoints();
 
 app.Run();
 
