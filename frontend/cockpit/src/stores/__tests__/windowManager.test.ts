@@ -218,4 +218,28 @@ describe('window manager store', () => {
     expect(attempt.ok).toBe(false);
     expect(refuseReason(attempt)).toBe('investigation requires an anchored entity');
   });
+
+  it('consumeSnapshot returns the recorded snapshot exactly once, then null (R7 repair, V-F-7-1)', () => {
+    const store = useWindowManagerStore();
+    const opened = store.openWindow(2, missionAnchor('m-1'));
+    expect(opened.ok).toBe(true);
+    const id = okId(opened);
+    // Nothing recorded yet.
+    expect(store.consumeSnapshot(id)).toBeNull();
+    // Unknown window.
+    expect(store.consumeSnapshot('win-does-not-exist')).toBeNull();
+
+    const snapshot = { scrollTop: 120, selection: 'run r-1', inputText: 'operator note' };
+    expect(store.captureSnapshot(id, snapshot)).toBe(true);
+    expect(store.shelveWindow(id).ok).toBe(true);
+    expect(store.recallWindow(id).ok).toBe(true);
+    // Recall keeps the snapshot on the record until consumed.
+    expect(store.windows[id].snapshot).toEqual(snapshot);
+    const consumed = store.consumeSnapshot(id);
+    expect(consumed).toEqual(snapshot);
+    // Consumed: the record is cleared and a second consume returns null —
+    // a snapshot can never be applied twice or re-applied stale.
+    expect(store.windows[id].snapshot).toBeNull();
+    expect(store.consumeSnapshot(id)).toBeNull();
+  });
 });

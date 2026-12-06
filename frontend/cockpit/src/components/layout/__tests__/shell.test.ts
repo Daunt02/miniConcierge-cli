@@ -117,4 +117,33 @@ describe('Shell', () => {
     expect(css).toMatch(/\.virtual-list-viewport\s*\{[^}]*overflow-y:\s*auto/s);
     wrapper.unmount();
   });
+
+  it('no internal scrollers in any window component — only the virtualized viewer may scroll inside <main> (R7-AC7, V-F-7-2)', async () => {
+    const wrapper = mount(Shell, { global: { plugins: [createPinia()] } });
+    await flushPromises();
+    // The R7 verifier identified this gap: the shell test could not catch
+    // window-content scrollers. It now reads the shipped window-component
+    // styles directly (same file-read pattern as the style.css assertions
+    // above — jsdom has no layout and Vite's CSS handling returns empty
+    // strings in this harness). Any re-added `overflow-y: auto` (or
+    // `overflow: auto` / `scroll`) in a window component fails this test.
+    const here = dirname(fileURLToPath(import.meta.url));
+    const windowComponents = [
+      'InspectorDrawer.vue',
+      'DecisionOverlay.vue',
+      'InvestigationWorkspace.vue',
+      'TemporalLayer.vue',
+    ];
+    for (const file of windowComponents) {
+      const source = readFileSync(join(here, `../../windows/${file}`), 'utf8');
+      const style = source.match(/<style[^>]*>([\s\S]*?)<\/style>/)?.[1] ?? '';
+      expect(style, `${file} style`).not.toMatch(/overflow-y\s*:\s*(auto|scroll)/);
+      expect(style, `${file} style`).not.toMatch(/overflow\s*:\s*(auto|scroll)/);
+    }
+    // The exception that proves the assertion is scoped: the virtualized
+    // viewer remains the one permitted scroller inside <main>.
+    const virtualList = readFileSync(join(here, '../../windows/VirtualList.vue'), 'utf8');
+    expect(virtualList).toMatch(/\.virtual-list-viewport\s*\{[^}]*overflow-y:\s*auto/s);
+    wrapper.unmount();
+  });
 });
