@@ -8,9 +8,9 @@ namespace MiniConcierge.Api.Models;
 /// worker (RUNNING), and ends in COMPLETED, DEAD_LETTER, or CANCELLED.
 /// <c>ExecutionKind</c> is always "LIVE" for a worker-produced run — it is
 /// set by the API, never accepted from a client (R5-AC8). The C4
-/// completion-gate conjunct is NOT YET ENFORCED (R6 owns it):
-/// <see cref="C4SealPending"/> is true on a COMPLETED run and is never
-/// cleared by R5.
+/// completion-gate conjunct is ENFORCED by R6: the completion transition
+/// calls the C4 check (seal + verification path) and refuses completion
+/// without ALLOW (see <see cref="C4SealPending"/>).
 /// </summary>
 public sealed class Run
 {
@@ -85,9 +85,23 @@ public sealed class Run
     public string? GateDecisionsJson { get; set; }
 
     /// <summary>
-    /// True on a COMPLETED run: the C4 seal was requested and is pending
-    /// (R6 owns the verification path). Never cleared by R5. False before
-    /// completion.
+    /// True on a COMPLETED run in R5, and on a RUNNING run whose steps
+    /// are done but whose C4 check DENY'd in R6: the C4 seal was
+    /// requested and is pending (R6 owns the verification path). R6
+    /// clears it only on seal success. C4 refusal semantics (R6 slice
+    /// decision, recorded in the R6 receipt): on a C4 DENY the run STAYS
+    /// RUNNING (all steps complete), the reason + diagnostics are
+    /// recorded on the run's gate decisions and in a C4_COMPLETION_REFUSED
+    /// outbox row, C4SealPending stays true, and no state is lost — the
+    /// operator repairs the evidence and re-requests the seal via
+    /// POST /api/v2/runs/{id}/seal. BLOCKED was not chosen: it would
+    /// conflate a repairable verification failure with an authorization
+    /// failure (R5's meaning of BLOCKED) and would need a separate
+    /// unblock path; RUNNING keeps the seal-retry path open without
+    /// inventing a new status. A RUNNING run with all steps complete
+    /// cannot accept further step reports (step-not-found) and is subject
+    /// to the claim-lease sweep (re-queued on lease expiry) — the seal
+    /// endpoint accepts RUNNING, QUEUED, and COMPLETED-with-pending runs.
     /// </summary>
     public bool C4SealPending { get; set; }
 

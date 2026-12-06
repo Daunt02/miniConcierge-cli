@@ -101,7 +101,8 @@ public static class MissionEndpoints
     /// R5: a mission read includes its run links (§5.1) — the run's id +
     /// status + execution kind + grant + C4 seal-pending state. The gate
     /// decisions are on the run read (GET /api/v2/runs/{id}); the capsule
-    /// is R6's. A fresh mission has no runs (empty list).
+    /// is R6's — R6 adds the latest capsule id to each run link (null
+    /// while unsealed). A fresh mission has no runs (empty list).
     /// </summary>
     private static async Task<List<Run>> LoadRunsAsync(
         AppDbContext db,
@@ -112,6 +113,34 @@ public static class MissionEndpoints
             .OrderBy(r => r.CreatedAtUtc)
             .ThenBy(r => r.Id)
             .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// R6: the latest capsule id per run (by sealed time), for the run
+    /// links on mission reads. A run with no capsule maps to null.
+    /// </summary>
+    private static async Task<Dictionary<Guid, Guid>> LoadLatestCapsuleIdsAsync(
+        AppDbContext db,
+        List<Guid> runIds,
+        CancellationToken cancellationToken)
+    {
+        if (runIds.Count == 0)
+        {
+            return new Dictionary<Guid, Guid>();
+        }
+
+        var capsules = await db.Capsules
+            .Where(c => runIds.Contains(c.RunId))
+            .OrderByDescending(c => c.SealedAtUtc)
+            .ThenByDescending(c => c.Id)
+            .ToListAsync(cancellationToken);
+        var latest = new Dictionary<Guid, Guid>();
+        foreach (var capsule in capsules)
+        {
+            latest.TryAdd(capsule.RunId, capsule.Id);
+        }
+
+        return latest;
+    }
 
     private static async Task<Results<Ok<MissionResponse>, NotFound>> GetMissionAsync(
         Guid id,
@@ -129,7 +158,8 @@ public static class MissionEndpoints
         }
 
         var runs = await LoadRunsAsync(db, id, cancellationToken);
-        return TypedResults.Ok(MissionResponse.From(mission, runs));
+        var capsuleIds = await LoadLatestCapsuleIdsAsync(db, runs.Select(r => r.Id).ToList(), cancellationToken);
+        return TypedResults.Ok(MissionResponse.From(mission, runs, capsuleIds));
     }
 
     private static async Task<Ok<List<MissionResponse>>> ListMissionsAsync(
@@ -149,10 +179,12 @@ public static class MissionEndpoints
             .OrderBy(r => r.CreatedAtUtc)
             .ThenBy(r => r.Id)
             .ToListAsync(cancellationToken);
+        var capsuleIds = await LoadLatestCapsuleIdsAsync(db, runsByMission.Select(r => r.Id).ToList(), cancellationToken);
         var responses = missions
             .Select(m => MissionResponse.From(
                 m,
-                runsByMission.Where(r => r.MissionId == m.Id).ToList()))
+                runsByMission.Where(r => r.MissionId == m.Id).ToList(),
+                capsuleIds))
             .ToList();
         return TypedResults.Ok(responses);
     }

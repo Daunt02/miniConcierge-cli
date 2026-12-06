@@ -192,7 +192,14 @@ public sealed record MissionResponse(
     /// <summary>A mission with no run links loaded (create path — a fresh mission has no runs).</summary>
     public static MissionResponse From(Mission mission) => From(mission, []);
 
-    public static MissionResponse From(Mission mission, List<Run> runs) => new(
+    /// <summary>
+    /// R6: <paramref name="latestCapsuleIds"/> maps run id → latest
+    /// capsule id (by sealed time); a run with no capsule maps to null.
+    /// </summary>
+    public static MissionResponse From(
+        Mission mission,
+        List<Run> runs,
+        Dictionary<Guid, Guid>? latestCapsuleIds = null) => new(
         mission.Id,
         mission.Objective,
         mission.Scope,
@@ -205,7 +212,11 @@ public sealed record MissionResponse(
         mission.PrincipalId,
         mission.SpecVersion,
         mission.ComputeSpecHash(),
-        runs.Select(MissionRunLink.From).ToList());
+        runs.Select(r => MissionRunLink.From(
+            r,
+            latestCapsuleIds is not null && latestCapsuleIds.TryGetValue(r.Id, out var capsuleId)
+                ? capsuleId
+                : null)).ToList());
 }
 
 /// <summary>
@@ -214,8 +225,9 @@ public sealed record MissionResponse(
 /// the run's id, status, execution kind, grant id, and C4 seal-pending
 /// state; the gate decisions themselves are on the run read
 /// (<c>GET /api/v2/runs/{id}</c>), and the capsule is R6's — the link's
-/// <c>C4SealPending</c> is the handoff state, and the terminal receipt set
-/// is the RUN_COMPLETED ledger entry for the run id.
+/// <c>CapsuleId</c> is the latest capsule for the run (null while
+/// unsealed), and the terminal receipt set is the RUN_COMPLETED ledger
+/// entry for the run id.
 /// </summary>
 public sealed record MissionRunLink(
     Guid RunId,
@@ -224,14 +236,16 @@ public sealed record MissionRunLink(
     Guid GrantId,
     bool C4SealPending,
     int StepIndex,
-    DateTime CreatedAtUtc)
+    DateTime CreatedAtUtc,
+    Guid? CapsuleId = null)
 {
-    public static MissionRunLink From(Run run) => new(
+    public static MissionRunLink From(Run run, Guid? capsuleId = null) => new(
         run.Id,
         run.Status,
         run.ExecutionKind,
         run.GrantId,
         run.C4SealPending,
         run.StepIndex,
-        run.CreatedAtUtc);
+        run.CreatedAtUtc,
+        capsuleId);
 }

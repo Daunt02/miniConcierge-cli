@@ -7,7 +7,8 @@ namespace MiniConcierge.Api.Data;
 /// EF Core context. FIX-001-S1: one table (missions). R4 adds the six
 /// authority tables (principals, authorization_requests,
 /// authorization_grants, policies, outbox_rows, ledger_entries) plus the
-/// §3.2 identity columns and spec_version on missions.
+/// §3.2 identity columns and spec_version on missions. R6 adds the three
+/// evidence tables (capsules, evidence_items, verification_records).
 /// </summary>
 public sealed class AppDbContext : DbContext
 {
@@ -36,6 +37,13 @@ public sealed class AppDbContext : DbContext
     public DbSet<RunStep> RunSteps => Set<RunStep>();
 
     public DbSet<QueueItem> QueueItems => Set<QueueItem>();
+
+    /// <summary>R6: the evidence tables (this slice's own migration).</summary>
+    public DbSet<Capsule> Capsules => Set<Capsule>();
+
+    public DbSet<EvidenceItem> EvidenceItems => Set<EvidenceItem>();
+
+    public DbSet<VerificationRecord> VerificationRecords => Set<VerificationRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -315,6 +323,60 @@ public sealed class AppDbContext : DbContext
             entity.HasIndex(q => q.RunId);
             entity.HasIndex(q => q.MissionId);
             entity.HasIndex(q => new { q.Priority, q.EnqueuedAtUtc });
+        });
+
+        modelBuilder.Entity<Capsule>(entity =>
+        {
+            entity.ToTable("capsules");
+            entity.HasKey(c => c.Id);
+            entity.Property(c => c.Id).HasColumnName("id");
+            entity.Property(c => c.CapsuleId).HasColumnName("capsule_id").IsRequired().HasMaxLength(128);
+            entity.Property(c => c.MissionId).HasColumnName("mission_id").IsRequired();
+            entity.Property(c => c.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(c => c.EvidenceMerkleRoot).HasColumnName("evidence_merkle_root").IsRequired().HasMaxLength(64);
+            entity.Property(c => c.CapsuleDigest).HasColumnName("capsule_digest").IsRequired().HasMaxLength(64);
+            entity.Property(c => c.Signature).HasColumnName("signature").IsRequired();
+            entity.Property(c => c.KeyId).HasColumnName("key_id").IsRequired().HasMaxLength(64);
+            entity.Property(c => c.EvidencePublicKeyBase64).HasColumnName("evidence_public_key").IsRequired();
+            entity.Property(c => c.SealedAtUtc).HasColumnName("sealed_at_utc");
+            entity.Property(c => c.SealedBy).HasColumnName("sealed_by").IsRequired().HasMaxLength(64);
+            entity.Property(c => c.VerificationStatus).HasColumnName("verification_status").IsRequired().HasMaxLength(16);
+            entity.HasIndex(c => c.CapsuleId).IsUnique();
+            entity.HasIndex(c => c.MissionId);
+            entity.HasIndex(c => c.RunId);
+        });
+
+        modelBuilder.Entity<EvidenceItem>(entity =>
+        {
+            entity.ToTable("evidence_items");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.CapsuleId).HasColumnName("capsule_id");
+            entity.Property(e => e.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(e => e.LeafIndex).HasColumnName("leaf_index").IsRequired();
+            entity.Property(e => e.Kind).HasColumnName("kind").IsRequired().HasMaxLength(32);
+            entity.Property(e => e.Digest).HasColumnName("digest").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.ContentAddress).HasColumnName("content_address").IsRequired().HasMaxLength(64);
+            entity.Property(e => e.SourceRef).HasColumnName("source_ref").HasMaxLength(512);
+            entity.Property(e => e.CreatedAtUtc).HasColumnName("created_at_utc");
+            entity.HasIndex(e => e.CapsuleId);
+            entity.HasIndex(e => e.RunId);
+        });
+
+        modelBuilder.Entity<VerificationRecord>(entity =>
+        {
+            entity.ToTable("verification_records");
+            entity.HasKey(v => v.Id);
+            entity.Property(v => v.Id).HasColumnName("id");
+            entity.Property(v => v.CapsuleId).HasColumnName("capsule_id").IsRequired();
+            entity.Property(v => v.Result).HasColumnName("result").IsRequired().HasMaxLength(16);
+            entity.Property(v => v.RecomputedMerkleRoot).HasColumnName("recomputed_merkle_root").IsRequired().HasMaxLength(64);
+            entity.Property(v => v.SignatureValid).HasColumnName("signature_valid").IsRequired();
+            entity.Property(v => v.ReplayMatches).HasColumnName("replay_matches").IsRequired();
+            entity.Property(v => v.DiagnosticsJson).HasColumnName("diagnostics").HasColumnType("jsonb").IsRequired();
+            entity.Property(v => v.VerifiedAtUtc).HasColumnName("verified_at_utc");
+            entity.Property(v => v.VerifiedBy).HasColumnName("verified_by").IsRequired().HasMaxLength(64);
+            entity.HasIndex(v => v.CapsuleId);
         });
     }
 }
