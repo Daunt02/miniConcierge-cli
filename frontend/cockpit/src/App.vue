@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { RouterView } from 'vue-router'
 </script>
 
 <template>
-  <HelloWorld />
+  <!-- The single route renders the shell (see router/index.ts). The
+  window-manager store — not the URL — is the navigation authority. -->
+  <RouterView />
 </template>
