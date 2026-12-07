@@ -45,9 +45,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useWindowManagerStore } from '../../stores/windowManager';
 import { api, type Run } from '../../composables/useApi';
+import type { WindowSnapshot } from '../../types/windowManager';
 
 /**
  * D5 temporal / replay layer: scrub position + run-scoped history
@@ -58,6 +59,8 @@ import { api, type Run } from '../../composables/useApi';
 const props = defineProps<{
   windowId: string;
   runId: string;
+  /** Snapshot recorded at shelve/bay time, handed down by WindowHost on recall (R7 repair, V-F-7-1). */
+  restoreSnapshot?: WindowSnapshot | null;
 }>();
 
 const store = useWindowManagerStore();
@@ -69,6 +72,59 @@ const scrubIndex = ref(0);
 
 const currentStep = computed(() => run.value?.steps[scrubIndex.value] ?? null);
 const gateDecisionsText = computed(() => run.value?.gateDecisionsJson ?? 'none recorded');
+
+/**
+ * Snapshot stashed at mount, applied once the content has rendered
+ * (R7 repair, V-F-7-1). Consumed exactly once at mount so it can
+ * never be applied twice or re-applied stale. The input text here is
+ * the scrub position (captured as String(scrubIndex)); it is parsed
+ * back and clamped to the loaded step range — an unparseable or
+ * out-of-range value keeps the load's default (last step).
+ */
+const pendingRestore = ref<WindowSnapshot | null>(null);
+
+/** Best-effort selection restore: select the first occurrence of the captured text. Skips silently when the text is no longer present. */
+function restoreSelectionIn(el: HTMLElement, text: string): void {
+  if (!text) return;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let node: Text | null = null;
+  let start = -1;
+  while ((node = walker.nextNode() as Text | null)) {
+    const idx = node.data.indexOf(text);
+    if (idx >= 0) {
+      start = idx;
+      break;
+    }
+  }
+  if (!node || start < 0) return;
+  const range = document.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, start + text.length);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+}
+
+/** Apply a recorded snapshot to the rendered DOM: scrub position, scroll position, selection. */
+function applySnapshot(snapshot: WindowSnapshot): void {
+  const parsed = Number.parseInt(snapshot.inputText, 10);
+  if (!Number.isNaN(parsed) && run.value) {
+    scrubIndex.value = Math.min(Math.max(0, parsed), Math.max(0, run.value.steps.length - 1));
+  }
+  const el = contentRef.value;
+  if (el) {
+    el.scrollTop = snapshot.scrollTop;
+    restoreSelectionIn(el, snapshot.selection);
+  }
+}
+
+async function applyPendingRestore(): Promise<void> {
+  const snapshot = pendingRestore.value;
+  if (!snapshot) return;
+  pendingRestore.value = null;
+  await nextTick();
+  applySnapshot(snapshot);
+}
 
 function captureSnapshot(): void {
   const el = contentRef.value;
@@ -106,7 +162,18 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load);
+watch(loading, (isLoading) => {
+  if (!isLoading) void applyPendingRestore();
+});
+
+onMounted(() => {
+  if (props.restoreSnapshot) {
+    pendingRestore.value = { ...props.restoreSnapshot };
+    store.consumeSnapshot(props.windowId);
+    if (!loading.value) void applyPendingRestore();
+  }
+  void load();
+});
 </script>
 
 <style scoped>
@@ -116,10 +183,11 @@ onMounted(load);
   max-width: 720px;
 }
 
-.temporal-content {
-  max-height: 60vh;
-  overflow-y: auto;
-}
+/* R7 repair (V-F-7-2): this content div carries NO max-height and NO
+ * overflow — the window sizes to its natural height, so content can
+ * neither clip nor spill. No internal scroller may live here: the
+ * no-scroll clause permits exactly one scroller inside <main>, the
+ * virtualized viewer (VirtualList). */
 
 .state-error,
 .window-refusal {

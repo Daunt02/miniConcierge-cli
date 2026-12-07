@@ -264,8 +264,12 @@ export const useWindowManagerStore = defineStore('windowManager', {
     /**
      * Recall a SHELVED/BAYED window to ACTIVE, restoring its exact state
      * (R7-AC2). The snapshot was taken from the rendered DOM by the
-     * component (V-F-4), not from the store. If the level is occupied,
-     * the incumbent is bayed first (same rule as openWindow).
+     * component (V-F-4), not from the store. Recall keeps the snapshot
+     * on the record; the remounted component reads it (via the
+     * WindowHost `restore-snapshot` prop) and consumes it exactly once
+     * with `consumeSnapshot`, so a snapshot can never be applied twice
+     * or re-applied stale. If the level is occupied, the incumbent is
+     * bayed first (same rule as openWindow).
      */
     recallWindow(id: string): TransitionResult {
       this.clearRefusal();
@@ -307,6 +311,21 @@ export const useWindowManagerStore = defineStore('windowManager', {
       if (!w) return false;
       w.snapshot = { ...snapshot };
       return true;
+    },
+
+    /**
+     * Consume a window's snapshot exactly once (R7 repair, V-F-7-1):
+     * returns a copy of the recorded snapshot and clears it from the
+     * record, so the remounted component can apply it on recall and
+     * it can never be applied twice or re-applied stale. Returns null
+     * when the window is unknown or no snapshot was recorded.
+     */
+    consumeSnapshot(id: string): WindowSnapshot | null {
+      const w = this.windows[id];
+      if (!w || !w.snapshot) return null;
+      const snapshot = { ...w.snapshot };
+      w.snapshot = null;
+      return snapshot;
     },
 
     /**

@@ -36,9 +36,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { useWindowManagerStore } from '../../stores/windowManager';
 import { api, type AuthRequest } from '../../composables/useApi';
+import type { WindowSnapshot } from '../../types/windowManager';
 
 /**
  * D3 decision overlay (P2-equivalent): pending decision display,
@@ -50,6 +51,8 @@ import { api, type AuthRequest } from '../../composables/useApi';
 const props = defineProps<{
   windowId: string;
   decisionId: string;
+  /** Snapshot recorded at shelve/bay time, handed down by WindowHost on recall (R7 repair, V-F-7-1). */
+  restoreSnapshot?: WindowSnapshot | null;
 }>();
 
 const store = useWindowManagerStore();
@@ -57,6 +60,53 @@ const contentRef = ref<HTMLElement | null>(null);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const request = ref<AuthRequest | null>(null);
+
+/**
+ * Snapshot stashed at mount, applied once the content has rendered
+ * (R7 repair, V-F-7-1). Consumed exactly once at mount so it can
+ * never be applied twice or re-applied stale. This window has no
+ * input, so only scroll position and selection are restored.
+ */
+const pendingRestore = ref<WindowSnapshot | null>(null);
+
+/** Best-effort selection restore: select the first occurrence of the captured text. Skips silently when the text is no longer present. */
+function restoreSelectionIn(el: HTMLElement, text: string): void {
+  if (!text) return;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let node: Text | null = null;
+  let start = -1;
+  while ((node = walker.nextNode() as Text | null)) {
+    const idx = node.data.indexOf(text);
+    if (idx >= 0) {
+      start = idx;
+      break;
+    }
+  }
+  if (!node || start < 0) return;
+  const range = document.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, start + text.length);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+}
+
+/** Apply a recorded snapshot to the rendered DOM: scroll position, selection. */
+function applySnapshot(snapshot: WindowSnapshot): void {
+  const el = contentRef.value;
+  if (el) {
+    el.scrollTop = snapshot.scrollTop;
+    restoreSelectionIn(el, snapshot.selection);
+  }
+}
+
+async function applyPendingRestore(): Promise<void> {
+  const snapshot = pendingRestore.value;
+  if (!snapshot) return;
+  pendingRestore.value = null;
+  await nextTick();
+  applySnapshot(snapshot);
+}
 
 function captureSnapshot(): void {
   const el = contentRef.value;
@@ -102,7 +152,18 @@ async function refresh(): Promise<void> {
   }
 }
 
-onMounted(refresh);
+watch(loading, (isLoading) => {
+  if (!isLoading) void applyPendingRestore();
+});
+
+onMounted(() => {
+  if (props.restoreSnapshot) {
+    pendingRestore.value = { ...props.restoreSnapshot };
+    store.consumeSnapshot(props.windowId);
+    if (!loading.value) void applyPendingRestore();
+  }
+  void refresh();
+});
 </script>
 
 <style scoped>
@@ -112,10 +173,11 @@ onMounted(refresh);
   max-width: 560px;
 }
 
-.decision-content {
-  max-height: 60vh;
-  overflow-y: auto;
-}
+/* R7 repair (V-F-7-2): this content div carries NO max-height and NO
+ * overflow — the window sizes to its natural height, so content can
+ * neither clip nor spill. No internal scroller may live here: the
+ * no-scroll clause permits exactly one scroller inside <main>, the
+ * virtualized viewer (VirtualList). */
 
 .held-note {
   font-weight: 600;
