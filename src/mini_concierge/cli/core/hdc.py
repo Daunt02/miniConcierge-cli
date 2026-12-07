@@ -112,6 +112,15 @@ class ChronologicalLedger:
     miniHDC (Hyper-Dimensional Chronology) Core Ledger.
     Maintains an immutable, append-only federated block structure of HVM execution states,
     backed by a binary Merkle Tree integrity root.
+
+    Temporal semantics (MINIHDC-HARDEN-007/008, design §4):
+    ``timestamp`` is DEFINED as observation-time — the wall-clock UTC
+    time the ledger wrote the block — retroactively, for every block
+    including pre-007 ones. No field was renamed. ``event_time`` is
+    the time the underlying event happened, caller-supplied, never
+    defaulted: a block that carries none has ``event_time`` null,
+    meaning event-time unknown (never the observation-time). Skew
+    (event_time − observation_time) is evidence, never a fault.
     """
     # Evidence event types (design G2 + G6). New evidence blocks MUST be
     # signed; verify_chain rejects an unsigned evidence block.
@@ -140,6 +149,10 @@ class ChronologicalLedger:
                 genesis = {
                     "block_index": 0,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
+                    # MINIHDC-HARDEN-008 (design §4.2): timestamp is
+                    # observation-time; a pre-007 block's event-time is
+                    # unknown, stated as null, never defaulted.
+                    "event_time": None,
                     "event_type": "GENESIS",
                     "metadata": {},
                     "prev_hash": "0" * 64,
@@ -353,6 +366,9 @@ class ChronologicalLedger:
             new_block = {
                 "block_index": last_block["block_index"] + 1,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
+                # MINIHDC-HARDEN-008 (design §4.2): HVM_EXECUTION is a
+                # historical block type; its event-time is unknown.
+                "event_time": None,
                 "event_type": "HVM_EXECUTION",
                 "metadata": {
                     "tubz_source": tubz_path,
@@ -444,6 +460,81 @@ class ChronologicalLedger:
 
         return True
 
+    def temporal_anomalies(
+        self, chain: Optional[List[Dict[str, Any]]] = None
+    ) -> List[str]:
+        """Temporal anomalies in a chain (design §4.3, C-T2-3/C-T2-4).
+
+        Reports, never faults: (a) observation-time inversions — a
+        block whose ``timestamp`` precedes its predecessor's, naming
+        both block hashes; (b) skew — event_time − observation_time
+        for every block carrying both, in either direction (an event
+        in the "future" relative to observation, or a late-arriving
+        event), naming the block hash; (c) unknown event-times —
+        every block whose ``event_time`` is null (including pre-007
+        blocks, which carry no event-time by design). Purely a
+        function of stored fields: no wall clock is read, so the
+        result is deterministic for a given chain (replay is
+        clock-free). An inversion or a skew is evidence, never a
+        chain fault — verify_chain does not call this.
+        """
+        if chain is None:
+            chain = self._read_ledger()
+        anomalies: List[str] = []
+
+        def _parse(value: Any) -> Optional[datetime]:
+            if not isinstance(value, str):
+                return None
+            try:
+                parsed = datetime.fromisoformat(value)
+            except ValueError:
+                return None
+            return parsed
+
+        previous: Optional[Dict[str, Any]] = None
+        for block in chain:
+            index = block.get("block_index")
+            block_hash = block.get("block_hash")
+            timestamp = _parse(block.get("timestamp"))
+            event_time = _parse(block.get("event_time"))
+            if timestamp is None:
+                anomalies.append(
+                    f"block {index} ({block_hash}): unparseable "
+                    f"observation-time timestamp {block.get('timestamp')!r}"
+                )
+            elif previous is not None:
+                prev_ts = _parse(previous.get("timestamp"))
+                if prev_ts is not None and timestamp < prev_ts:
+                    anomalies.append(
+                        f"observation-time inversion: block {index} "
+                        f"timestamp {block.get('timestamp')} < block "
+                        f"{previous.get('block_index')} timestamp "
+                        f"{previous.get('timestamp')} "
+                        f"(block hashes {block_hash} < "
+                        f"{previous.get('block_hash')})"
+                    )
+            if event_time is None:
+                anomalies.append(
+                    f"block {index} ({block_hash}): event-time unknown"
+                )
+            elif timestamp is not None and event_time != timestamp:
+                if event_time > timestamp:
+                    anomalies.append(
+                        f"block {index} ({block_hash}): event_time > "
+                        f"observation_time skew: event_time "
+                        f"{block.get('event_time')} after observation-time "
+                        f"{block.get('timestamp')}"
+                    )
+                else:
+                    anomalies.append(
+                        f"block {index} ({block_hash}): event_time < "
+                        f"observation_time skew (late-arriving event): "
+                        f"event_time {block.get('event_time')} before "
+                        f"observation-time {block.get('timestamp')}"
+                    )
+            previous = block
+        return anomalies
+
     def _atomic_write_json(self, path: Path, data: Any) -> None:
         """Write JSON atomically (temp in the same dir + fsync + replace)."""
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -460,6 +551,7 @@ class ChronologicalLedger:
         metadata: Dict[str, Any],
         key_version: Optional[str] = None,
         source: Optional[str] = None,
+        event_time: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Append a signed evidence block — the lineage write path (G2).
 
@@ -476,6 +568,14 @@ class ChronologicalLedger:
         must carry tenant, and a source must be supplied. Evidence blocks
         MUST be signed: key_version is required, the key must be ACTIVE,
         and the signature covers the block hash.
+
+        MINIHDC-HARDEN-008 (design §3/§4): ``event_time`` is the
+        caller-supplied time the underlying event happened (ISO-8601
+        with an explicit timezone offset); None means event-time
+        unknown, never defaulted to the observation-time. A malformed
+        value raises ValueError and writes nothing. The field is part
+        of the block hash for new blocks (old blocks lack the key, so
+        their hashes are unchanged).
         """
         if event_type not in EVIDENCE_EVENT_TYPES:
             raise ValueError(f"{event_type!r} is not an evidence event type")
@@ -489,6 +589,10 @@ class ChronologicalLedger:
             raise ValueError(
                 "evidence blocks must be signed: key_version is required"
             )
+        if event_time is not None:
+            from miniHDC.registry import parse_iso8601_tz
+
+            parse_iso8601_tz(event_time, "eventTime")
         from miniHDC.tubz import key_version_state
 
         state = key_version_state(key_version)
@@ -510,6 +614,7 @@ class ChronologicalLedger:
         new_block = {
             "block_index": last_block["block_index"] + 1,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "event_time": event_time,
             "event_type": event_type,
             "metadata": meta,
             "prev_hash": last_block["block_hash"],
@@ -636,6 +741,10 @@ class ChronologicalLedger:
                     "lineage_verified": False,
                     "blocks_checked": 0,
                     "failures": [f"LINEAGE_UNVERIFIED: chain fault: {exc}"],
+                    # MINIHDC-HARDEN-008 (C-T2-1): the verdict carries
+                    # the chain's temporal anomalies on every path. No
+                    # chain could be read here, so none can be listed.
+                    "anomalies": [],
                 }
             try:
                 chain = self._read_ledger()
@@ -644,6 +753,7 @@ class ChronologicalLedger:
                     "lineage_verified": False,
                     "blocks_checked": 0,
                     "failures": [f"LINEAGE_UNVERIFIED: ledger unreadable: {exc}"],
+                    "anomalies": [],
                 }
 
         record_blocks = [
@@ -657,6 +767,7 @@ class ChronologicalLedger:
                 "lineage_verified": False,
                 "blocks_checked": 0,
                 "failures": ["no-lineage-blocks"],
+                "anomalies": self.temporal_anomalies(chain),
             }
 
         try:
@@ -670,6 +781,7 @@ class ChronologicalLedger:
                 "lineage_verified": False,
                 "blocks_checked": 0,
                 "failures": ["LINEAGE_UNVERIFIED: key resolution unavailable"],
+                "anomalies": self.temporal_anomalies(chain),
             }
 
         for block in record_blocks:
@@ -711,6 +823,9 @@ class ChronologicalLedger:
             # verdict names how many of the record's blocks were checked.
             "blocks_checked": len(record_blocks),
             "failures": failures,
+            # MINIHDC-HARDEN-008 (C-T2-1): temporal anomalies are
+            # evidence on the verdict, never a failure mode.
+            "anomalies": self.temporal_anomalies(chain),
         }
 
     def verify_evidence_signatures(self) -> Dict[str, Any]:

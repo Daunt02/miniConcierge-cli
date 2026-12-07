@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -277,3 +278,100 @@ def append_trace_cmd(
         title="MNEMOS append-trace",
         border_style="green"
     ))
+
+
+# MINIHDC-HARDEN-008 (D-008-3/D-008-4): temporal replay + envelope.
+# Both commands print ONLY the JSON verdict/envelope (plain print, no
+# rich wrapping — the output is machine-readable). Both are read-only:
+# replay writes nothing and reads no wall clock; the envelope anchors
+# to the ledger's fact. The guards below refuse to create a ledger or
+# registry that does not exist — both constructors would create one.
+_DEFAULT_LEDGER_PATH = ".miniconcierge/hdc_ledger.json"
+_DEFAULT_DB_PATH = ".miniconcierge/slm_memory.db"
+
+
+def _open_temporal_store(ledger_path: Optional[str], db_path: Optional[str]):
+    """Open the ledger + registry for a replay/envelope command.
+
+    Returns (ledger, registry). Raises FileNotFoundError when either
+    path does not exist, BEFORE constructing anything — the ledger
+    constructor would write a genesis block and the registry
+    constructor would create the database file.
+    """
+    ledger_file = Path(ledger_path) if ledger_path else Path(_DEFAULT_LEDGER_PATH)
+    db_file = Path(db_path) if db_path else Path(_DEFAULT_DB_PATH)
+    blocks_dir = ledger_file.parent / (ledger_file.stem + "_blocks")
+    ledger_exists = ledger_file.exists() or any(blocks_dir.glob("block_*.json"))
+    if not ledger_exists:
+        raise FileNotFoundError(f"ledger not found: {ledger_file}")
+    if not db_file.exists():
+        raise FileNotFoundError(f"registry database not found: {db_file}")
+    from miniHDC.registry import DurableRegistry
+
+    ledger = ChronologicalLedger(ledger_path=str(ledger_file))
+    registry = DurableRegistry.for_store(str(db_file))
+    return ledger, registry
+
+
+@app.command("replay")
+def ledger_replay(
+    at: Optional[str] = typer.Option(None, "--at", help="Replay as of this ISO-8601 time (default: latest block's observation-time)"),
+    ledger_path: Optional[str] = typer.Option(None, "--ledger-path", help="Ledger path (default .miniconcierge/hdc_ledger.json)"),
+    db: Optional[str] = typer.Option(None, "--db", help="Registry database path (default .miniconcierge/slm_memory.db)"),
+):
+    """
+    Replay ledger + registry evidence as of --at (design §7.3, C-T5).
+
+    Prints the replay verdict as JSON. Clock-free and read-only: the
+    verdict is a pure function of the stored chain, the stored
+    registry rows, and --at. A broken chain cannot replay (exit 1,
+    chain_fault set, no state). Anomalies are listed, never faulted.
+    """
+    try:
+        from miniHDC.replay import replay as replay_evidence
+
+        ledger, registry = _open_temporal_store(ledger_path, db)
+        verdict = replay_evidence(registry, ledger, at=at)
+        print(json.dumps(verdict, indent=2))
+        if not verdict["chain_valid"]:
+            raise typer.Exit(code=1)
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red][ERROR] Replay failed:[/bold red] {e}")
+        raise typer.Exit(code=1)
+
+
+@app.command("envelope")
+def ledger_envelope(
+    at: Optional[str] = typer.Option(None, "--at", help="Envelope as of this ISO-8601 time (default: latest block's observation-time)"),
+    ledger_path: Optional[str] = typer.Option(None, "--ledger-path", help="Ledger path (default .miniconcierge/hdc_ledger.json)"),
+    db: Optional[str] = typer.Option(None, "--db", help="Registry database path (default .miniconcierge/slm_memory.db)"),
+):
+    """
+    Emit the TimeScope-compatibility temporal-evidence envelope
+    (design §8.1, C-T6) for the evidence set as of --at.
+
+    Prints the envelope as JSON. The anchor is the ledger's fact
+    (latest block's observation-time); a bare v2 TUBZ file carries no
+    timestamp of its own. Exit 1 when the chain is broken or lineage
+    is not verified.
+    """
+    try:
+        from miniHDC.replay import emit_temporal_envelope, replay as replay_evidence
+
+        ledger, registry = _open_temporal_store(ledger_path, db)
+        verdict = replay_evidence(registry, ledger, at=at)
+        if not verdict["chain_valid"]:
+            console.print(f"[bold red][ERROR] Envelope refused: broken chain: {verdict['chain_fault']}[/bold red]")
+            raise typer.Exit(code=1)
+        if not verdict["lineage_verified"]:
+            console.print("[bold red][ERROR] Envelope refused: lineage not verified.[/bold red]")
+            raise typer.Exit(code=1)
+        envelope = emit_temporal_envelope(registry, ledger, at=at)
+        print(json.dumps(envelope, indent=2))
+    except typer.Exit:
+        raise
+    except Exception as e:
+        console.print(f"[bold red][ERROR] Envelope failed:[/bold red] {e}")
+        raise typer.Exit(code=1)

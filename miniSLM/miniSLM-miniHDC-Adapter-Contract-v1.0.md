@@ -33,6 +33,47 @@ Existing callers (tests, the MCP client, the CLI bridge) must pass a
 tenant. The 3.0 behavior (untenant-ed construction, hard deletes, the
 single-writer flock) is removed, not deprecated.
 
+## Contract version 4.1 (MINIHDC-HARDEN-008, 2026-12-07)
+
+The adapter reports contract version **4.1**. All 4.1 additions are
+optional and backward-compatible per the versioning rules above
+(backward-compatible field additions MAY occur within a minor
+version), so this is a minor bump, not a breaking change: a 4.0
+caller keeps working, and a 4.0 record reads unchanged.
+
+What changed in 4.1 (temporal evidence, design §3/§5/§6/§8):
+
+- **Insert gains optional temporal metadata.** `metadata` may carry
+  `eventTime` (ISO-8601 UTC, caller-supplied, never defaulted —
+  absent means explicit null, event-time unknown), `validFrom`
+  (defaults to `eventTime` when present, else the observation-time
+  `insertedAt`), and `validTo` (defaults to null, unbounded). A
+  malformed value, or a window violating V-004 (`ValidFrom <=
+  ValidTo`), is `422` and writes nothing. Lineage blocks carry the
+  record's `eventTime` alongside the block's observation-time
+  (`timestamp`).
+- **Query gains optional temporal parameters.** `as_of` (reconstruct
+  state as of that time) and `valid_at` (freshness filter:
+  `valid_from <= valid_at < valid_to`, a null bound unbounded).
+  Neither given means exactly the 4.0 behavior (current state, no
+  freshness filter). `as_of` without `valid_at` defaults `valid_at`
+  to `as_of`; `valid_at` without `as_of` defaults `as_of` to the
+  query's observation-time (now). A malformed value is `422`. The
+  response meta echoes `asOf`/`validAt` only when temporal parameters
+  were used.
+- **Insert response gains `superseded_by`.** The version this insert
+  replaced, or null for a first insert. `superseded_by` is derived
+  from the append-only history (a later version names its
+  predecessor); it is not a stored column.
+- **Temporal-evidence envelope.** The ledger CLI gains `ledger replay`
+  and `ledger envelope` (design §7/§8): replay reconstructs state as
+  of a time from the signed ledger chain plus the versioned registry
+  history (clock-free, read-only, byte-identical `state_hash` across
+  runs); the envelope is the TimeScope-compatibility contract
+  (`temporal_evidence_version: 1`), anchored to the ledger's fact
+  (the latest block's observation-time). No TimeScope implementation
+  is built; a bare v2 TUBZ file is timeless (see the format doc).
+
 # Table of Contents
 
 - Overview

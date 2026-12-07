@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS history(
     inserted_at TEXT NOT NULL,
     metadata_json TEXT NOT NULL,
     vector_sha256 TEXT NOT NULL,
+    event_time TEXT,
+    valid_from TEXT,
+    valid_to TEXT,
+    supersedes_version INTEGER,
+    payload_json TEXT,
     PRIMARY KEY (tenant, record_id, version)
 );
 CREATE TABLE IF NOT EXISTS bundles(
@@ -102,6 +107,47 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def parse_iso8601_tz(value: Any, field: str) -> datetime:
+    """Parse an ISO-8601 timestamp with an explicit timezone offset.
+
+    MINIHDC-HARDEN-008 (design §1.5/§3.4): all miniHDC temporal
+    evidence is UTC ISO-8601 with an explicit offset. A naive datetime
+    (no offset) or an unparseable string is rejected with ValueError —
+    the caller must say which timezone the time is in, or not supply
+    one. Shared by the registry, the ledger (hdc.py), and the adapter
+    (which maps the failure to the contract's 422).
+    """
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{field} must be an ISO-8601 string with an explicit "
+            f"timezone offset (got {type(value).__name__})"
+        )
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        raise ValueError(
+            f"{field} is not a parseable ISO-8601 timestamp: {value!r}"
+        )
+    if parsed.tzinfo is None:
+        raise ValueError(
+            f"{field} must carry an explicit timezone offset "
+            f"(naive datetime rejected): {value!r}"
+        )
+    return parsed
+
+
+# MINIHDC-HARDEN-008 (design §3/§5/§6): temporal columns on history.
+# Added to SCHEMA for fresh DBs; _migrate_schema adds them to DBs
+# created before 008 (all nullable, so old rows read NULL).
+_TEMPORAL_HISTORY_COLUMNS = {
+    "event_time": "TEXT",
+    "valid_from": "TEXT",
+    "valid_to": "TEXT",
+    "supersedes_version": "INTEGER",
+    "payload_json": "TEXT",
+}
+
+
 class DurableRegistry:
     """SQLite index + bundle registry + orphan sweep + lineage linkage."""
 
@@ -125,6 +171,27 @@ class DurableRegistry:
             self._conn.execute("PRAGMA synchronous=FULL")
             self._conn.execute("PRAGMA busy_timeout=5000")
             self._conn.executescript(SCHEMA)
+            self._migrate_schema()
+
+    def _migrate_schema(self) -> None:
+        """Add the 008 temporal columns to a pre-008 history table.
+
+        Fresh DBs already have them (SCHEMA). For a DB created before
+        008, ALTER TABLE ADD COLUMN (nullable) backfills the columns;
+        old rows read NULL for every temporal field, which the as-of /
+        replay paths treat as "unknown" (event_time) or unbounded
+        (valid_from / valid_to). ALTER TABLE is atomic in SQLite, and
+        this runs once per open under the instance lock.
+        """
+        existing = {
+            r[1]
+            for r in self._conn.execute("PRAGMA table_info(history)").fetchall()
+        }
+        for column, coltype in _TEMPORAL_HISTORY_COLUMNS.items():
+            if column not in existing:
+                self._conn.execute(
+                    f"ALTER TABLE history ADD COLUMN {column} {coltype}"
+                )
 
     @classmethod
     def for_store(cls, db_path, ledger_path=None) -> "DurableRegistry":
@@ -183,6 +250,28 @@ class DurableRegistry:
             raise ValueError(f"record_json is not valid JSON: {exc}")
         vector = doc.get("vector") or []
         metadata = doc.get("metadata") or {}
+        # MINIHDC-HARDEN-008 (design §3.4/§5.2): temporal validation is
+        # fail-loud and runs BEFORE any write — a malformed event_time /
+        # validity bound, or a window violating V-004 (ValidFrom <=
+        # ValidTo), writes nothing. The adapter maps these to the
+        # contract's 422; a direct registry caller sees ValueError.
+        event_time = metadata.get("eventTime")
+        if event_time is not None:
+            parse_iso8601_tz(event_time, "eventTime")
+        valid_from = metadata.get("validFrom")
+        valid_to = metadata.get("validTo")
+        if valid_from is not None:
+            parse_iso8601_tz(valid_from, "validFrom")
+        if valid_to is not None:
+            parse_iso8601_tz(valid_to, "validTo")
+        if valid_from is not None and valid_to is not None:
+            if parse_iso8601_tz(valid_from, "validFrom") > parse_iso8601_tz(
+                valid_to, "validTo"
+            ):
+                raise ValueError(
+                    "validity window violates V-004 (ValidFrom <= "
+                    f"ValidTo): validFrom={valid_from!r} validTo={valid_to!r}"
+                )
         with self._lock:
             try:
                 self._conn.execute("BEGIN IMMEDIATE")
@@ -212,6 +301,12 @@ class DurableRegistry:
                             )
                     previous_version = current["version"] if current else 0
                     new_version = previous_version + 1
+                    # MINIHDC-HARDEN-008 (design §6.2): the new version
+                    # supersedes the previous one (NULL for a version-1
+                    # insert, the tombstone version for a re-insert).
+                    supersedes_version = (
+                        previous_version if previous_version else None
+                    )
                     now = _now_iso()
                     self._conn.execute(
                         "INSERT INTO records (tenant, record_id, version, "
@@ -228,12 +323,16 @@ class DurableRegistry:
                     )
                     self._conn.execute(
                         "INSERT INTO history (tenant, record_id, version, "
-                        "inserted_at, metadata_json, vector_sha256) VALUES "
-                        "(?, ?, ?, ?, ?, ?)",
+                        "inserted_at, metadata_json, vector_sha256, "
+                        "event_time, valid_from, valid_to, "
+                        "supersedes_version, payload_json) VALUES "
+                        "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (tenant, record_id, new_version,
                          metadata.get("insertedAt", now),
                          json.dumps(metadata, sort_keys=True),
-                         _vector_sha256(vector)),
+                         _vector_sha256(vector),
+                         event_time, valid_from, valid_to,
+                         supersedes_version, record_json),
                     )
                     self._conn.execute("COMMIT")
                 except BaseException:
@@ -303,11 +402,20 @@ class DurableRegistry:
                     )
                     self._conn.execute(
                         "INSERT INTO history (tenant, record_id, version, "
-                        "inserted_at, metadata_json, vector_sha256) VALUES "
-                        "(?, ?, ?, ?, ?, ?)",
+                        "inserted_at, metadata_json, vector_sha256, "
+                        "event_time, valid_from, valid_to, "
+                        "supersedes_version, payload_json) VALUES "
+                        "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         (tenant, record_id, new_version, deleted_at,
                          json.dumps(metadata, sort_keys=True),
-                         _vector_sha256(doc.get("vector") or [])),
+                         _vector_sha256(doc.get("vector") or []),
+                         metadata.get("eventTime"),
+                         metadata.get("validFrom"),
+                         metadata.get("validTo"),
+                         # MINIHDC-HARDEN-008 (design §6.2): the
+                         # tombstone version supersedes the last live
+                         # version; its payload is the tombstoned doc.
+                         current["version"], record_json),
                     )
                     self._conn.execute("COMMIT")
                 except BaseException:
@@ -357,6 +465,128 @@ class DurableRegistry:
                 "ORDER BY version",
                 (tenant, record_id),
             )
+
+    def list_tenants(self) -> List[str]:
+        """Tenants with at least one records row (any version)."""
+        with self._lock:
+            return [
+                r["tenant"]
+                for r in self._fetchall(
+                    "SELECT DISTINCT tenant FROM records ORDER BY tenant"
+                )
+            ]
+
+    def superseded_by(
+        self, tenant: str, record_id: str, version: int
+    ) -> Optional[int]:
+        """The version that replaced ``version``, or None while it is
+        the latest. Derived (design §9): superseded_by is not a stored
+        column — history is append-only, so a stored value on the old
+        row could never be written; the successor version names it."""
+        with self._lock:
+            rows = self._fetchall(
+                "SELECT version FROM history WHERE tenant=? AND record_id=? "
+                "ORDER BY version",
+                (tenant, record_id),
+            )
+        later = [r["version"] for r in rows if r["version"] > version]
+        return min(later) if later else None
+
+    def as_of_state(
+        self, tenant: Optional[str], at: str
+    ) -> Dict[str, Any]:
+        """Reconstruct record state at time T (design §5.3/§7.3).
+
+        For each (tenant, record_id): the latest history row with
+        inserted_at <= T (latest by inserted_at, ties by version);
+        tombstones at T excluded. Returns {"state": {tenant:
+        {record_id: {vector, metadata, version, inserted_at,
+        event_time, valid_from, valid_to, supersedes_version,
+        superseded_by}}}, "unreconstructable": [(tenant, record_id,
+        version), ...]}. A version is unreconstructable only when its
+        history row carries no payload (rows written before 008, or
+        legacy-migration rows) and it is not the current version — the
+        caller must not fabricate a vector for it; replay lists it as
+        an anomaly instead. Pure read: no writes, no wall clock (every
+        time compared comes from a stored field or the caller's T).
+        """
+        at_dt = parse_iso8601_tz(at, "as_of")
+        with self._lock:
+            if tenant is None:
+                rows = self._fetchall(
+                    "SELECT * FROM history ORDER BY tenant, record_id, version"
+                )
+            else:
+                rows = self._fetchall(
+                    "SELECT * FROM history WHERE tenant=? "
+                    "ORDER BY record_id, version",
+                    (tenant,),
+                )
+            current_rows = {
+                (r["tenant"], r["record_id"]): r
+                for r in self._fetchall("SELECT * FROM records")
+            }
+        by_record: Dict[Any, List[Dict[str, Any]]] = {}
+        for row in rows:
+            by_record.setdefault((row["tenant"], row["record_id"]), []).append(row)
+        state: Dict[str, Dict[str, Any]] = {}
+        unreconstructable: List[Any] = []
+        for (rec_tenant, record_id), versions in sorted(by_record.items()):
+            live = [
+                r for r in versions
+                if parse_iso8601_tz(r["inserted_at"], "inserted_at") <= at_dt
+            ]
+            if not live:
+                continue
+            chosen = max(
+                live,
+                key=lambda r: (
+                    parse_iso8601_tz(r["inserted_at"], "inserted_at"),
+                    r["version"],
+                ),
+            )
+            payload = chosen.get("payload_json")
+            if payload is not None:
+                doc = json.loads(payload)
+                vector = list(doc.get("vector") or [])
+                metadata = dict(doc.get("metadata") or {})
+            else:
+                current = current_rows.get((rec_tenant, record_id))
+                if (
+                    current is not None
+                    and int(current["version"]) == int(chosen["version"])
+                    and not current["tombstone"]
+                ):
+                    doc = json.loads(current["record_json"])
+                    vector = list(doc.get("vector") or [])
+                    metadata = dict(doc.get("metadata") or {})
+                elif (
+                    current is not None
+                    and int(current["version"]) == int(chosen["version"])
+                    and current["tombstone"]
+                ):
+                    continue  # Tombstone at T: excluded, not an error.
+                else:
+                    unreconstructable.append(
+                        (rec_tenant, record_id, int(chosen["version"]))
+                    )
+                    continue
+            if metadata.get("deletedAt") is not None:
+                continue  # Tombstone at T: excluded, not an error.
+            state.setdefault(rec_tenant, {})[record_id] = {
+                "vector": vector,
+                "metadata": metadata,
+                "version": int(chosen["version"]),
+                "inserted_at": chosen["inserted_at"],
+                "event_time": chosen.get("event_time"),
+                "valid_from": chosen.get("valid_from"),
+                "valid_to": chosen.get("valid_to"),
+                "supersedes_version": chosen.get("supersedes_version"),
+                "superseded_by": self.superseded_by(
+                    rec_tenant, record_id, int(chosen["version"])
+                ),
+            }
+        return {"state": state, "unreconstructable": unreconstructable}
 
     def update_lineage(
         self,
@@ -779,12 +1009,26 @@ class DurableRegistry:
                             )
                         self._conn.execute(
                             "INSERT OR IGNORE INTO history (tenant, record_id, "
-                            "version, inserted_at, metadata_json, vector_sha256) "
-                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            "version, inserted_at, metadata_json, vector_sha256, "
+                            "event_time, valid_from, valid_to, "
+                            "supersedes_version, payload_json) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (tenant, record_id, version,
                              metadata.get("insertedAt", _now_iso()),
                              json.dumps(metadata, sort_keys=True),
-                             _vector_sha256(doc["vector"])),
+                             _vector_sha256(doc["vector"]),
+                             # MINIHDC-HARDEN-008 (D-008-1): the
+                             # current-version row stores its payload so
+                             # replay/as-of can reconstitute a migrated
+                             # record; the older legacy entries above
+                             # carry no vectors, so their rows keep
+                             # payload NULL (unreconstructable, listed,
+                             # never fabricated).
+                             metadata.get("eventTime"),
+                             metadata.get("validFrom"),
+                             metadata.get("validTo"),
+                             version - 1 if version > 1 else None,
+                             record_json),
                         )
                         self._conn.execute("COMMIT")
                     except BaseException:

@@ -1,7 +1,7 @@
 """
-miniSLM ↔ miniHDC Adapter Contract Implementation (v4.0)
+miniSLM ↔ miniHDC Adapter Contract Implementation (v4.1)
 Exposes standardized operations (Encode, Insert, Query, Delete, GetRecord, GetHealth)
-per miniSLM-miniHDC-Adapter-Contract-v1.0.md (contract version 4.0).
+per miniSLM-miniHDC-Adapter-Contract-v1.0.md (contract version 4.1).
 
 Persistence posture (MINIHDC-HARDEN-006 / D-H004): this adapter is a
 single-node, tenant-scoped, SQLite-backed durable evidence store. Every
@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 from miniHDC.engine import Hypervector, HDCMemory, encoded_bytes_to_bipolar
-from miniHDC.registry import AdapterError, DurableRegistry
+from miniHDC.registry import AdapterError, DurableRegistry, parse_iso8601_tz
 from miniSLM.encoder import SemanticEncoder
 
 log = logging.getLogger(__name__)
@@ -55,7 +55,7 @@ class SLMAdapter:
         tenant: Optional[str] = None,
         dimension: int = 10000,
         model_version: str = "miniSLM-3.0",
-        contract_version: str = "4.0",
+        contract_version: str = "4.1",
         index_version: str = "ann-2026-v3",
         persistence_path: str = PERSISTENCE_FILE,
         repetition_penalty: float = 1.3,
@@ -69,7 +69,7 @@ class SLMAdapter:
         if not tenant:
             raise AdapterError(
                 401, "tenant is required: every adapter operation is "
-                "tenant-scoped and there is no default tenant (contract 4.0)"
+                "tenant-scoped and there is no default tenant (contract 4.1)"
             )
         self.tenant = tenant
         self.dimension = dimension
@@ -145,13 +145,17 @@ class SLMAdapter:
             return None
 
     def _write_lineage(
-        self, event_type: str, metadata: Dict[str, Any]
+        self, event_type: str, metadata: Dict[str, Any],
+        event_time: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Attempt one lineage block; fail to pending, never silently.
 
         Returns {"lineage_block": int|None, "lineage_status": str}.
         A failed append is recorded in _lineage_failures for the
         reconciler; the record itself is already durable.
+        MINIHDC-HARDEN-008: the block carries the record's event_time
+        (None when unknown), so the ledger names the event's time
+        alongside its observation-time.
         """
         if self._ledger is None:
             return {"lineage_block": None, "lineage_status": "pending"}
@@ -162,6 +166,7 @@ class SLMAdapter:
             block = self._ledger.record_evidence(
                 event_type, metadata,
                 key_version=key_version, source=self.source,
+                event_time=event_time,
             )
             return {"lineage_block": block["block_index"], "lineage_status": "verified"}
         except Exception as exc:
@@ -172,6 +177,28 @@ class SLMAdapter:
             log.warning("miniSLM: LINEAGE %s", msg)
             self._lineage_failures.append(msg)
             return {"lineage_block": None, "lineage_status": "pending"}
+
+    def _history_entry(
+        self, h: Dict[str, Any], record_id: str
+    ) -> Dict[str, Any]:
+        """One embedded-history entry (D-H006 req 7), enriched with
+        the 008 temporal fields (design §3/§6.2). supersededBy is
+        derived from the history table (design §9: superseded_by is
+        not a stored column); the temporal columns are NULL for rows
+        written before 008, which read as unknown/unbounded."""
+        return {
+            "version": h["version"],
+            "insertedAt": h["inserted_at"],
+            "metadata": json.loads(h["metadata_json"]),
+            "vectorSha256": h["vector_sha256"],
+            "eventTime": h.get("event_time"),
+            "validFrom": h.get("valid_from"),
+            "validTo": h.get("valid_to"),
+            "supersedesVersion": h.get("supersedes_version"),
+            "supersededBy": self.registry.superseded_by(
+                self.tenant, record_id, int(h["version"])
+            ),
+        }
 
     def _compute_config_fingerprint(self) -> str:
         """
@@ -274,12 +301,7 @@ class SLMAdapter:
             self.memory.insert(row["record_id"], hv, doc["metadata"])
             self._record_versions[row["record_id"]] = int(row["version"])
             history = [
-                {
-                    "version": h["version"],
-                    "insertedAt": h["inserted_at"],
-                    "metadata": json.loads(h["metadata_json"]),
-                    "vectorSha256": h["vector_sha256"],
-                }
+                self._history_entry(h, row["record_id"])
                 for h in self.registry.history_rows(self.tenant, row["record_id"])
                 if h["version"] < int(row["version"])
             ]
@@ -315,11 +337,21 @@ class SLMAdapter:
     ) -> Dict[str, Any]:
         """
         Insert(id, vector/prompt, metadata) -> {status, version, id}
-        Idempotent upsert operation (contract 4.0, tenant-scoped).
+        Idempotent upsert operation (contract 4.1, tenant-scoped).
 
         expected_version (G4, I-006-1) is OPTIONAL: when absent, upsert
         proceeds as the contract's idempotent Insert; when present it is
         enforced strictly (stale -> 409 carrying the current version).
+
+        MINIHDC-HARDEN-008 (design §3/§5.2/§6.2): metadata may carry
+        optional eventTime / validFrom / validTo (all ISO-8601 UTC).
+        eventTime is caller-supplied, never defaulted (absent -> null,
+        event-time unknown). validFrom defaults to eventTime when
+        present, else the observation-time (insertedAt); validTo
+        defaults to null (unbounded). A malformed value, or a window
+        violating V-004 (ValidFrom <= ValidTo), is 422 and writes
+        nothing. The response gains superseded_by: the version this
+        insert replaced, or null for a first insert.
         """
         start = time.perf_counter()
         if vector is None and prompt is None:
@@ -351,6 +383,37 @@ class SLMAdapter:
         # G2: every record carries source identity (sourceHash is content
         # evidence only, never source identity).
         meta["source"] = self.source
+        # MINIHDC-HARDEN-008 (design §3/§5.2): temporal metadata —
+        # validated here (422) before the registry transaction, and
+        # again by the registry (ValueError) as a backstop. eventTime
+        # absent -> explicit null, never defaulted to observation-time.
+        event_time = meta.get("eventTime")
+        if event_time is None:
+            meta["eventTime"] = None
+        if meta.get("validFrom") is None:
+            meta["validFrom"] = (
+                event_time if event_time is not None else meta["insertedAt"]
+            )
+        if meta.get("validTo") is None:
+            meta["validTo"] = None
+        try:
+            if event_time is not None:
+                parse_iso8601_tz(event_time, "eventTime")
+            if meta.get("validFrom") is not None:
+                parse_iso8601_tz(meta["validFrom"], "validFrom")
+            if meta.get("validTo") is not None:
+                parse_iso8601_tz(meta["validTo"], "validTo")
+            if meta.get("validFrom") is not None and meta.get("validTo") is not None:
+                if parse_iso8601_tz(meta["validFrom"], "validFrom") > parse_iso8601_tz(
+                    meta["validTo"], "validTo"
+                ):
+                    raise ValueError(
+                        "validity window violates V-004 (ValidFrom <= "
+                        f"ValidTo): validFrom={meta['validFrom']!r} "
+                        f"validTo={meta['validTo']!r}"
+                    )
+        except ValueError as exc:
+            raise AdapterError(422, f"invalid temporal metadata: {exc}")
 
         # Immutable version history (D-H006 req 7, D-004-4): an overwrite
         # appends the prior version — metadata, insertion time, and a
@@ -364,15 +427,18 @@ class SLMAdapter:
         current_row = self.registry.get_record_row(self.tenant, record_id)
         prior_version = int(current_row["version"]) if current_row else 0
         new_history = [
-            {
-                "version": h["version"],
-                "insertedAt": h["inserted_at"],
-                "metadata": json.loads(h["metadata_json"]),
-                "vectorSha256": h["vector_sha256"],
-            }
+            self._history_entry(h, record_id)
             for h in self.registry.history_rows(self.tenant, record_id)
             if h["version"] <= prior_version
         ]
+        # MINIHDC-HARDEN-008: the version this insert replaces gains
+        # its supersededBy now — the new version is known before the
+        # write, so the embedded snapshot is exact at write time (the
+        # live path in get_record derives it from the table anyway).
+        if prior_version:
+            for entry in new_history:
+                if entry["version"] == prior_version:
+                    entry["supersededBy"] = prior_version + 1
         new_version = prior_version + 1
         record_json = json.dumps(
             {
@@ -385,12 +451,21 @@ class SLMAdapter:
         )
         # One SQLite transaction per mutation (G4/G5). A 409 raises
         # before any mirror is touched, so memory and DB cannot disagree.
-        res = self.registry.insert_record(
-            self.tenant, record_id, record_json,
-            meta.get("namespace", "default"),
-            expected_version=expected_version,
-            lineage_status="pending",
-        )
+        # A registry ValueError (temporal backstop) is 422 here — but an
+        # AdapterError (409/503) passes through untouched, never
+        # re-wrapped: AdapterError subclasses ValueError, so the
+        # except-ValueError below must not catch it.
+        try:
+            res = self.registry.insert_record(
+                self.tenant, record_id, record_json,
+                meta.get("namespace", "default"),
+                expected_version=expected_version,
+                lineage_status="pending",
+            )
+        except AdapterError:
+            raise
+        except ValueError as exc:
+            raise AdapterError(422, f"invalid temporal metadata: {exc}")
         new_version = res["version"]
         is_update = res["status"] == "updated"
         self.memory.insert(record_id, hv, meta)
@@ -410,6 +485,7 @@ class SLMAdapter:
                 "version": new_version,
                 "previous_version": res["previous_version"] or 0,
             },
+            event_time=event_time,
         )
         if lineage["lineage_status"] == "verified":
             self.registry.update_lineage(
@@ -423,6 +499,9 @@ class SLMAdapter:
             "id": record_id,
             "version": new_version,
             "previousVersion": res["previous_version"],
+            # MINIHDC-HARDEN-008 (design §6.2): the version this insert
+            # replaced, or null for a first insert.
+            "superseded_by": res["previous_version"] or None,
             "lineage_status": lineage["lineage_status"],
             "lineage_block": lineage["lineage_block"],
             "meta": {
@@ -439,7 +518,9 @@ class SLMAdapter:
         k: int = 10,
         threshold: float = 0.25,
         namespace: Optional[str] = None,
-        seed: Optional[int] = 42
+        seed: Optional[int] = 42,
+        as_of: Optional[str] = None,
+        valid_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Query(vector/prompt, k, threshold) -> {items, meta}
@@ -449,6 +530,18 @@ class SLMAdapter:
         the registry boundary returns copies, never live references)
         plus the stored lineage status and a live lineage verdict
         (one chain check per query, then per-item block checks).
+
+        MINIHDC-HARDEN-008 (design §5.3): optional temporal query.
+        Neither parameter given -> exactly today's behavior (current
+        state, no freshness filter). as_of given without valid_at ->
+        valid_at defaults to as_of; valid_at given without as_of ->
+        as_of defaults to the query's observation-time (now). A
+        malformed value is 422. Resolution lands in the registry +
+        adapter (D-008-5): the adapter builds a transient HDCMemory
+        from the as-of payloads for scoring; engine.py is unchanged.
+        The meta echoes asOf/validAt only when temporal params were
+        used. Freshness is valid_from <= valid_at < valid_to, with a
+        null bound unbounded; a tombstone at as_of is excluded.
         """
         start = time.perf_counter()
         if query_vector is None and prompt is None:
@@ -462,14 +555,44 @@ class SLMAdapter:
             raw_bytes = self.encoder.encode(prompt, seed=seed)
             hv = Hypervector(encoded_bytes_to_bipolar(raw_bytes))
 
-
-        # Namespace filtering happens DURING candidate selection
-        # (D-H006 req 5, D-004-1): HDCMemory.query filters by namespace
-        # before ranking and truncation, so a namespace query can never
-        # return zero results merely because higher-ranked records
-        # belong to other namespaces. The old shape (retrieve k*2,
-        # filter after) is gone.
-        candidates = self.memory.query(hv, k=k, threshold=threshold, namespace=namespace)
+        temporal = as_of is not None or valid_at is not None
+        if temporal:
+            try:
+                if as_of is not None:
+                    parse_iso8601_tz(as_of, "as_of")
+                if valid_at is not None:
+                    parse_iso8601_tz(valid_at, "valid_at")
+            except ValueError as exc:
+                raise AdapterError(422, f"invalid temporal query: {exc}")
+            if as_of is None:
+                as_of = datetime.now(timezone.utc).isoformat()
+            if valid_at is None:
+                valid_at = as_of
+            valid_at_dt = parse_iso8601_tz(valid_at, "valid_at")
+            as_of_state = self.registry.as_of_state(self.tenant, at=as_of)
+            transient = HDCMemory(dimension=self.dimension)
+            for record_id, entry in as_of_state["state"].get(self.tenant, {}).items():
+                metadata = entry["metadata"]
+                valid_from = metadata.get("validFrom")
+                valid_to = metadata.get("validTo")
+                if valid_from is not None and parse_iso8601_tz(valid_from, "validFrom") > valid_at_dt:
+                    continue
+                if valid_to is not None and parse_iso8601_tz(valid_to, "validTo") <= valid_at_dt:
+                    continue
+                transient.insert(
+                    record_id,
+                    Hypervector(entry["vector"], normalized=True),
+                    copy.deepcopy(metadata),
+                )
+            candidates = transient.query(hv, k=k, threshold=threshold, namespace=namespace)
+        else:
+            # Namespace filtering happens DURING candidate selection
+            # (D-H006 req 5, D-004-1): HDCMemory.query filters by namespace
+            # before ranking and truncation, so a namespace query can never
+            # return zero results merely because higher-ranked records
+            # belong to other namespaces. The old shape (retrieve k*2,
+            # filter after) is gone.
+            candidates = self.memory.query(hv, k=k, threshold=threshold, namespace=namespace)
 
         # One chain verification for the whole query; per-item block
         # signature checks reuse it. A chain fault fails closed: every
@@ -498,15 +621,19 @@ class SLMAdapter:
 
         duration_ms = (time.perf_counter() - start) * 1000.0
 
+        meta = {
+            "threshold": threshold,
+            "durationMs": round(duration_ms, 3),
+            "indexVersion": self.index_version,
+            "contractVersion": self.contract_version,
+            "count": len(items)
+        }
+        if temporal:
+            meta["asOf"] = as_of
+            meta["validAt"] = valid_at
         return {
             "items": items,
-            "meta": {
-                "threshold": threshold,
-                "durationMs": round(duration_ms, 3),
-                "indexVersion": self.index_version,
-                "contractVersion": self.contract_version,
-                "count": len(items)
-            }
+            "meta": meta,
         }
 
     def delete(self, record_id: str, expected_version: Optional[int] = None) -> Dict[str, Any]:
@@ -600,12 +727,7 @@ class SLMAdapter:
             vector = list(doc["vector"])
             metadata = copy.deepcopy(doc["metadata"])
         history = [
-            {
-                "version": h["version"],
-                "insertedAt": h["inserted_at"],
-                "metadata": json.loads(h["metadata_json"]),
-                "vectorSha256": h["vector_sha256"],
-            }
+            self._history_entry(h, record_id)
             for h in self.registry.history_rows(self.tenant, record_id)
             if h["version"] < int(row["version"])
         ]

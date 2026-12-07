@@ -96,6 +96,21 @@ NOT count: the payload hash alone, the config fingerprint, the mere
 presence of signature bytes (`has_signature`), the ledger hash-chain
 alone, or any self-asserted metadata. A hash is not authentication.
 
+### Timelessness — a v2 file carries no timestamp (MINIHDC-HARDEN-008, design §7.7)
+
+A v2 file without its ledger entry carries no temporal claim: its age
+is unknowable from the file alone, and no signed_at is written into
+any v2 header — the crypto `signed_at` is the SIGNING time (when the
+key operation ran), which for a reseal differs from the bundle's seal
+time, and persisting it in the header would conflate two times. It
+must NOT be backfilled into the header later without a format version
+bump. The seal time of record is the `TUBZ_SEALED` ledger block's
+`timestamp` (observation-time of the seal, design §4: `timestamp` is
+defined as observation-time); the `bundles.registered_at` column
+carries the registry-side registration time. A bare v2 file is
+timeless — its temporal evidence lives in its `TUBZ_SEALED` block and
+its bundles row, never in the file itself.
+
 ---
 
 ## File Structure Layout
