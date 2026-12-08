@@ -1,7 +1,0 @@
-# miniConcierge Aliases Configuration
-
-aliases:
-  st: "status"
-  v: "vault"
-  p: "pack"
-  w: "worker"

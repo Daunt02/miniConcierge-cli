@@ -1,8 +1,0 @@
-{
-  "block_index": 0,
-  "timestamp": "2026-06-24T00:00:49.875172+00:00",
-  "event_type": "GENESIS",
-  "metadata": {},
-  "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
-  "block_hash": "ccedc8150fd60c29c4234a4ee8d939def081fb73f7ceb4e76e219b1c99a3f61e"
-}

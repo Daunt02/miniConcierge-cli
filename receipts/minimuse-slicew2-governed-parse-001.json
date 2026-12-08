@@ -1,0 +1,115 @@
+{
+  "adapter": "s1-governed-run (pinned a228bb26 lifecycle)",
+  "artifacts": [
+    "miniAdapters/inbox/slicew1-intake-parse-001.json",
+    "slicew2 s1 receipt.json",
+    "slicew2 s1 governance.json (signed ALLOW)",
+    "slicew2 s1 verification.json",
+    "slicew2 s1 events.json",
+    "slicew2 s1 run.tubz",
+    "harness Program.cs (parse mode, as built)"
+  ],
+  "authorization": {
+    "ref": "Benjamin's tap 'Authorize slice 2 (scratch-only, repos untouched)' 2026-10-18 22:33 CDT, side chat ac67fd94-bada-4386-a47c-819d3e684018",
+    "required": "user-explicit",
+    "state": "granted"
+  },
+  "completed_at": "2026-10-19T03:39:26.001981+00:00",
+  "determinism_class": "D0",
+  "errors": [],
+  "evidence_refs": [
+    {
+      "policy": "full",
+      "ref": "miniAdapters/inbox/slicew1-intake-parse-001.json",
+      "sha256": "cfd2ca080af8fdb5d8c4c6f056204bd6538a144ff8156717ccc99beb904c9999"
+    },
+    {
+      "policy": "full",
+      "ref": "slicew2 s1 receipt.json",
+      "sha256": "18b480ca2609ac1c4d942f069bc2005e84b9407fa09f800e96ea045add79eba9"
+    },
+    {
+      "policy": "full",
+      "ref": "slicew2 s1 governance.json (signed ALLOW)",
+      "sha256": "7c0d23eaf64ec297656ef337d1e4a880c0b496f8ed4d8efbe9f105550793b567"
+    },
+    {
+      "policy": "full",
+      "ref": "slicew2 s1 verification.json",
+      "sha256": "f4d03ddc5c5f490cc9d7e9999ea77098841b1b1d5988898cdcc9c63aed859810"
+    },
+    {
+      "policy": "full",
+      "ref": "slicew2 s1 events.json",
+      "sha256": "dff110a316f6a2fe049b80df37e197713fb990b1a6c4b325f2d212bd153b8dc1"
+    },
+    {
+      "policy": "full",
+      "ref": "slicew2 s1 run.tubz",
+      "sha256": "55b57dfc214e50bc6be402a55266d1c607447babf614e0e335e151e4b55ae70c"
+    },
+    {
+      "policy": "full",
+      "ref": "harness Program.cs (parse mode, as built)",
+      "sha256": "4c75d3718dcfdf3dc5c8a64929514681714badf45d6200ff81998a8a2219f2f4"
+    }
+  ],
+  "exchange_id": "minimuse-slicew2-governed-parse-001",
+  "governance_ref": {
+    "decision_hash": "sha256:721a00af92f9443068ba9603683475789d538f7f22e70e1bbe50b7d8e92ca473",
+    "decision_id": "slicew2-run-001:ALLOW"
+  },
+  "governance_status": "APPROVED",
+  "input_hash": "sha256:99c07950624683ccb059e691a2decfe4fd13069e07a509e7ea18b4cbd9b7bd91",
+  "limitations": "S1 substrate is the pinned a228bb26 revision (pre-GATE-D); the current checkout added decide()-signature hardening. Intake op performed by the wiring worker (no miniConcierge/miniMuse exists yet); user authorization is real.",
+  "lineage": {
+    "parent_exchange_id": "minimuse-slicew1-intake-parse-001"
+  },
+  "operation": "miniauto.alpomega.parse-analyze",
+  "output_hash": "sha256:79c0c024c1c03a1ba7c102070d1123387429e9a5014c7e62683482fee9a6a9fc",
+  "receipt_id": "receipt-minimuse-slicew2-governed-parse-001",
+  "receipt_schema_version": "1.0.0",
+  "result": "S1 governed run slicew2-run-001 SUCCESS: decide() ALLOW (C0/structural/C3 pass), parse-analyze exit 0, RESULT parse NODES=2 SEMERR=0 TOPO_TYPES=action,call TOPO_IDS=1,2 EDGE 1->2. Full result object hashed as output_hash; retained in slicew2-execution.json.",
+  "seal": {
+    "algorithm": "sha256-canonical-json-v1",
+    "receipt_hash": "a53513f5a52bb0d0f14b4f8b302d56dad0b04f36f0d65f94fc7a8826227d48e7"
+  },
+  "sealed_at": "2026-10-19T03:40:07+00:00",
+  "skill_id": "muse-slicew2",
+  "skill_version": "2026-10-18",
+  "started_at": "2026-10-19T03:39:26.001981+00:00",
+  "target": "Daunt02/miniAuto_0_1@477bbbb ALPomega parse/analysis pipeline via scratch harness",
+  "timestamp": "2026-10-19T03:39:26.001981+00:00",
+  "unknowns": [
+    "none identified"
+  ],
+  "verification": {
+    "checks": [
+      {
+        "check": "events_well_formed",
+        "outcome": "PASS"
+      },
+      {
+        "check": "payload_hashes_bind",
+        "outcome": "PASS"
+      },
+      {
+        "check": "all_nodes_completed",
+        "outcome": "PASS"
+      },
+      {
+        "check": "artifact_hashes_recompute",
+        "outcome": "PASS"
+      },
+      {
+        "check": "refs_resolve",
+        "outcome": "PASS"
+      },
+      {
+        "check": "trace_hash_matches",
+        "outcome": "PASS"
+      }
+    ],
+    "status": "PASS"
+  }
+}

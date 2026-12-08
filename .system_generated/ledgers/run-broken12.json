@@ -1,5 +1,0 @@
-{
-  "run_id": "run-broken12",
-  "target": "dummy_pack/ghost_intent.py",
-  "status": "HALTED_UNEXPECTEDLY"
-}

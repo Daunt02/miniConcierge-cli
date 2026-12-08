@@ -1,0 +1,115 @@
+{
+  "adapter": "s1-governed-run (pinned a228bb26 lifecycle)",
+  "artifacts": [
+    "miniAdapters/inbox/audit-commission-001.json (commission, author Benjamin)",
+    "audit report (deliverable)",
+    "audit s1 receipt.json",
+    "audit s1 governance.json (signed ALLOW)",
+    "audit s1 verification.json",
+    "audit s1 events.json",
+    "audit s1 run.tubz"
+  ],
+  "authorization": {
+    "ref": "Benjamin's taps 'Internal first \u2014 audit a miniSuite repo' / 'miniConcierge-cli (recommended)' / 'Approve scope \u2014 authorize the audit', 2026-10-19 01:05/01:10/01:13 CDT, side chat ac67fd94-bada-4386-a47c-819d3e684018",
+    "required": "user-explicit",
+    "state": "granted"
+  },
+  "completed_at": "2026-10-19T06:19:05.992862+00:00",
+  "determinism_class": "D0",
+  "errors": [],
+  "evidence_refs": [
+    {
+      "policy": "full",
+      "ref": "miniAdapters/inbox/audit-commission-001.json (commission, author Benjamin)",
+      "sha256": "bbe6b2ccbf64de153d5226ffe6bf3bbc65752424ea8e617f597b7b967ac77aca"
+    },
+    {
+      "policy": "full",
+      "ref": "audit report (deliverable)",
+      "sha256": "0e9a6dd2081f5d40c42459ddc7d42781cf6daf0620551e5336e6525804e1eb46"
+    },
+    {
+      "policy": "full",
+      "ref": "audit s1 receipt.json",
+      "sha256": "f4ee1904076dd6f1b5fadb08f716611e63b7ae48af86cb85df0bb5408ec93200"
+    },
+    {
+      "policy": "full",
+      "ref": "audit s1 governance.json (signed ALLOW)",
+      "sha256": "a848b0f2d7d32a815b8420346cc94c5ea709dba1fdd8704230231f3b378c5579"
+    },
+    {
+      "policy": "full",
+      "ref": "audit s1 verification.json",
+      "sha256": "10cc7a78bf115f5a3c76f4b1cf8c24e47060c0b79f58b122ad212f16f6e2c17f"
+    },
+    {
+      "policy": "full",
+      "ref": "audit s1 events.json",
+      "sha256": "8fdcc40818e6ffd55c74c6c8e02b750cee3bcdf115127aa14a64afd3ec9e696d"
+    },
+    {
+      "policy": "full",
+      "ref": "audit s1 run.tubz",
+      "sha256": "bd6ee4c4bba523a945d4003db15e598ea387030238c4a1f1adb9388ba2edbfad"
+    }
+  ],
+  "exchange_id": "minimuse-audit-001",
+  "governance_ref": {
+    "decision_hash": "sha256:4a806afe83808c3bee08eda92f3b54ae2d7edd0eed885e0b29cb92e2be5de020",
+    "decision_id": "audit-run-001:ALLOW"
+  },
+  "governance_status": "APPROVED",
+  "input_hash": "sha256:cf6cd7c1cbdb4644b92992dd72812dbfcd955c8e94a966b2d0324c1eb6ca6fd1",
+  "limitations": "Read-only by design; no dynamic testing; CI billing-blocked; point-in-time (tree under concurrent modification). S1 substrate is pinned a228bb26.",
+  "lineage": {
+    "parent_exchange_id": "minimuse-fullslice-001"
+  },
+  "operation": "commission.minisuite.repo-audit",
+  "output_hash": "sha256:f8c32acdf5b5003c6fb6ee8b3315106bfe6810b2ca4a78d07ea72a2332a7808c",
+  "receipt_id": "receipt-minimuse-audit-001",
+  "receipt_schema_version": "1.0.0",
+  "result": "S1 governed audit audit-run-001 SUCCESS: decide() ALLOW (C0/structural/C3 pass), 5/5 workstreams COMPLETED (drift-characterization, dirty-file-classification, dr6-gap-assessment, keystore-review, pr-stack-status). Deliverable: audit report (sha256 0e9a6dd2081f5d40\u2026) with 5 prioritized findings (F1 GATE-D drift unaudited path; F2 33 uncommitted files; F3 D-R6 gap open; F4 keystore hygiene; F5 billing-blocked CI), risk ratings, remediation plan. Read-only; repos untouched.",
+  "seal": {
+    "algorithm": "sha256-canonical-json-v1",
+    "receipt_hash": "e37182215a3de73870af5e58341aacbed9779f00c68c016433e8b9f283284514"
+  },
+  "sealed_at": "2026-10-19T06:19:06+00:00",
+  "skill_id": "muse-audit",
+  "skill_version": "2026-10-19",
+  "started_at": "2026-10-19T06:19:05.992862+00:00",
+  "target": "miniConcierge-cli @ 9f8467e02be6f82d1426853292a86079f09c9087 (read-only)",
+  "timestamp": "2026-10-19T06:19:05.992862+00:00",
+  "unknowns": [
+    "keys.json worktree diff contents (secrets; not inspected)"
+  ],
+  "verification": {
+    "checks": [
+      {
+        "check": "events_well_formed",
+        "outcome": "PASS"
+      },
+      {
+        "check": "payload_hashes_bind",
+        "outcome": "PASS"
+      },
+      {
+        "check": "all_nodes_completed",
+        "outcome": "PASS"
+      },
+      {
+        "check": "artifact_hashes_recompute",
+        "outcome": "PASS"
+      },
+      {
+        "check": "refs_resolve",
+        "outcome": "PASS"
+      },
+      {
+        "check": "trace_hash_matches",
+        "outcome": "PASS"
+      }
+    ],
+    "status": "PASS"
+  }
+}

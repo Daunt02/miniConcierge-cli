@@ -1,8 +1,0 @@
-{
-  "realm": "research",
-  "purpose": "Experimental and reproducible research",
-  "governance": { "isolation": true, "replayable": true },
-  "agents": ["trainer", "evaluator", "research_observer"],
-  "scheduling": { "type": "batch" },
-  "retention_days": 30
-}
