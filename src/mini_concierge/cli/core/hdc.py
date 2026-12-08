@@ -461,8 +461,8 @@ class ChronologicalLedger:
         return True
 
     def temporal_anomalies(
-        self, chain: Optional[List[Dict[str, Any]]] = None
-    ) -> List[str]:
+        self, chain: Optional[list[dict[str, Any]]] = None
+    ) -> list[str]:
         """Temporal anomalies in a chain (design §4.3, C-T2-3/C-T2-4).
 
         Reports, never faults: (a) observation-time inversions — a
@@ -480,7 +480,7 @@ class ChronologicalLedger:
         """
         if chain is None:
             chain = self._read_ledger()
-        anomalies: List[str] = []
+        anomalies: list[str] = []
 
         def _parse(value: Any) -> Optional[datetime]:
             if not isinstance(value, str):
@@ -491,7 +491,7 @@ class ChronologicalLedger:
                 return None
             return parsed
 
-        previous: Optional[Dict[str, Any]] = None
+        previous: Optional[dict[str, Any]] = None
         for block in chain:
             index = block.get("block_index")
             block_hash = block.get("block_hash")

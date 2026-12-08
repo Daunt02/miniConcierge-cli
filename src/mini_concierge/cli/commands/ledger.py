@@ -339,7 +339,7 @@ def ledger_replay(
         raise
     except Exception as e:
         console.print(f"[bold red][ERROR] Replay failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
 
 
 @app.command("envelope")
@@ -358,7 +358,8 @@ def ledger_envelope(
     is not verified.
     """
     try:
-        from miniHDC.replay import emit_temporal_envelope, replay as replay_evidence
+        from miniHDC.replay import emit_temporal_envelope
+        from miniHDC.replay import replay as replay_evidence
 
         ledger, registry = _open_temporal_store(ledger_path, db)
         verdict = replay_evidence(registry, ledger, at=at)
@@ -374,4 +375,4 @@ def ledger_envelope(
         raise
     except Exception as e:
         console.print(f"[bold red][ERROR] Envelope failed:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
