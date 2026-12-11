@@ -68,3 +68,10 @@ def test_contract_rejects_oversized_body():
     packet["text_body"] = "x" * 65537
     with pytest.raises(GmailIntakeContractError):
         receive_gmail_observation(packet, account_subject="account-A", contract_path=CONTRACT)
+
+
+def test_receiver_recomputes_content_digest():
+    packet = observation()
+    packet["text_body"] = "tampered body"
+    with pytest.raises(GmailIntakeContractError):
+        receive_gmail_observation(packet, account_subject="account-A", contract_path=CONTRACT)
