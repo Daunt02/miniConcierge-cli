@@ -10,7 +10,7 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import jsonschema
 
@@ -33,7 +33,7 @@ class GmailIntakeRecord:
     thread_id: str
     history_id: str
     content_sha256: str
-    labels: tuple
+    labels: Tuple[str, ...]
     state: str = "DISCOVERED"
     authorization_ref: Optional[str] = None
 
@@ -57,6 +57,8 @@ def receive_gmail_observation(
     contract_path: Optional[Path] = None,
 ) -> GmailIntakeRecord:
     """Validate and project one observation; account_subject is hashed, not stored."""
+    if not isinstance(observation, dict):
+        raise GmailIntakeContractError("observation must be a JSON object")
     if not isinstance(account_subject, str) or not account_subject.strip():
         raise GmailIntakeContractError("opaque account_subject is required for deduplication")
     schema = load_gmail_contract(contract_path)
