@@ -68,6 +68,9 @@ def receive_gmail_observation(
         raise GmailIntakeContractError("observation violates v1 contract: " + errors[0].message)
     if observation.get("source") != "gmail.readonly":
         raise GmailIntakeContractError("only gmail.readonly observations are accepted")
+    actual_digest = hashlib.sha256(observation["text_body"].encode("utf-8")).hexdigest()
+    if actual_digest != observation["content_sha256"]:
+        raise GmailIntakeContractError("content_sha256 does not match text_body")
 
     account_key = hashlib.sha256(account_subject.encode("utf-8")).hexdigest()
     material = account_key + "\0" + observation["message_id"]
