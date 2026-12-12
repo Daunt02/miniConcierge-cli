@@ -1,0 +1,52 @@
+{
+  "machine": {
+    "system": "Linux",
+    "release": "7.0.0-56-generic",
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "python": "3.12.3",
+    "numpy": "1.26.4"
+  },
+  "pin": "a16ea6a8a69054788ee91c506749ec55679e2f1a",
+  "kappa_cost": {
+    "kappa": {
+      "mean_ms": 0.11880796902777778,
+      "p95_ms": 0.138468,
+      "max_ms": 32.532056,
+      "n": 7200
+    },
+    "e_dialogue_term": {
+      "mean_ms": 0.0005004279166666666,
+      "p95_ms": 0.000761,
+      "max_ms": 0.032519,
+      "n": 7200
+    },
+    "velocity_term": {
+      "mean_ms": 0.0008311308333333333,
+      "p95_ms": 0.001352,
+      "max_ms": 0.056355,
+      "n": 7200
+    },
+    "relevance_term": {
+      "mean_ms": 0.11673171680555555,
+      "p95_ms": 0.135804,
+      "max_ms": 32.529051,
+      "n": 7200
+    },
+    "budget_ms": 20.0
+  },
+  "full_tick_cost": {
+    "mean_ms": 0.1034458875,
+    "p95_ms": 0.139399,
+    "max_ms": 1.858549,
+    "n": 720,
+    "budget_ms": 20.0
+  },
+  "fallback_demo": {
+    "outcome": "FALLBACK_SILENCE",
+    "kappa": 2.3080564671537567,
+    "fired": false,
+    "elapsed_ms": 25.246211,
+    "reason": "over-budget"
+  }
+}

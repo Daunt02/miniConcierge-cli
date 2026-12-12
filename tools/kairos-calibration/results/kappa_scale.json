@@ -1,0 +1,28 @@
+{
+  "all_frames": {
+    "min": 0.44454300263083296,
+    "max": 3.638921790464559,
+    "mean": 1.3644733451720983,
+    "n": 2400,
+    "n_above_1.0": 2122,
+    "n_below_grid": 4,
+    "n_above_grid": 1301,
+    "grid_covers_observed": false
+  },
+  "heldout": {
+    "min": 0.44454300263083296,
+    "max": 2.7374233936606154,
+    "mean": 1.3417995203437434,
+    "n": 720,
+    "n_above_1.0": 646,
+    "n_below_grid": 2,
+    "n_above_grid": 393,
+    "grid_covers_observed": false
+  },
+  "grid": [
+    0.5,
+    1.2
+  ],
+  "e_scale": 75.0,
+  "normalization_status": "OPEN (OF-009-2): kappa is unbounded above by construction (:157 has no bound); the observed distribution exceeds 1.0 and exceeds the sweep grid at the top end; the scale measured on is the harness operationalization (see CALIBRATION.md)"
+}
