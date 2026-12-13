@@ -353,3 +353,49 @@ cca885c85f68f9c11513785bd3ae0733b605355957585fa04638a2119b691686  telemetry/__in
 
 Note: this manifest lists its own hash in the build receipt
 (`G4-BUILD-RECEIPT-4-2026-12-08.md`), since a file cannot contain its own hash.
+
+
+## Post-G4 addendum — 2026-12-12 (MINIHDC-HARDEN-001 slices 010/011)
+
+Two governed commits after the G4 publish added 31 files to the tree (219 → 250). Both were delivery-accepted and committed under their own authorizations; this addendum moves them from deny-by-default to explicitly published. `tests/kairos/` and `tools/kairos-calibration/` are published as the Kairos reflex implementation's test suite and the threshold-calibration harness respectively; the harness remains measurement scaffolding (production code must not import it).
+
+| Commit | Files | Authorizing records |
+|---|---|---|
+| `8e3f2a6` (011 implementation) | 7 under `src/mini_concierge/kairos/`, 5 under `tests/kairos/` | 011 delivery acceptance `048abbde…`; commit receipt `326806a8…` |
+| `865dc77` (010 harness) | 19 under `tools/kairos-calibration/` | 010 delivery acceptance `29c21873…`; commit receipt `9d29d950…` |
+
+SHA-256 of the 31 files (regenerated at application: the 012 CI repair has landed, so the 12 kairos/test files carry post-repair hashes; the 19 harness files are unchanged from `865dc77`):
+
+```
+716a09447cd49663b035babb7611fd720a33f9b68826df40665ad2d8a729934a  src/mini_concierge/kairos/__init__.py
+761e0d09d8ef3049d1e757766d5cc8a54b564e0261e2c581a61f753bf8190a0b  src/mini_concierge/kairos/evidence.py
+afcf75412005695f278c4cd2695609006694b82142ed0de2e9753d3db8c3df3b  src/mini_concierge/kairos/invoker.py
+adfae780322079be4643bc3496813dde080c6373d4c2fa0252b77eb87836b713  src/mini_concierge/kairos/kappa.py
+0b55065bb36c6ca509da8139c44cbd622f4625761774b971c8d477bb058eca93  src/mini_concierge/kairos/loop.py
+88bcbad2f4e7be5d6e859bcd9dafede4da3a83d3b3c95d9bbad5564b0363adc4  src/mini_concierge/kairos/reflex.py
+75f33784d5a8af917e1ce29c5165bb58c21415a69beb7925194b419423b02362  src/mini_concierge/kairos/telemetry.py
+cee853c654d83d61eee72591275a975aedca2e1ef3cb422effb06ef03023889c  tests/kairos/conftest.py
+6c2f8524588459da33876c05d78b9637ce4f05092cdf554764846946bceb1f6e  tests/kairos/test_evidence_replay.py
+de5b7a6f9f67ae40d0778fd2a2b40cae20986036a539c84a8cd91c2c154f4a39  tests/kairos/test_falsifiers.py
+ac1008b12cfafb0e538c06ec4705294d88c68412e5ebbdbc15883cbe6849ad13  tests/kairos/test_regression_corpus.py
+1033d47cc600baac16f4f095b0110359eefe9a0c92c27c9144eed1c3ca8c2e17  tests/kairos/test_trigger_table.py
+dbe061bdc098cc25e708af1445fa42471d67ad048890f67d0f8c8df6d4f7b035  tools/kairos-calibration/CALIBRATION.md
+b8d3ad0dc312bb8dc12f67050195e5d2d20b15961475d6f69772fe5a8d9582af  tools/kairos-calibration/README.md
+8c1a9eed8134f25deb175be47c400f7c20384bdb28d82b33996eb6cd1b63225f  tools/kairos-calibration/corpus.py
+046b40d5cf9808b01811621134edf68868b1a294f2432b234ab7725310f2bdc6  tools/kairos-calibration/corpus/frames_heldout.jsonl
+bcf255c5235ee37f007d5b4574c8eed52fd2e6afa83052e71a9f60596478fba3  tools/kairos-calibration/corpus/frames_train.jsonl
+b00f4b95a33e37c7808a18e060a35dda5909bd10a7df4f2693e4b8f2e0e3eb2f  tools/kairos-calibration/corpus/labeling_protocol.md
+78fe3815003e8fb730c47935bd8cf9e50a986047452afff04031f1cafd6dcd04  tools/kairos-calibration/corpus/scenarios.json
+44cc4925eaac1d19bee4ab354626d63139eb7d1a15917f8b4dae6fbef728ff8d  tools/kairos-calibration/kappa.py
+71780cd9b1e51a8f2da7bd92293d576b134f2fd4b725474337adf50cecb82b51  tools/kairos-calibration/results/bar_assessment.json
+53378d8c823336a4fcab334ae2decd796efd6be94dc07c92e5ee45bd5b2bba0b  tools/kairos-calibration/results/frames_kappa_heldout.jsonl
+ca2f5e4ad77f03a71ea392189ee8230cb5c7cc8aa00cddc26d577a1a7675c97f  tools/kairos-calibration/results/kappa_scale.json
+a944c9b0ba91a0758c9310c32494badda8b6f063292ff23a0fa0a919998c43f7  tools/kairos-calibration/results/sweep_compound.csv
+ee31bc0bcab0ecbdc700db86b9365e3f18cd15955503bf1aa6dcf05b9ead3796  tools/kairos-calibration/results/sweep_kappa_only.csv
+66796eb0cf93e8312d6abe759492fe54873039a2f01dbe8445aed33c6512545d  tools/kairos-calibration/results/timing.json
+07de36d13b6687c59fdbb7a4bbd5b40e204d603707256c51fac07125b9789e2b  tools/kairos-calibration/run_calibration.py
+c2a33124f48d2e9115b13566b54832993d9f5cc47fb8acab92f69f30dd747a01  tools/kairos-calibration/scenarios.py
+c16828fb660cffb03a7077fa7abdbd5896c91d7ab874cfc4abf90942a9ba1fa6  tools/kairos-calibration/sweep.py
+38d36bfa8c4b3aadb051511c32c4bf92a6e2f7ef29b1bae6cf6b625cca065d9b  tools/kairos-calibration/test_harness.py
+5716b8bd9a6ce11f9489be27769a5affd93484d08f34e5b1f03d37b5efbd7413  tools/kairos-calibration/tokens.py
+```

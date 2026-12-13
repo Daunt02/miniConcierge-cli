@@ -41,7 +41,8 @@ frames within 1e-12, or the slice reports BLOCKED.
 import math
 import time
 import zlib
-from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
 
 from miniHDC.engine import Hypervector
 
@@ -62,7 +63,7 @@ DIMENSION = 1024
 
 # Per-process token-vector cache: a token's hypervector is built once
 # and reused for every frame carrying it.
-_token_cache: Dict[str, Hypervector] = {}
+_token_cache: dict[str, Hypervector] = {}
 
 
 def token_seed(token: str) -> int:
@@ -138,7 +139,7 @@ def kappa_for_frame(
     v: float,
     tokens: Sequence[str],
     topic_vector: Hypervector,
-) -> Tuple[float, Hypervector]:
+) -> tuple[float, Hypervector]:
     """Kappa for one frame's tokens against a topic vector.
 
     Returns ``(kappa, frame_vector)``; the frame vector is returned so
@@ -148,7 +149,7 @@ def kappa_for_frame(
     return compute_kappa(activity, v, frame_vector, topic_vector), frame_vector
 
 
-def _stats(samples_ms: List[float]) -> Dict[str, float]:
+def _stats(samples_ms: list[float]) -> dict[str, float]:
     ordered = sorted(samples_ms)
     n = len(ordered)
     p95 = ordered[min(n - 1, int(math.ceil(0.95 * n)) - 1)]
@@ -161,9 +162,9 @@ def _stats(samples_ms: List[float]) -> Dict[str, float]:
 
 
 def measure_kappa_cost(
-    samples: Iterable[Mapping],
+    samples: Iterable[Mapping[str, Any]],
     n_repeats: int = 1,
-) -> Dict[str, Dict[str, float]]:
+) -> dict[str, dict[str, float]]:
     """Measure the production kappa computation cost per tick.
 
     ``samples`` is an iterable of mappings with ``activity``, ``v_t``,
@@ -189,10 +190,10 @@ def measure_kappa_cost(
     if not prepared:
         raise ValueError("no samples to measure")
 
-    e_times: List[float] = []
-    v_times: List[float] = []
-    r_times: List[float] = []
-    total_times: List[float] = []
+    e_times: list[float] = []
+    v_times: list[float] = []
+    r_times: list[float] = []
+    total_times: list[float] = []
     for _ in range(n_repeats):
         for activity, v, frame_vector, topic_vector in prepared:
             t0 = time.perf_counter_ns()

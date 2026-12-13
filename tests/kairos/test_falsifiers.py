@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 
 import pytest
+from conftest import REPO_ROOT, TOPIC_TOKENS
 
 from mini_concierge.kairos import (
     DeterministicTestInvoker,
@@ -22,8 +23,6 @@ from mini_concierge.kairos import (
     TelemetryFrame,
 )
 from mini_concierge.kairos.reflex import ConfigError, kappa_gate
-
-from conftest import REPO_ROOT, TOPIC_TOKENS
 
 KAIROS_DIR = REPO_ROOT / "src" / "mini_concierge" / "kairos"
 

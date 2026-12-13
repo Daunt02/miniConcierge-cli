@@ -21,16 +21,18 @@ import logging
 import time
 import uuid
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Optional
+
+from miniHDC.engine import Hypervector
 
 from . import kappa as kappa_mod
 from .evidence import (
     EvidenceRecord,
     EvidenceSink,
-    EvidenceWriteError,
     JsonlEvidenceSink,
 )
 from .invoker import ReflexInvoker, ReflexOutcome
@@ -41,10 +43,10 @@ from .reflex import (
     evaluate_decision,
 )
 from .telemetry import (
-    UNSET,
     InvalidFrameError,
     TelemetryFeeder,
     TelemetryFrame,
+    _Unset,
     validate_frame,
 )
 
@@ -67,15 +69,15 @@ class RunSummary:
 
     run_id: str
     ticks: int
-    outcomes: Counter
+    outcomes: Counter[str]
     stopped_reason: str
-    decision_cost: Dict[str, float]
-    full_tick_cost: Dict[str, float]
-    evidence_write_cost: Dict[str, float]
-    records: List[EvidenceRecord] = field(default_factory=list)
+    decision_cost: dict[str, float]
+    full_tick_cost: dict[str, float]
+    evidence_write_cost: dict[str, float]
+    records: list[EvidenceRecord] = field(default_factory=list)
 
 
-def _stats(samples_ms: List[float]) -> Dict[str, float]:
+def _stats(samples_ms: list[float]) -> dict[str, float]:
     if not samples_ms:
         return {"mean_ms": 0.0, "p95_ms": 0.0, "max_ms": 0.0, "n": 0}
     ordered = sorted(samples_ms)
@@ -133,8 +135,8 @@ class ReflexLoop:
         self.sink = sink
         self._stop_requested = False
         self._last_write_ms = 0.0
-        self._topic_tokens: List[str] = []
-        self._topic_vector = None
+        self._topic_tokens: list[str] = []
+        self._topic_vector: Hypervector
         self.set_topic(topic_tokens)
         logger.info(
             "kairos reflex loop constructed: %s; budget_ms=%s; pace=%s; "
@@ -157,7 +159,7 @@ class ReflexLoop:
         self._topic_vector = kappa_mod.superposition(tokens)
 
     @property
-    def topic_tokens(self) -> List[str]:
+    def topic_tokens(self) -> list[str]:
         return list(self._topic_tokens)
 
     def stop(self) -> None:
@@ -176,11 +178,11 @@ class ReflexLoop:
         and measured costs (decision, full tick, evidence write)."""
         run_id = run_id or uuid.uuid4().hex
         self._stop_requested = False
-        records: List[EvidenceRecord] = []
-        outcomes: Counter = Counter()
-        decision_times: List[float] = []
-        tick_times: List[float] = []
-        write_times: List[float] = []
+        records: list[EvidenceRecord] = []
+        outcomes: Counter[str] = Counter()
+        decision_times: list[float] = []
+        tick_times: list[float] = []
+        write_times: list[float] = []
         tracked_v_prev: Optional[float] = None
         stopped_reason = STOP_FEEDER_EXHAUSTED
         tick = 0
@@ -228,12 +230,12 @@ class ReflexLoop:
 
     def _tick(
         self,
-        item,
+        item: object,
         invoker: ReflexInvoker,
         run_id: str,
         tick: int,
         tracked_v_prev: Optional[float],
-    ):
+    ) -> tuple[EvidenceRecord, Optional[float]]:
         t0_ns = time.perf_counter_ns()
         event_time = self._clock().isoformat()
         budget_ns = int(self.budget_ms * 1e6)
@@ -263,7 +265,7 @@ class ReflexLoop:
                 v_t=frame.v_t if frame is not None else None,
                 v_prev=(
                     None
-                    if frame is None or isinstance(frame.v_prev, type(UNSET))
+                    if frame is None or isinstance(frame.v_prev, _Unset)
                     else frame.v_prev
                 ),
                 stress=frame.stress if frame is not None else None,
@@ -294,7 +296,7 @@ class ReflexLoop:
             self.set_topic(frame.topic_tokens)
 
         # Resolve v_prev: frame-provided wins; else the tracked value.
-        if isinstance(frame.v_prev, type(UNSET)):
+        if isinstance(frame.v_prev, _Unset):
             v_prev = tracked_v_prev
         else:
             v_prev = frame.v_prev
@@ -387,7 +389,9 @@ class ReflexLoop:
         self._emit_and_record(record)
         return record, frame.v_t
 
-    def _normalize(self, item):
+    def _normalize(
+        self, item: object
+    ) -> tuple[Optional[TelemetryFrame], Optional[dict[str, Any]], Optional[str]]:
         """Normalize a feeder item to (frame, raw_frame, invalid_reason)."""
         if isinstance(item, TelemetryFrame):
             return item, None, None
@@ -428,8 +432,8 @@ class ReflexLoop:
             time.sleep(remaining_ms / 1000.0)
 
 
-def _json_safe(mapping: Mapping[str, Any]) -> Dict[str, Any]:
-    safe: Dict[str, Any] = {}
+def _json_safe(mapping: Mapping[str, Any]) -> dict[str, Any]:
+    safe: dict[str, Any] = {}
     for key, value in mapping.items():
         try:
             json.dumps(value)

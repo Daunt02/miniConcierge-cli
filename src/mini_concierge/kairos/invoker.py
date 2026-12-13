@@ -14,8 +14,9 @@ out of scope for this slice (011 proposal §7).
 """
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Protocol, Sequence, Union
+from typing import Callable, Optional, Protocol, Union
 
 from .reflex import ReflexBundle
 
@@ -77,7 +78,7 @@ class DeterministicTestInvoker:
         self._actions = actions
         self._latency_ms = latency_ms
         self._call_index = 0
-        self.calls: List[ReflexBundle] = []
+        self.calls: list[ReflexBundle] = []
 
     def _next_action(self, bundle: ReflexBundle) -> int:
         if callable(self._actions):

@@ -22,6 +22,7 @@ import csv
 import json
 
 import pytest
+from conftest import filed_kappa_file, filed_kappa_only_csv
 
 from mini_concierge.kairos import (
     CorpusFeeder,
@@ -32,8 +33,6 @@ from mini_concierge.kairos import (
     ReflexLoop,
 )
 from mini_concierge.kairos import kappa as kappa_mod
-
-from conftest import filed_kappa_file, filed_kappa_only_csv
 
 CONFIG = ReflexConfig(env={})
 

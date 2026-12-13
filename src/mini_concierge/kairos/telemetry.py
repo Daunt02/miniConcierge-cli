@@ -23,9 +23,10 @@ by contrast, fail loud at construction (see reflex.py).
 
 import json
 import math
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping, Optional, Protocol, Sequence, Tuple, Union
+from typing import Any, Optional, Protocol, Union
 
 #: Units basis carried by every frame and evidence record (OF-010-1).
 UNITS_BASIS = "trace v_t units (ungrounded, OF-010-1)"
@@ -40,9 +41,9 @@ class _Unset:
     the loop uses its own tracked previous velocity.
     """
 
-    _instance = None
+    _instance: Optional["_Unset"] = None
 
-    def __new__(cls):
+    def __new__(cls) -> "_Unset":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
         return cls._instance
@@ -88,9 +89,9 @@ class TelemetryFrame:
     v_t: float
     stress: float
     activity: float
-    tokens: Tuple[str, ...]
+    tokens: tuple[str, ...]
     v_prev: Union[float, None, _Unset] = UNSET
-    topic_tokens: Optional[Tuple[str, ...]] = None
+    topic_tokens: Optional[tuple[str, ...]] = None
     scenario_id: Optional[str] = None
     frame_index: Optional[int] = None
 
@@ -140,7 +141,7 @@ class TelemetryFrame:
             frame_index=frame_index,
         )
 
-    def to_mapping(self) -> dict:
+    def to_mapping(self) -> dict[str, Any]:
         """JSON-safe mapping of the frame's telemetry fields."""
         return {
             "v_t": self.v_t,
@@ -162,7 +163,7 @@ def _as_number(value: Any, name: str) -> float:
     return float(value)
 
 
-def _as_tokens(value: Any, name: str) -> Tuple[str, ...]:
+def _as_tokens(value: Any, name: str) -> tuple[str, ...]:
     if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
         raise InvalidFrameError(f"{name} is not a token sequence: {value!r}")
     tokens = tuple(value)
@@ -225,7 +226,7 @@ class CorpusFeeder:
     "heldout", "train", or "all" (train then held-out).
     """
 
-    def __init__(self, corpus_dir, split: str = "heldout"):
+    def __init__(self, corpus_dir: Union[str, Path], split: str = "heldout") -> None:
         if split not in ("heldout", "train", "all"):
             raise ValueError(f"unknown corpus split: {split!r}")
         self.corpus_dir = Path(corpus_dir)
@@ -242,9 +243,9 @@ class CorpusFeeder:
         self._topics = {
             s["scenario_id"]: tuple(s["topic_tokens"]) for s in scenarios
         }
-        self._labels: dict = {}
+        self._labels: dict[tuple[Optional[str], Optional[int]], str] = {}
 
-    def _load_split(self, split: str) -> list:
+    def _load_split(self, split: str) -> list[dict[str, Any]]:
         path = self.corpus_dir / f"frames_{split}.jsonl"
         if not path.is_file():
             raise FileNotFoundError(f"010 corpus frames not found: {path}")

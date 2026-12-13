@@ -27,14 +27,18 @@ timing evidence, decisions from the recorded frame evidence.
 
 import json
 import math
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Protocol, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Optional, Protocol, Union
 
 from . import kappa as kappa_mod
 from .reflex import Outcome, ReflexConfig, kappa_gate, stress_condition, velocity_condition
 from .telemetry import UNITS_BASIS, TelemetryFrame, validate_frame
+
+if TYPE_CHECKING:
+    from miniHDC.registry import DurableRegistry
 
 
 class EvidenceWriteError(RuntimeError):
@@ -72,8 +76,8 @@ class EvidenceRecord:
     v_prev: Optional[float]
     stress: Optional[float]
     activity: Optional[float]
-    tokens: List[str]
-    topic_tokens: List[str]
+    tokens: list[str]
+    topic_tokens: list[str]
     invoker_action: Optional[int]
     invoker_yielded: Optional[bool]
     invoker_elapsed_ms: Optional[float]
@@ -85,10 +89,10 @@ class EvidenceRecord:
     units_basis: str = UNITS_BASIS
     scenario_id: Optional[str] = None
     frame_index: Optional[int] = None
-    frame_vector: List[float] = field(default_factory=list)
-    raw_frame: Optional[Dict[str, Any]] = None
+    frame_vector: list[float] = field(default_factory=list)
+    raw_frame: Optional[dict[str, Any]] = None
 
-    def to_mapping(self) -> Dict[str, Any]:
+    def to_mapping(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
@@ -106,7 +110,7 @@ class EvidenceSink(Protocol):
 class JsonlEvidenceSink:
     """Append-only JSONL evidence sink (the default, D-011-8)."""
 
-    def __init__(self, path):
+    def __init__(self, path: Union[str, Path]) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # Open in append mode once; each write appends one line and
@@ -144,7 +148,7 @@ class RegistryEvidenceSink:
     TENANT = "kairos"
     NAMESPACE = "kairos.reflex"
 
-    def __init__(self, registry):
+    def __init__(self, registry: "DurableRegistry") -> None:
         self.registry = registry
 
     def write(self, record: EvidenceRecord) -> None:
@@ -166,7 +170,7 @@ class RegistryEvidenceSink:
             ) from exc
 
 
-def read_jsonl_evidence(path) -> List[EvidenceRecord]:
+def read_jsonl_evidence(path: Union[str, Path]) -> list[EvidenceRecord]:
     """Read a JSONL evidence file back into records (replay input)."""
     records = []
     with open(path, encoding="utf-8") as f:
@@ -180,10 +184,10 @@ def read_jsonl_evidence(path) -> List[EvidenceRecord]:
 def records_from_registry_state(
     state: Mapping[str, Mapping[str, Mapping[str, Any]]],
     tenant: str = RegistryEvidenceSink.TENANT,
-) -> List[EvidenceRecord]:
+) -> list[EvidenceRecord]:
     """Extract evidence records from an as_of_state/replay state dict."""
     records = []
-    for record_id, entry in sorted(state.get(tenant, {}).items()):
+    for _record_id, entry in sorted(state.get(tenant, {}).items()):
         metadata = dict(entry.get("metadata") or {})
         # The registry's temporal keys ride alongside the evidence
         # fields in metadata; they are not EvidenceRecord fields.
@@ -313,6 +317,6 @@ def _frame_from_record(record: EvidenceRecord) -> Optional[TelemetryFrame]:
 
 def reconstruct_outcomes(
     records: Iterable[EvidenceRecord],
-) -> List[Tuple[int, Outcome]]:
+) -> list[tuple[int, Outcome]]:
     """Reconstruct every recorded outcome (tick, outcome), in order."""
     return [(record.tick, reconstruct_outcome(record)) for record in records]

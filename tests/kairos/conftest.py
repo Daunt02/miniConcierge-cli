@@ -4,12 +4,15 @@ Path setup: the repo root (for the top-level ``miniHDC`` package)
 and ``src/`` (for ``mini_concierge``) go on sys.path, matching the
 repo's pyproject package layout.
 
-Corpus resolution: the filed 010 corpus is read from the mission's
-``010/010-corpus/`` at test time (never vendored). Resolution order:
-env ``MINIHDC_010_CORPUS_DIR`` -> ``<repo>/../010/010-corpus`` ->
-``~/workspace/missions/MINIHDC-HARDEN-001/010/010-corpus``. If none
-exists, corpus-dependent tests fail loudly with the env var named —
-a silent skip could hide a missing regression run.
+Corpus resolution: the filed 010 corpus is repo-resident since the
+010 harness commit (865dc77) under ``tools/kairos-calibration/`` —
+the in-repo copies are byte-identical to the mission's filed corpus.
+Resolution order for each input: env var ->
+``<repo>/tools/kairos-calibration/...`` (the in-repo default) ->
+the mission's filed paths (fallback, so mission-side runners keep
+working unchanged). If none exists, corpus-dependent tests fail
+loudly with the env var named — a silent skip could hide a missing
+regression run.
 """
 
 import os
@@ -34,6 +37,7 @@ def corpus_dir() -> Path:
     candidates = []
     if env:
         candidates.append(Path(env))
+    candidates.append(REPO_ROOT / "tools" / "kairos-calibration" / "corpus")
     candidates.append(REPO_ROOT.parent / "010" / "010-corpus")
     candidates.append(MISSION_DIR / "010" / "010-corpus")
     for candidate in candidates:
@@ -42,8 +46,9 @@ def corpus_dir() -> Path:
     raise FileNotFoundError(
         "010 regression corpus not found (looked in: "
         + ", ".join(str(c) for c in candidates)
-        + "). Set MINIHDC_010_CORPUS_DIR to the mission's 010/010-corpus/ "
-        "directory. The corpus is read at test time, never vendored."
+        + "). The corpus is repo-resident under "
+        "tools/kairos-calibration/corpus/; set MINIHDC_010_CORPUS_DIR "
+        "to override."
     )
 
 
@@ -52,6 +57,10 @@ def filed_kappa_file() -> Path:
     candidates = []
     if env:
         candidates.append(Path(env))
+    candidates.append(
+        REPO_ROOT
+        / "tools/kairos-calibration/results/frames_kappa_heldout.jsonl"
+    )
     candidates.append(
         MISSION_DIR
         / "010-worktree/tools/kairos-calibration/results/frames_kappa_heldout.jsonl"
@@ -62,7 +71,9 @@ def filed_kappa_file() -> Path:
     raise FileNotFoundError(
         "filed held-out kappa outputs not found (looked in: "
         + ", ".join(str(c) for c in candidates)
-        + "). Set MINIHDC_010_KAPPA_FILE."
+        + "). The filed outputs are repo-resident under "
+        "tools/kairos-calibration/results/; set MINIHDC_010_KAPPA_FILE "
+        "to override."
     )
 
 
@@ -71,6 +82,9 @@ def filed_kappa_only_csv() -> Path:
     candidates = []
     if env:
         candidates.append(Path(env))
+    candidates.append(
+        REPO_ROOT / "tools/kairos-calibration/results/sweep_kappa_only.csv"
+    )
     candidates.append(MISSION_DIR / "010" / "010-sweep-kappa-only.csv")
     for candidate in candidates:
         if candidate.is_file():
@@ -78,7 +92,9 @@ def filed_kappa_only_csv() -> Path:
     raise FileNotFoundError(
         "filed kappa-only sweep CSV not found (looked in: "
         + ", ".join(str(c) for c in candidates)
-        + "). Set MINIHDC_010_KAPPA_ONLY_CSV."
+        + "). The filed CSV is repo-resident under "
+        "tools/kairos-calibration/results/; set "
+        "MINIHDC_010_KAPPA_ONLY_CSV to override."
     )
 
 

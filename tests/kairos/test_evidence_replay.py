@@ -7,9 +7,9 @@ machinery unchanged). Also: evidence write failure stops the loop
 loudly (D-011-8).
 """
 
-from pathlib import Path
 
 import pytest
+from conftest import TOPIC_TOKENS
 
 from mini_concierge.kairos import (
     DeterministicTestInvoker,
@@ -25,8 +25,6 @@ from mini_concierge.kairos import (
     reconstruct_outcomes,
     records_from_registry_state,
 )
-
-from conftest import TOPIC_TOKENS
 
 CONFIG = ReflexConfig(env={})
 
@@ -112,9 +110,9 @@ def test_tc8_jsonl_replay_backchannel_fallback(tmp_path, stepping_clock):
 
 
 def test_tc8_registry_replay_via_as_of_state_and_replay(tmp_path, stepping_clock):
+    from mini_concierge.cli.core.hdc import ChronologicalLedger
     from miniHDC.registry import DurableRegistry
     from miniHDC.replay import replay as replay_evidence
-    from mini_concierge.cli.core.hdc import ChronologicalLedger
 
     registry = DurableRegistry(tmp_path / "kairos.db")
     ledger = ChronologicalLedger(ledger_path=str(tmp_path / "hdc_ledger.json"))

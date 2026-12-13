@@ -16,8 +16,9 @@ surface 0.85 values (contract §1, D-009-2).
 import enum
 import math
 import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Mapping, Optional, Sequence
+from typing import Any, Optional
 
 from miniHDC.engine import Hypervector
 
@@ -77,7 +78,7 @@ def _resolve_parameter(
     default: float,
     default_source: str,
     env: Mapping[str, str],
-    validate,
+    validate: Callable[[float], None],
 ) -> ResolvedParameter:
     """Resolve one parameter: explicit > env > default.
 
@@ -96,7 +97,7 @@ def _resolve_parameter(
             raise ConfigError(
                 f"{name} env value is not a number: {raw_env!r} "
                 "(fail loud; no silent default)"
-            )
+            ) from None
         if not math.isfinite(env_value):
             raise ConfigError(
                 f"{name} env value is not finite: {raw_env!r} "
@@ -354,11 +355,11 @@ class ReflexBundle:
 
     id: str
     p_sys: str
-    s_hdc: dict
-    m: dict
-    pi: dict
+    s_hdc: dict[str, Any]
+    m: dict[str, Any]
+    pi: dict[str, Any]
 
-    def to_mapping(self) -> dict:
+    def to_mapping(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "p_sys": self.p_sys,

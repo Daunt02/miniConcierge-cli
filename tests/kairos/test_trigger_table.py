@@ -7,6 +7,7 @@ kappa = 75 * activity / v_t. activity 0.95 at v 10 -> kappa 7.125
 """
 
 import pytest
+from conftest import TOPIC_TOKENS
 
 from mini_concierge.kairos import (
     DeterministicTestInvoker,
@@ -19,8 +20,6 @@ from mini_concierge.kairos import (
 )
 from mini_concierge.kairos import kappa as kappa_mod
 from mini_concierge.kairos.reflex import evaluate_decision
-
-from conftest import TOPIC_TOKENS
 
 CONFIG = ReflexConfig(env={})
 TOPIC_VECTOR = kappa_mod.superposition(TOPIC_TOKENS)
