@@ -58,4 +58,5 @@ jobs:
         run: python -m pytest tests/ -v
 
       - name: Verify docs reference matches CLI namespaces
+        if: always()
         run: python scripts/doc_lint.py
