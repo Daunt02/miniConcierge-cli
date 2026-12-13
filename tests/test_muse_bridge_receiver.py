@@ -48,8 +48,7 @@ from mini_concierge.muse_adapter import canon, sha
 
 REPO = Path(__file__).resolve().parents[1]
 POLICY = str(REPO / "policy.toml")
-BRIDGE_CONTRACT = str(Path.home() / "workspace" / "miniAdapters" / "bridge"
-                      / "MUSE-CONCIERGE-BRIDGE.json")
+BRIDGE_CONTRACT = str(REPO / "tests" / "fixtures" / "MUSE-CONCIERGE-BRIDGE.json")
 
 
 @pytest.fixture

@@ -1,0 +1,102 @@
+{
+  "command": "Author an IntakeV2 mission to recreate the visual style of the attached mobile tower-defense ad frame as an original, playable vertical-slice game. The ad frame shows a walking fortress tower with a blue conical roof and mechanical legs on a deep-blue battlefield with pine forests, firing orange projectiles at enemy clusters. The deliverables are the art-direction brief, the asset manifest, the intake receipt, and the capability gap register. Do NOT copy the ad's graphics 1:1: they are a third party's copyrighted creative. Produce original art in the observed style.",
+  "constraints": {
+    "allow_tools": true,
+    "allow_web": false,
+    "deterministic_policy": "best_effort",
+    "max_checkpoints": 4,
+    "max_nodes": 24
+  },
+  "environment": {
+    "app": {
+      "name": "miniConcierge",
+      "version": "2.36"
+    },
+    "locale": "en-US",
+    "os": "linux",
+    "runtime": "local",
+    "timezone": "America/Chicago"
+  },
+  "intake_type": "mission",
+  "interpreted_goal": "Produce a governed mission packet that scopes the smallest original-art recreation of the observed ad-frame style (tower-defense, walking blue-roof fortress, night-blue battlefield) and enumerates every miniConcierge-cli capability gap blocking full end-to-end game creation. No game build executes until the intake is authorized.",
+  "meta": {
+    "created_utc": "2026-09-26T06:05:00Z",
+    "notes": "Source image is a Meta-served mobile ad frame (Ad 2 of 2, Install Now CTA). Ad chrome is not game UI. IP constraint enforced in payload.data.ip_policy.",
+    "request_id": "intake-tdadr-20260926-001",
+    "source": "user"
+  },
+  "payload": {
+    "arena": "custom",
+    "attachments": [
+      {
+        "note": "Portrait mobile ad frame: walking blue-roof fortress tower, pine forests, orange vs white projectiles, deep-blue battlefield. Ad chrome (Install Now, Open Google Play pill) is not game UI.",
+        "ref": "workspace/user/files/142_0_68vn.png",
+        "ref_type": "file_id"
+      }
+    ],
+    "data": {
+      "art_direction_observed": {
+        "battlefield": "Deep night-blue ground plane with darker purple-blue blotch decals; dense dark pine forest clusters along top and right edges; white drifting cloud/mist accents",
+        "enemies": "Small dark humanoid clusters advancing from lower-left; white puff impact sprites where projectiles land; white slash arcs suggesting melee or AoE hits",
+        "genre": "Tower defense, mobile portrait, top-down 3/4 view, stylized low-poly/cartoon rendering",
+        "hero_unit": "Walking fortress tower: conical blue shingled roof, cylindrical stone body with lit windows, four armored mechanical legs, shield emblem on hull, thin red targeting ring at base",
+        "palette": "Night blues dominant, hot orange projectile glows, white impact accents, dark slate tree silhouettes",
+        "projectiles": "Dense field of glowing orange fireballs arcing from the tower; small white puffs on the enemy side; one red circular AoE telegraph marker on the ground"
+      },
+      "game_scope": {
+        "deliverable_slice": "One playable vertical slice: single arena matching the observed style, one walking-tower hero unit, one enemy wave type, projectile combat, win/lose state",
+        "excluded": [
+          "Meta progression systems",
+          "IAP",
+          "Ad SDK",
+          "Multiplayer",
+          "Store listing assets"
+        ],
+        "mechanics": [
+          "Tower fires arcing projectiles at advancing enemy clusters",
+          "Enemies damage tower on contact",
+          "Wave clear = win; tower destroyed = lose"
+        ],
+        "target_platform": "android",
+        "target_runtime": "Single installable package playable on the architect's Android device"
+      },
+      "ip_policy": "The attached frame is a third-party ad creative served by Meta. EXACT reproduction of its pixels, characters, or branding is PROHIBITED. All art must be original work recreated in the observed style only. This constraint is non-negotiable and fails the mission closed if violated.",
+      "mission_phases": [
+        "INTAKE (this document)",
+        "GOVERN (human authorization gate)",
+        "TRANSLATE (intake -> DAG plan -> sealed capsule)",
+        "EXECUTE (forge materialize per plan)",
+        "VERIFY (independent verification, one disposition)",
+        "HISTORY (receipts to ledger)"
+      ]
+    }
+  },
+  "protocol_version": "v2",
+  "requested_deliverables": [
+    {
+      "description": "Style guide derived from the observed ad frame: palette, unit silhouettes, projectile language, battlefield composition. Original-art-only.",
+      "id": "art_direction_brief",
+      "required": true,
+      "type": "md"
+    },
+    {
+      "description": "Enumerated asset list (sprites, tiles, audio cues, UI) with specs and provenance labels ORIGINAL vs DERIVED-STYLE.",
+      "id": "asset_manifest",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Canonical hash, validation report, and schema identifier for this intake.",
+      "id": "intake_receipt",
+      "required": true,
+      "type": "json"
+    },
+    {
+      "description": "Every miniConcierge-cli capability missing for full end-to-end game creation, each with repo evidence.",
+      "id": "gap_register",
+      "required": true,
+      "type": "md"
+    }
+  ],
+  "sigil": "TOWERDEFENSE.ADRECREATION.V1"
+}

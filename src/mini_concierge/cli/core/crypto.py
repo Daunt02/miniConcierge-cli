@@ -110,38 +110,98 @@ def _ensure_keystore() -> None:
 def register_keypair(key_id: str, private_pem: bytes, public_pem: bytes, base_dir: Path | None = None) -> Path:
     """Registers a keypair in the keystore under `key_id` and writes files to disk.
 
-    Returns the directory where keys were written.
+    Bridged to the versioned registry (D-003 C6): registration creates a new
+    ACTIVE key version (`<key_id>-v<n>`) via the versioned lifecycle, so the
+    signing resolver (which reads only `key_families` + dict `current`) can
+    find the key. Re-registering an existing `key_id` rotates: the prior
+    ACTIVE version is RETIRED and its material preserved. The legacy `keys`
+    map is kept as a path mirror of the versioned entry.
+
+    Returns the version directory where keys were written.
     """
     _ensure_keystore()
-    key_dir = KEYSTORE_DIR / key_id
-    key_dir.mkdir(parents=True, exist_ok=True)
 
-    priv_path = key_dir / 'private.pem'
-    pub_path = key_dir / 'public.pem'
-    with open(priv_path, 'wb') as f:
-        f.write(private_pem)
-    # Restrict private key file to owner-read-only on POSIX
-    if platform.system() != "Windows":
-        priv_path.chmod(0o600)
-    with open(pub_path, 'wb') as f:
-        f.write(public_pem)
+    from mini_concierge.cli.core.key_lifecycle import (
+        load_registry,
+        register_versioned_keypair,
+    )
 
+    registry = load_registry()
+    existing = registry.get_versions_for_key_id(key_id)
+    n = len(existing) + 1
+    while registry.get_version(f"{key_id}-v{n}") is not None:
+        n += 1
+    version_id = f"{key_id}-v{n}"
+
+    version_dir = register_versioned_keypair(
+        key_id=key_id,
+        version_id=version_id,
+        private_pem=private_pem,
+        public_pem=public_pem,
+        rotation_reason="legacy-registration-bridge" if existing else None,
+    )
+
+    # Legacy mirror: keep the pre-versioning `keys` map pointing at the
+    # versioned material so legacy readers keep resolving paths.
+    priv_path = version_dir / 'private.pem'
+    pub_path = version_dir / 'public.pem'
     data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
+    data.setdefault('keys', {})
     data['keys'][key_id] = {
         'private': str(priv_path.as_posix()),
         'public': str(pub_path.as_posix())
     }
     KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
-    return key_dir
+    return version_dir
 
 
 def set_current_key(key_id: str) -> None:
+    """Make `key_id` the current signing key.
+
+    Bridged to the versioned registry (D-003 C6): activates the key's ACTIVE
+    version (or latest non-REVOKED version) via the versioned lifecycle,
+    which writes the dict `current` the signing resolver reads. A REVOKED
+    version is never activated; a legacy-only entry (no versioned record)
+    fails closed with a re-registration remedy instead of writing a
+    bare-string `current` the resolver cannot use.
+    """
     _ensure_keystore()
+
+    from mini_concierge.cli.core.key_lifecycle import (
+        load_registry,
+        set_active_key_version,
+    )
+    from mini_concierge.cli.core.key_model import KeyState
+
+    registry = load_registry()
+    versions = registry.get_versions_for_key_id(key_id)
+    if versions:
+        target = None
+        for version in reversed(versions):
+            if version.state == KeyState.ACTIVE:
+                target = version
+                break
+        if target is None:
+            for version in reversed(versions):
+                if version.state != KeyState.REVOKED:
+                    target = version
+                    break
+        if target is None:
+            raise FileNotFoundError(
+                f"Key id {key_id} has no usable (non-revoked) version in keystore"
+            )
+        set_active_key_version(target.version_id)
+        return
+
     data = json.loads(KEYSTORE_FILE.read_text(encoding='utf-8'))
-    if key_id not in data['keys']:
-        raise FileNotFoundError(f"Key id {key_id} not found in keystore")
-    data['current'] = key_id
-    KEYSTORE_FILE.write_text(json.dumps(data), encoding='utf-8')
+    data.setdefault('keys', {})
+    if key_id in data['keys']:
+        raise FileNotFoundError(
+            f"Key id {key_id} is registered only in the legacy keystore schema "
+            "and is not signable; re-register the keypair to migrate it into "
+            "the versioned registry"
+        )
+    raise FileNotFoundError(f"Key id {key_id} not found in keystore")
 
 
 def get_current_key_id() -> str | None:
@@ -229,6 +289,19 @@ def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str 
     if not private_key:
         resolved_key_path = key_path
         if not resolved_key_path:
+            # Fail closed if the registry's current version is REVOKED:
+            # revocation must stop new signatures on the registry path
+            # (D-003 C6 bridge contract, revocation clause). Verification
+            # is unaffected; historical signatures remain verifiable.
+            from mini_concierge.cli.core.key_lifecycle import load_registry
+            from mini_concierge.cli.core.key_model import KeyState
+
+            current_version = load_registry().get_current_version()
+            if current_version is not None and current_version.state == KeyState.REVOKED:
+                raise FileNotFoundError(
+                    "The current signing key version is REVOKED. "
+                    "Register a new keypair before signing."
+                )
             priv, _pub = get_key_paths()
             resolved_key_path = str(priv) if priv else None
 

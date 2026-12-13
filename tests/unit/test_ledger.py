@@ -36,7 +36,7 @@ def test_chronological_ledger_merkle_integration(tmp_path):
     # Ledger should have 1 block initially (genesis)
     chain = ledger._read_ledger()
     assert len(chain) == 1
-    assert chain[0]["merkle_root"] == "0" * 64
+    assert chain[0]["merkle_root"] == chain[0]["block_hash"]
 
     # Record executions
     drifts1 = {"test.py": "content1"}

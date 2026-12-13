@@ -39,7 +39,7 @@ def _validate_sandbox_target(target: Path) -> None:
 
     import tempfile
     resolved = target.resolve()
-    in_temp = str(resolved).startswith(tempfile.gettempdir())
+    in_temp = resolved.is_relative_to(Path(tempfile.gettempdir()).resolve())
     in_allowed = any(
         resolved.is_relative_to(root)
         for root in _ALLOWED_SCRIPT_ROOTS

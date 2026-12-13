@@ -25,8 +25,8 @@ from mini_concierge.intakev2 import (
 )
 from mini_concierge.intakev2.schema import schema_json_text
 
-GOLDEN = Path("/home/hatch/workspace/intakes/tower-defense-ad-recreation/"
-              "TOWERDEFENSE.ADRECREATION.intake-v2.json")
+GOLDEN = (Path(__file__).resolve().parent / "fixtures"
+          / "TOWERDEFENSE.ADRECREATION.intake-v2.json")
 PINNED_HASH = "87ebf7745a6b62eda8a3c095894ffccbd9c4800fc487fc8bf5c565350535eedf"
 
 

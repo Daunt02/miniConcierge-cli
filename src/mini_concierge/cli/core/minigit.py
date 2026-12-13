@@ -714,7 +714,7 @@ class MiniGitAuthority:
                             f"scan failed for "
                             f"{target.relative_to(self.repo)}: {exc}") from exc
                     if hits:
-                        findings[str(target.relative_to(self.repo))] = hits
+                        findings[target.relative_to(self.repo).as_posix()] = hits
         except _ScannerError:
             raise
         except Exception as exc:  # never let the gate itself pass through

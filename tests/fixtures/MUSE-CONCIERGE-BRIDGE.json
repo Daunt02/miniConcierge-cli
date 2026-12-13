@@ -1,0 +1,422 @@
+{
+  "$id": "https://minimuse.local/schemas/muse-concierge-bridge-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "miniMuse → miniConcierge Execution Bridge v1",
+  "protocol_version": "1.0.0",
+  "mission_ref": "MUSE-ADAPTER-006",
+  "issued": "2026-09-23T13:10:00-05:00",
+  "status": "DEFINITION",
+  "description": "The exact protocol by which miniMuse submits an authorized execution request to miniConcierge. Definition-only artifact: it authorizes nothing and executes nothing. Direction is strictly miniMuse (intake membrane: formulate intent, resolve capabilities, construct DAG, attach evidence, request execution) → miniConcierge (authoritative for Intake, Govern, Execute, Verify, History). miniMuse may never bypass governance, execute, mutate repositories, manufacture verification receipts, or declare execution successful. ExecutionReceipt is the receipt-v1 envelope (~/workspace/miniMuse/skills/receipt-seal/receipt-v1.schema.json), sealed by miniConcierge — one standard, not two.",
+  "protocol": {
+    "direction": "miniMuse → miniConcierge",
+    "pipeline": "INTAKE → GOVERN → EXECUTE → VERIFY → HISTORY",
+    "phases": [
+      {
+        "phase": "P0_FORMULATE",
+        "actor": "miniMuse",
+        "artifact": "MuseExecutionRequest",
+        "authorization_state": "DRAFT",
+        "note": "Intent formulated. miniMuse may write DRAFT only."
+      },
+      {
+        "phase": "P1_RESOLVE",
+        "actor": "miniMuse",
+        "artifact": "MuseExecutionPlan",
+        "authorization_state": "DRAFT | REVIEW",
+        "note": "Capabilities resolved (declaration, never entitlement), DAG constructed, evidence attached, verification requirements proposed. miniMuse may move DRAFT → REVIEW only."
+      },
+      {
+        "phase": "P2_SUBMIT",
+        "actor": "miniMuse → miniConcierge intake",
+        "artifact": "ConciergeExecutionRequest",
+        "authorization_state": "SUBMITTED",
+        "note": "Frozen, hash-bound submission. The submitted packet's authorization_state MUST be SUBMITTED; any other value at intake is rejected as a boundary violation."
+      },
+      {
+        "phase": "P3_INTAKE",
+        "actor": "miniConcierge",
+        "artifact": "ConciergeExecutionRequest (validated)",
+        "authorization_state": "ACCEPTED | INVALID_REQUEST",
+        "note": "Schema, provenance, and hash validation. INVALID_REQUEST is terminal and sealed as a receipt."
+      },
+      {
+        "phase": "P4_GOVERN",
+        "actor": "miniConcierge",
+        "artifact": "governance decision (decision id + hash)",
+        "authorization_state": "AUTHORIZED | DENIED",
+        "note": "Policy check, effect ceilings, epistemic gate (D0/D1 may drive governance; P0 may WARN/ESCALATE only, never ALLOW/BLOCK). Only miniConcierge may write AUTHORIZED or DENIED. DENIED is terminal and sealed as a receipt with governance_status DENIED."
+      },
+      {
+        "phase": "P5_EXECUTE",
+        "actor": "miniConcierge",
+        "artifact": "ConciergeExecutionResult",
+        "authorization_state": "EXECUTING",
+        "note": "DAG executed per Adapter Rhythm (Adapter N → Artifact → Adapter N+1, no hidden mutable state). Capabilities re-checked live at execution: declaration ≠ entitlement. The result is raw output, never a verdict."
+      },
+      {
+        "phase": "P6_VERIFY",
+        "actor": "miniConcierge",
+        "artifact": "verification outcome",
+        "authorization_state": "VERIFIED | FAILED",
+        "note": "Two-stage verifier: deterministic exact verification decides; semantic/P0 screens are advisory only. miniMuse may NOT verify and may NOT declare success."
+      },
+      {
+        "phase": "P7_RECEIPT_HISTORY",
+        "actor": "miniConcierge",
+        "artifact": "ExecutionReceipt",
+        "authorization_state": "RECORDED | ABORTED",
+        "note": "Receipt sealed (receipt-v1 envelope) and appended to the run ledger. Corrections are new receipts referencing the superseded one; sealed receipts are never edited."
+      }
+    ],
+    "state_ownership": {
+      "miniMuse_may_write": ["DRAFT", "REVIEW", "SUBMITTED"],
+      "miniConcierge_may_write": ["ACCEPTED", "AUTHORIZED", "DENIED", "EXECUTING", "VERIFIED", "RECORDED", "REVISE", "FAILED", "ABORTED", "INVALID_REQUEST"],
+      "forbidden": [
+        "miniMuse MUST NOT emit AUTHORIZED, DENIED, EXECUTING, VERIFIED, RECORDED, FAILED, or ABORTED. Any such packet is treated as a forgery attempt and quarantined.",
+        "miniConcierge MUST NOT reinterpret intent beyond the submitted contract (BusDriver rule: the request is the contract). Governance may prune or reject DAG nodes; any modification is recorded in the governance decision referenced by the receipt.",
+        "Neither side may silently convert a non-authorized state into EXECUTING."
+      ]
+    },
+    "boundary_invariants": [
+      "B1 miniMuse formulates intent; intent is never treated as instruction beyond the declared operations.",
+      "B2 Resolved capabilities are declarations (hints), never entitlements; miniConcierge re-checks the live capability manifest at Execute.",
+      "B3 The DAG is a proposal. miniConcierge validates acyclicity, effect ceilings, and determinism classes before Execute.",
+      "B4 Evidence attached by miniMuse is advisory and content-addressed; miniConcierge re-derives or verifies it before relying on it.",
+      "B5 miniMuse MUST NOT seal an ExecutionReceipt for a run it did not execute. Drafts derived from a canonical receipt are marked _derived.",
+      "B6 verification_requirements are proposed checks; the verification plan and its outcome are miniConcierge-authoritative. P0-class checks may WARN/ESCALATE only.",
+      "B7 Telemetry observes everything but never silently mutates reality (SENTINEL cardinal rule).",
+      "B8 A sealed receipt is write-once. Failures seal too: DENIED, INVALID_REQUEST, FAILED, and ABORTED all produce receipts."
+    ],
+    "transport": {
+      "mechanism": "staged file exchange (the only verified transport)",
+      "submit_path": "workspace/miniAdapters/outbox/bridge/<request_id>.json",
+      "result_path": "workspace/miniAdapters/inbox/bridge/<request_id>.result.json",
+      "receipt_path": "workspace/miniAdapters/receipts/<concierge_run_id>.json",
+      "note": "No miniConcierge intake listener has been observed. Submission stages inert files; execution requires a concierge-side intake that does not yet exist. The bridge is a validated specification, not an operational channel."
+    }
+  },
+  "$defs": {
+    "EvidenceRef": {
+      "type": "object",
+      "description": "Content-addressed evidence pointer. Same shape as receipt-v1 evidence_refs.",
+      "properties": {
+        "ref": { "type": "string", "minLength": 1, "description": "Path, URI, or packet reference to the evidence bytes." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "policy": { "enum": ["full", "excerpt", "hash-only"], "description": "Retention policy; PII-bearing evidence defaults to hash-only." }
+      },
+      "required": ["ref", "sha256", "policy"],
+      "additionalProperties": false
+    },
+    "SourceRepository": {
+      "type": "object",
+      "description": "Provenance anchor: the repository the request is about or originates from.",
+      "properties": {
+        "repo": { "type": "string", "minLength": 1, "description": "Repository identifier, e.g. Daunt02/miniConcierge-cli." },
+        "branch": { "type": ["string", "null"] },
+        "commit_sha": { "type": "string", "description": "Full commit SHA the request was formulated against. Required when repo is a git repository; explicit null only when not applicable, with reason in intent.context." },
+        "remote": { "type": ["string", "null"] }
+      },
+      "required": ["repo", "commit_sha"],
+      "additionalProperties": false
+    },
+    "Intent": {
+      "type": "object",
+      "description": "Natural-language objective. Never treated as instruction beyond the declared operations.",
+      "properties": {
+        "objective": { "type": "string", "minLength": 1 },
+        "desired_outcome": { "type": "string", "minLength": 1 },
+        "context": { "type": ["string", "null"], "description": "Background the executor needs; must not smuggle new instructions." }
+      },
+      "required": ["objective", "desired_outcome"],
+      "additionalProperties": false
+    },
+    "CapabilityRef": {
+      "type": "object",
+      "description": "One resolved capability. A declaration (hint), never an entitlement.",
+      "properties": {
+        "capability_id": { "type": "string", "minLength": 1 },
+        "manifest_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Hash of the capability manifest snapshot the declaration was resolved against." },
+        "status": { "enum": ["AVAILABLE", "INFERENCE", "UNAVAILABLE", "UNKNOWN"] },
+        "evidence_class": { "enum": ["FACT", "OBSERVED", "INFERENCE", "UNAVAILABLE", "UNKNOWN"] },
+        "scope": { "type": "string" },
+        "approval_required": { "type": "boolean" }
+      },
+      "required": ["capability_id", "manifest_hash", "status", "evidence_class", "scope", "approval_required"],
+      "additionalProperties": false
+    },
+    "Constraints": {
+      "type": "object",
+      "description": "Bounds the request must execute within. effect_ceiling is required (INTAKEV2 invariant).",
+      "properties": {
+        "time_bounds": { "type": ["string", "null"], "description": "e.g. ISO-8601 window or max duration." },
+        "scope_limits": { "type": ["string", "null"], "description": "What the run may touch; read-only hints." },
+        "read_only": { "type": "boolean" },
+        "effect_ceiling": {
+          "type": "object",
+          "properties": {
+            "level": { "type": "string", "minLength": 1, "description": "e.g. NONE, LOCAL-READ, LOCAL-WRITE, OUTWARD-READ, OUTWARD-WRITE, FINANCIAL." },
+            "description": { "type": ["string", "null"] }
+          },
+          "required": ["level"],
+          "additionalProperties": false
+        },
+        "budget": { "type": ["string", "null"] },
+        "data_minimization": { "type": ["string", "null"] }
+      },
+      "required": ["read_only", "effect_ceiling"],
+      "additionalProperties": false
+    },
+    "DagNode": {
+      "type": "object",
+      "description": "One execution node. Edges are expressed via depends_on; the graph MUST be acyclic (validated at concierge intake).",
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+        "capability_id": { "type": "string", "minLength": 1 },
+        "operation": { "type": "string", "minLength": 1 },
+        "parameters": { "type": "object", "description": "Canonical JSON parameters for the operation." },
+        "parameters_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 over canonical parameters; recomputed at intake." },
+        "depends_on": { "type": "array", "items": { "type": "string" }, "description": "node_ids that must complete first. Empty for roots." },
+        "determinism_class": { "enum": ["D0", "D1", "P0"], "description": "D0 deterministic (may drive governance), D1 deterministically derived, P0 probabilistic (advisory only, never ALLOW/BLOCK)." },
+        "side_effect_level": { "enum": ["NONE", "LOCAL-READ", "LOCAL-WRITE", "OUTWARD-READ", "OUTWARD-WRITE", "FINANCIAL"] },
+        "timeout_s": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "required": ["node_id", "capability_id", "operation", "parameters", "parameters_hash", "depends_on", "determinism_class", "side_effect_level"],
+      "additionalProperties": false
+    },
+    "Dag": {
+      "type": "object",
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/DagNode" }, "minItems": 1 },
+        "dag_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 over the canonical node list (fixed key order)." }
+      },
+      "required": ["nodes", "dag_hash"],
+      "additionalProperties": false
+    },
+    "ExpectedArtifact": {
+      "type": "object",
+      "description": "A declared output the run is expected to produce. Verify checks these.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "minLength": 1, "description": "e.g. file, receipt, report, commit." },
+        "schema_ref": { "type": ["string", "null"] },
+        "expected_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+      },
+      "required": ["name", "kind"],
+      "additionalProperties": false
+    },
+    "VerificationRequirement": {
+      "type": "object",
+      "description": "A check proposed by miniMuse. Proposed, not authoritative: miniConcierge decides the actual verification plan.",
+      "properties": {
+        "check_id": { "type": "string", "minLength": 1 },
+        "check_class": { "enum": ["D0", "D1", "P0"], "description": "P0 checks may WARN/ESCALATE only." },
+        "description": { "type": "string", "minLength": 1 },
+        "required": { "type": "boolean", "description": "Whether miniMuse asks for this check to gate VERIFIED." }
+      },
+      "required": ["check_id", "check_class", "description", "required"],
+      "additionalProperties": false
+    },
+    "AuthorizationState": {
+      "type": "string",
+      "enum": ["DRAFT", "REVIEW", "SUBMITTED", "ACCEPTED", "AUTHORIZED", "DENIED", "EXECUTING", "VERIFIED", "RECORDED", "REVISE", "FAILED", "ABORTED", "INVALID_REQUEST"],
+      "description": "Lifecycle state. miniMuse may write DRAFT, REVIEW, SUBMITTED only; every other state is written by miniConcierge."
+    },
+    "MuseExecutionRequest": {
+      "type": "object",
+      "title": "MuseExecutionRequest",
+      "description": "P0_FORMULATE. miniMuse's intent-level request. authorization_state MUST be DRAFT.",
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1, "description": "UUID, generated at formulation. Echoed through every downstream artifact." },
+        "source_repository": { "$ref": "#/$defs/SourceRepository" },
+        "intent": { "$ref": "#/$defs/Intent" },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/CapabilityRef" }, "description": "Capabilities miniMuse believes relevant; declarations only." },
+        "dag": { "$ref": "#/$defs/Dag", "description": "Proposed execution DAG; may be skeletal at request stage (nodes MAY carry placeholder parameters_hash only if parameters are empty object — concierge revalidates)." },
+        "constraints": { "$ref": "#/$defs/Constraints" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "authorization_state": { "const": "DRAFT" },
+        "expected_artifacts": { "type": "array", "items": { "$ref": "#/$defs/ExpectedArtifact" } },
+        "verification_requirements": { "type": "array", "items": { "$ref": "#/$defs/VerificationRequirement" } }
+      },
+      "required": ["request_id", "source_repository", "intent", "capabilities", "dag", "constraints", "evidence_refs", "authorization_state", "expected_artifacts", "verification_requirements"],
+      "additionalProperties": false
+    },
+    "MuseExecutionPlan": {
+      "type": "object",
+      "title": "MuseExecutionPlan",
+      "description": "P1_RESOLVE. The fully-resolved, reviewable plan: capabilities bound to manifest hashes, complete DAG, attached evidence, proposed verification. authorization_state is DRAFT or REVIEW. Still miniMuse-side; authorizes nothing.",
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1 },
+        "plan_id": { "type": "string", "minLength": 1, "description": "Unique plan identifier; one plan per request per revision." },
+        "source_repository": { "$ref": "#/$defs/SourceRepository" },
+        "intent": { "$ref": "#/$defs/Intent" },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/CapabilityRef" }, "minItems": 1 },
+        "dag": { "$ref": "#/$defs/Dag" },
+        "constraints": { "$ref": "#/$defs/Constraints" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "authorization_state": { "enum": ["DRAFT", "REVIEW"] },
+        "expected_artifacts": { "type": "array", "items": { "$ref": "#/$defs/ExpectedArtifact" }, "minItems": 1 },
+        "verification_requirements": { "type": "array", "items": { "$ref": "#/$defs/VerificationRequirement" }, "minItems": 1 },
+        "plan_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 over the canonical plan (all fields above). The submission binds to this hash." }
+      },
+      "required": ["request_id", "plan_id", "source_repository", "intent", "capabilities", "dag", "constraints", "evidence_refs", "authorization_state", "expected_artifacts", "verification_requirements", "plan_hash"],
+      "additionalProperties": false
+    },
+    "ConciergeExecutionRequest": {
+      "type": "object",
+      "title": "ConciergeExecutionRequest",
+      "description": "P2_SUBMIT. The frozen, hash-bound submission to miniConcierge intake. Immutable after submit. authorization_state MUST be SUBMITTED; any other value at intake is rejected as a boundary violation.",
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1 },
+        "plan_id": { "type": "string", "minLength": 1 },
+        "plan_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "submitter": { "const": "miniMuse", "description": "Identity of the submitting membrane." },
+        "submitted_at": { "type": "string", "description": "ISO-8601 with offset, miniMuse clock." },
+        "source_repository": { "$ref": "#/$defs/SourceRepository" },
+        "intent": { "$ref": "#/$defs/Intent" },
+        "capabilities": { "type": "array", "items": { "$ref": "#/$defs/CapabilityRef" }, "minItems": 1 },
+        "dag": { "$ref": "#/$defs/Dag" },
+        "constraints": { "$ref": "#/$defs/Constraints" },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "authorization_state": { "const": "SUBMITTED" },
+        "expected_artifacts": { "type": "array", "items": { "$ref": "#/$defs/ExpectedArtifact" }, "minItems": 1 },
+        "verification_requirements": { "type": "array", "items": { "$ref": "#/$defs/VerificationRequirement" }, "minItems": 1 }
+      },
+      "required": ["request_id", "plan_id", "plan_hash", "submitter", "submitted_at", "source_repository", "intent", "capabilities", "dag", "constraints", "evidence_refs", "authorization_state", "expected_artifacts", "verification_requirements"],
+      "additionalProperties": false
+    },
+    "NodeResult": {
+      "type": "object",
+      "description": "Raw per-node outcome. Raw output, never a verdict on success.",
+      "properties": {
+        "node_id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["OK", "PARTIAL", "FAILED", "SKIPPED"] },
+        "output_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 over the canonical node output." },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "unknowns": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["node_id", "status", "output_hash", "evidence_refs", "errors", "unknowns"],
+      "additionalProperties": false
+    },
+    "ConciergeExecutionResult": {
+      "type": "object",
+      "title": "ConciergeExecutionResult",
+      "description": "P5_EXECUTE output. Raw execution output produced while authorization_state is EXECUTING. It is not a verdict: success is declared only by miniConcierge Verify and sealed in the ExecutionReceipt. miniMuse MUST NOT treat receipt of this result as execution success.",
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1 },
+        "concierge_run_id": { "type": "string", "minLength": 1, "description": "miniConcierge run identifier, e.g. miniconcierge/<run-seq>." },
+        "plan_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "authorization_state": { "const": "EXECUTING" },
+        "status": { "enum": ["OK", "PARTIAL", "FAILED", "ABORTED"], "description": "Raw run outcome; ABORTED/FAILED here mean the run did not complete, not a governance verdict." },
+        "started_at": { "type": "string" },
+        "completed_at": { "type": "string" },
+        "node_results": { "type": "array", "items": { "$ref": "#/$defs/NodeResult" }, "minItems": 1 },
+        "artifacts": { "type": "array", "items": { "type": "string" }, "description": "Artifact references produced by the run." },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "unknowns": { "type": "array", "items": { "type": "string" } },
+        "limitations": { "type": "string", "minLength": 1, "description": "What was not checked, truncated, or uncertain. Explicit 'none identified' when truly none." }
+      },
+      "required": ["request_id", "concierge_run_id", "plan_hash", "authorization_state", "status", "started_at", "completed_at", "node_results", "artifacts", "errors", "unknowns", "limitations"],
+      "additionalProperties": false
+    },
+    "ExecutionReceipt": {
+      "type": "object",
+      "title": "ExecutionReceipt",
+      "description": "P7_RECEIPT_HISTORY. The sealed, write-once record of the run. This IS the receipt-v1 envelope (receipt-v1.schema.json), sealed BY miniConcierge, with adapter='miniConcierge' and a bridge_binding block tying it to the submitted request. miniMuse MUST NOT seal this; any miniMuse-produced copy is marked _derived and is not canonical.",
+      "properties": {
+        "receipt_id": { "type": "string", "minLength": 1 },
+        "receipt_schema_version": { "const": "1.0.0" },
+        "exchange_id": { "type": "string", "minLength": 1, "description": "The concierge_run_id, namespaced (e.g. miniconcierge/<run-seq>). Binds all phase artifacts." },
+        "adapter": { "const": "miniConcierge", "description": "The sealing authority. Never miniMuse for an executed run." },
+        "operation": { "type": "string", "minLength": 1, "description": "Root operation or 'bridge.execute' for DAG runs." },
+        "determinism_class": { "enum": ["D0", "D1", "P0"] },
+        "input_hash": { "type": "string", "minLength": 1, "description": "SHA-256 over the canonical ConciergeExecutionRequest bytes (computed at concierge intake)." },
+        "output_hash": { "type": ["string", "null"], "description": "SHA-256 over the canonical ConciergeExecutionResult. Null only when no execution occurred (DENIED / INVALID_REQUEST), with reason in errors." },
+        "governance_ref": {
+          "type": ["object", "null"],
+          "properties": {
+            "decision_id": { "type": "string" },
+            "decision_hash": { "type": "string" }
+          },
+          "required": ["decision_id", "decision_hash"],
+          "additionalProperties": false
+        },
+        "governance_status": { "enum": ["APPROVED", "DENIED", "NOT_REQUIRED"], "description": "NOT_REQUIRED is never valid for a bridge run that executed; execution requires APPROVED." },
+        "authorization": {
+          "type": "object",
+          "properties": {
+            "state": { "enum": ["granted", "denied", "not_required", "n_a"] },
+            "required": { "type": "string" },
+            "ref": { "type": ["string", "null"] }
+          },
+          "required": ["state", "required"],
+          "additionalProperties": false
+        },
+        "verification": {
+          "type": "object",
+          "properties": {
+            "status": { "enum": ["PASS", "FAIL", "PARTIAL", "NOT_RUN"], "description": "Authoritative verdict, written by miniConcierge Verify only." },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "check": { "type": "string" },
+                  "class": { "type": "string" },
+                  "outcome": { "enum": ["PASS", "FAIL", "NOT_RUN"] }
+                },
+                "required": ["check", "outcome"],
+                "additionalProperties": false
+              }
+            },
+            "plan_hash": { "type": ["string", "null"], "description": "Hash of the verification plan actually run (miniMuse's proposed requirements are inputs, not the plan)." }
+          },
+          "required": ["status", "checks"],
+          "additionalProperties": false
+        },
+        "evidence_refs": { "type": "array", "items": { "$ref": "#/$defs/EvidenceRef" } },
+        "artifacts": { "type": "array", "items": { "type": "string" } },
+        "lineage": {
+          "type": "object",
+          "properties": {
+            "parent_exchange_id": { "type": ["string", "null"] },
+            "note": { "type": ["string", "null"] }
+          },
+          "required": ["parent_exchange_id"],
+          "additionalProperties": false
+        },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "unknowns": { "type": "array", "items": { "type": "string" } },
+        "started_at": { "type": "string" },
+        "completed_at": { "type": "string" },
+        "timestamp": { "type": "string", "description": "Seal time, concierge clock, ISO-8601 with offset." },
+        "sealed_at": { "type": "string" },
+        "seal": {
+          "type": "object",
+          "properties": {
+            "algorithm": { "const": "sha256-canonical-json-v1" },
+            "receipt_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          },
+          "required": ["algorithm", "receipt_hash"],
+          "additionalProperties": false
+        },
+        "bridge_binding": {
+          "type": "object",
+          "description": "Bridge-specific binding. The only fields receipt-v1 does not already define.",
+          "properties": {
+            "request_id": { "type": "string", "minLength": 1, "description": "The ConciergeExecutionRequest.request_id this receipt settles." },
+            "plan_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "dag_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "concierge_run_id": { "type": "string", "minLength": 1 },
+            "terminal_state": { "enum": ["RECORDED", "PARTIAL", "FAILED", "DENIED", "ABORTED", "INVALID_REQUEST"], "description": "Terminal authorization outcome. RECORDED implies VERIFIED then history-appended." }
+          },
+          "required": ["request_id", "plan_hash", "dag_hash", "concierge_run_id", "terminal_state"],
+          "additionalProperties": false
+        },
+        "_derived": { "type": "boolean", "description": "MUST be absent or false on the canonical receipt. True only on miniMuse-held copies." }
+      },
+      "required": ["receipt_id", "receipt_schema_version", "exchange_id", "adapter", "operation", "determinism_class", "input_hash", "governance_status", "authorization", "verification", "evidence_refs", "artifacts", "lineage", "errors", "unknowns", "started_at", "completed_at", "timestamp", "sealed_at", "seal", "bridge_binding"],
+      "additionalProperties": true
+    }
+  }
+}
