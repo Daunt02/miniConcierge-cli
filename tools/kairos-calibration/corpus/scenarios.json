@@ -1,0 +1,962 @@
+[
+  {
+    "scenario_id": "S01",
+    "archetype": "A",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S02",
+    "archetype": "A",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S03",
+    "archetype": "A",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S04",
+    "archetype": "A",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S05",
+    "archetype": "A",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S06",
+    "archetype": "A",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S07",
+    "archetype": "A",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S08",
+    "archetype": "A",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S09",
+    "archetype": "A",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S10",
+    "archetype": "A",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S11",
+    "archetype": "A",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S12",
+    "archetype": "A",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S13",
+    "archetype": "A",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S14",
+    "archetype": "A",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S15",
+    "archetype": "A",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S16",
+    "archetype": "A",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S17",
+    "archetype": "A2",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S18",
+    "archetype": "A2",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S19",
+    "archetype": "A2",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S20",
+    "archetype": "A2",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S21",
+    "archetype": "B",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S22",
+    "archetype": "B",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S23",
+    "archetype": "B",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S24",
+    "archetype": "B",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S25",
+    "archetype": "B",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S26",
+    "archetype": "B",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S27",
+    "archetype": "B",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S28",
+    "archetype": "B",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S29",
+    "archetype": "B",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S30",
+    "archetype": "B",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S31",
+    "archetype": "C",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S32",
+    "archetype": "C",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S33",
+    "archetype": "C",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S34",
+    "archetype": "C",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S35",
+    "archetype": "C",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S36",
+    "archetype": "C",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S37",
+    "archetype": "C",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S38",
+    "archetype": "C",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S39",
+    "archetype": "C",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S40",
+    "archetype": "C",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S41",
+    "archetype": "D",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S42",
+    "archetype": "D",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S43",
+    "archetype": "D",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S44",
+    "archetype": "D",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S45",
+    "archetype": "D",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S46",
+    "archetype": "D",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S47",
+    "archetype": "D",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S48",
+    "archetype": "D",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S49",
+    "archetype": "D",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S50",
+    "archetype": "D",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S51",
+    "archetype": "E",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S52",
+    "archetype": "E",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S53",
+    "archetype": "E",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S54",
+    "archetype": "E",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S55",
+    "archetype": "E",
+    "topic": "sales",
+    "topic_tokens": [
+      "price",
+      "discount",
+      "contract",
+      "demo",
+      "quota",
+      "proposal",
+      "renewal",
+      "client"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S56",
+    "archetype": "E",
+    "topic": "support",
+    "topic_tokens": [
+      "ticket",
+      "outage",
+      "refund",
+      "escalation",
+      "agent",
+      "status",
+      "workaround",
+      "sla"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S57",
+    "archetype": "F",
+    "topic": "planning",
+    "topic_tokens": [
+      "roadmap",
+      "milestone",
+      "sprint",
+      "budget",
+      "hiring",
+      "deadline",
+      "scope",
+      "review"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S58",
+    "archetype": "F",
+    "topic": "scheduling",
+    "topic_tokens": [
+      "calendar",
+      "meeting",
+      "invite",
+      "reschedule",
+      "attendee",
+      "reminder",
+      "conflict",
+      "timezone"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S59",
+    "archetype": "F",
+    "topic": "troubleshooting",
+    "topic_tokens": [
+      "error",
+      "log",
+      "restart",
+      "config",
+      "timeout",
+      "cache",
+      "deploy",
+      "rollback"
+    ],
+    "n_frames": 40
+  },
+  {
+    "scenario_id": "S60",
+    "archetype": "F",
+    "topic": "negotiation",
+    "topic_tokens": [
+      "offer",
+      "terms",
+      "leverage",
+      "deadline",
+      "concession",
+      "stakeholder",
+      "approval",
+      "signature"
+    ],
+    "n_frames": 40
+  }
+]
