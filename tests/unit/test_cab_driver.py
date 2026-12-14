@@ -1,8 +1,36 @@
 """
 Unit tests for the CabDriver PortalConfig, PortalParser, and Sentinel state kinematics engine.
 """
+import errno
+import socket
+
+import pytest
+
 from mini_concierge.cli.core.cab_driver import PortalParser
 from mini_concierge.cli.core.sentinel_core import SentinelCore
+
+
+def _udp_sendto_permitted() -> bool:
+    """Capability probe: can this environment send UDP to loopback?
+
+    Returns False only when the send is prohibited with EPERM (sandboxed
+    environments); any other outcome returns True so the test runs and
+    surfaces real errors itself.
+    """
+    recv = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        recv.bind(("127.0.0.1", 0))
+        port = recv.getsockname()[1]
+        send = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            send.sendto(b"probe", ("127.0.0.1", port))
+        finally:
+            send.close()
+    except OSError as exc:
+        return exc.errno != errno.EPERM
+    finally:
+        recv.close()
+    return True
 
 
 def test_portal_parser_canonical_chat_only():
@@ -137,6 +165,10 @@ def test_strike_simulation_executes():
     assert report["trigger_fired_on_benign"] is False
     assert report["detail"]["threat_potential"] > 1.5
 
+@pytest.mark.skipif(
+    not _udp_sendto_permitted(),
+    reason="UDP sendto prohibited in this environment (EPERM)",
+)
 def test_immune_mesh_gossip_network():
     from mini_concierge.cli.core.immune_mesh import ImmuneMesh
     # Node A setup

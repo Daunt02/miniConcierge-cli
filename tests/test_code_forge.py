@@ -260,6 +260,7 @@ def test_gamedomain_missing_spec_fail_closed(forge):
 
 # --- 6. Project adapter: manifest + real toolchain gates ---
 
+@pytest.mark.skipif(find_dotnet() is None, reason="dotnet SDK absent: real toolchain gate skipped")
 def test_project_execute_manifest_envelope(forge, domain_model):
     adapter, ctx = _ctx(forge, "forge.code.project")
     spec = _spec("forge.code.project", "DomainModel", "json", source_data=domain_model)
