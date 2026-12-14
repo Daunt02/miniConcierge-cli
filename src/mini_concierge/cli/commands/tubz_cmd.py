@@ -253,9 +253,16 @@ def seal_tubz(
             key_version=key_version, ledger_path=ledger_path,
         )
 
+        # os.path.relpath raises ValueError when the output and the CWD are
+        # on different Windows drives; fall back to the absolute path (X3).
+        try:
+            relative_path = os.path.relpath(written_path)
+        except ValueError:
+            relative_path = written_path
+
         ref_entry = {
             "uuid": str(b_uuid),
-            "relative_path": os.path.relpath(written_path),
+            "relative_path": relative_path,
             "payload_sha256": handle.header.payload_hash.hex(),
             "signature_fingerprint": handle.header.signature.hex() if handle.header.signature else None,
             "authenticated": handle.authenticated,
