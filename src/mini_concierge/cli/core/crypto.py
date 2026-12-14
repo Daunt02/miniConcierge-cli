@@ -230,8 +230,10 @@ def get_key_paths(key_id: str | None = None) -> tuple[Path | None, Path | None]:
         if v.state.value == "ACTIVE":
             return get_version_paths(v.version_id)
 
-    # Fallback to latest version
-    return get_version_paths(versions[-1].version_id)
+    # No ACTIVE version: never hand out non-ACTIVE private material
+    # (C6 hardening). Public resolution is preserved for verification.
+    _priv, pub = get_version_paths(versions[-1].version_id)
+    return None, pub
 
 
 def get_all_keys() -> dict:
@@ -249,13 +251,66 @@ def get_all_keys() -> dict:
                     result[key_id] = {'private': str(priv), 'public': str(pub)}
                 break
         else:
-            # No active version, use latest
+            # No active version: expose the public half only — non-ACTIVE
+            # private material is never handed out (C6 hardening).
             if versions:
                 v = versions[-1]
-                priv, pub = get_version_paths(v.version_id)
-                if priv and pub:
-                    result[key_id] = {'private': str(priv), 'public': str(pub)}
+                _priv, pub = get_version_paths(v.version_id)
+                if pub:
+                    result[key_id] = {'private': None, 'public': str(pub)}
     return result
+
+
+def _enforce_registry_revocation(
+    pem_bytes: bytes | None, candidate_path: str | None
+) -> None:
+    """Fail closed when operator-supplied material is registry-known and
+    its version is not ACTIVE (C6 hardening, R-1a).
+
+    Read-only: parses the registry JSON directly and never creates
+    keystore state. A positive match is by resolved path under
+    ``KEYSTORE_DIR/<key_id>/<version_id>/private.pem`` or by SHA-256 of
+    the PEM bytes against the stored private-key hash. No match (or an
+    absent/unreadable registry) means operator-provisioned external
+    material, which proceeds exactly as before.
+    """
+    try:
+        from mini_concierge.cli.core import key_lifecycle as _kl
+
+        registry_file = _kl.KEYSTORE_REGISTRY_FILE
+        if not registry_file.exists():
+            return
+        data = json.loads(registry_file.read_text(encoding='utf-8'))
+        pem_hash = hashlib.sha256(pem_bytes).hexdigest() if pem_bytes else None
+        resolved_candidate = (
+            Path(candidate_path).resolve() if candidate_path else None
+        )
+        for key_id, versions in data.get('key_families', {}).items():
+            for version in versions:
+                version_id = version.get('version_id')
+                matched = False
+                if resolved_candidate is not None:
+                    expected = (
+                        _kl.KEYSTORE_DIR / key_id / str(version_id) / 'private.pem'
+                    ).resolve()
+                    matched = resolved_candidate == expected
+                if not matched and pem_hash is not None:
+                    matched = pem_hash == version.get('private_key_hash')
+                if matched:
+                    state = version.get('state')
+                    if state != 'ACTIVE':
+                        raise ValueError(
+                            f"Key version {version_id} is {state}; "
+                            "non-ACTIVE keys must not sign. "
+                            "Register a new keypair before signing."
+                        )
+                    return
+    except ValueError:
+        raise
+    except Exception:
+        # Unreadable registry: no positive match can be established;
+        # registry-mediated paths remain guarded elsewhere.
+        return
 
 
 def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str | None = None) -> str:
@@ -275,15 +330,20 @@ def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str 
     passphrase_bytes = passphrase_str.encode("utf-8") if passphrase_str else None
 
     private_key = None
+    operator_pem: bytes | None = None
+    operator_path: str | None = None
 
     # 1. Check environment overrides first
     env_priv = os.environ.get("MINICONCIERGE_PRIVATE_KEY_PEM") or os.environ.get("MINICONCIERGE_PRIVATE_KEY")
     if env_priv:
         if env_priv.strip().startswith("-----BEGIN"):
-            private_key = serialization.load_pem_private_key(env_priv.encode("utf-8"), password=passphrase_bytes)
+            operator_pem = env_priv.encode("utf-8")
+            private_key = serialization.load_pem_private_key(operator_pem, password=passphrase_bytes)
         elif os.path.exists(env_priv):
+            operator_path = env_priv
             with open(env_priv, "rb") as f:
-                private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+                operator_pem = f.read()
+            private_key = serialization.load_pem_private_key(operator_pem, password=passphrase_bytes)
 
     # 2. Check explicit key_path or keystore paths if not loaded via env
     if not private_key:
@@ -312,7 +372,18 @@ def sign_payload(payload_bytes: bytes, secret: str | None = None, key_path: str 
             )
 
         with open(resolved_key_path, "rb") as f:
-            private_key = serialization.load_pem_private_key(f.read(), password=passphrase_bytes)
+            key_bytes = f.read()
+        if key_path:
+            operator_pem = key_bytes
+            operator_path = resolved_key_path
+        private_key = serialization.load_pem_private_key(key_bytes, password=passphrase_bytes)
+
+    # Operator-supplied material (env PEM or explicit key_path) that
+    # positively matches a non-ACTIVE registry version must not sign
+    # (C6 hardening, R-1a). Registry-resolved material is guarded by
+    # the resolver gating above.
+    if operator_pem is not None or operator_path is not None:
+        _enforce_registry_revocation(operator_pem, operator_path)
 
     if isinstance(private_key, ed25519.Ed25519PrivateKey):
         signature = private_key.sign(payload_bytes)
@@ -425,7 +496,9 @@ def sign_payload_with_version(
     from mini_concierge.cli.core.key_lifecycle import (
         get_current_version_id,
         get_version_paths,
+        load_registry,
     )
+    from mini_concierge.cli.core.key_model import KeyState
 
     # Determine which key version to use
     if not version_id:
@@ -435,6 +508,16 @@ def sign_payload_with_version(
                 "No active key version. Generate a keypair first with "
                 "`python -m cli.main keygen generate --key-id <id>`."
             )
+
+    # Choke-point state gate (C6 hardening): only ACTIVE versions sign.
+    # Unknown versions keep the fail-closed FileNotFoundError below.
+    version = load_registry().get_version(version_id)
+    if version is not None and version.state != KeyState.ACTIVE:
+        raise ValueError(
+            f"Key version {version_id} is {version.state.value}; "
+            "non-ACTIVE keys must not sign. "
+            "Register a new keypair before signing."
+        )
 
     # Get the private key for this version
     priv_path, _pub_path = get_version_paths(version_id)

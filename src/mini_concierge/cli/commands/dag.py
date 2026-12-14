@@ -120,8 +120,14 @@ def seal_cmd(
                 priv, _pub = get_key_paths()
                 if priv and priv.exists():
                     resolved_key = str(priv)
-            if resolved_key:
-                args.extend(["--key", resolved_key])
+            if not resolved_key:
+                # Fail closed (C6 hardening): never invoke the Node
+                # sealer keyless or with a non-ACTIVE key.
+                raise Exception(
+                    "No ACTIVE signing key available for sealing. "
+                    "Register a new keypair before sealing."
+                )
+            args.extend(["--key", resolved_key])
             res = subprocess.run(args, capture_output=True, text=True)
             if res.returncode != 0:
                 raise Exception(res.stderr or res.stdout)
