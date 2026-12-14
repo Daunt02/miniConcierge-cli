@@ -564,9 +564,12 @@ def build_proposal_artifact(
         / opp["id"]
     )
     artifact_dir.mkdir(parents=True, exist_ok=True)
-    (artifact_dir / "proposal.md").write_text(proposal, encoding="utf-8")
-    (artifact_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2), encoding="utf-8"
+    # Byte-exact writes: the manifest digest is computed over
+    # proposal.encode("utf-8"); write_text would translate \n to \r\n on
+    # Windows and silently break the digest (X2).
+    (artifact_dir / "proposal.md").write_bytes(proposal.encode("utf-8"))
+    (artifact_dir / "manifest.json").write_bytes(
+        json.dumps(manifest, indent=2).encode("utf-8")
     )
     return manifest
 

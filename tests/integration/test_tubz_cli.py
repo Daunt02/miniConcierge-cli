@@ -3,6 +3,8 @@ Integration tests for CabDriver binary TUBz subcommands.
 """
 
 import json
+import ntpath
+import os
 
 from typer.testing import CliRunner
 
@@ -55,3 +57,62 @@ def test_cli_seal_and_load_flow(tmp_path):
     assert load_data["uuid"] == sealed_uuid
 
     store.clear()
+
+
+# ---------------------------------------------------------------------------
+# X3 regression — cross-drive relpath (MINICONCIERGE-RELIABILITY-INVESTIGATION-001)
+# ---------------------------------------------------------------------------
+
+_HOSTED_TUBZ = (
+    r"C:\Users\runneradmin\AppData\Local\Temp\pytest-of-runneradmin"
+    r"\pytest-0\test_cli_seal_and_load_flow0\sealed_test.tubz"
+)
+_HOSTED_CWD = r"D:\a\miniConcierge-cli\miniConcierge-cli"
+_HOSTED_TMP_ROOT = r"C:\Users\runneradmin\AppData\Local\Temp\pytest-of-runneradmin"
+
+
+def _seal(tmp_path):
+    store = MiniHDCStore.get_instance()
+    store.clear()
+    out_file = str(tmp_path / "sealed_test.tubz")
+    env_file = str(tmp_path / "envelope.json")
+    with open(env_file, "w") as f:
+        json.dump({"version": "1.0", "tubz_refs": []}, f)
+    res = runner.invoke(
+        app, ["seal-tubz", "--out", out_file, "--envelope", env_file, "--json"]
+    )
+    return res, out_file, env_file
+
+
+def test_seal_tubz_cross_drive_relpath_fallback(tmp_path, monkeypatch):
+    """X3 regression: when os.path.relpath raises the Windows cross-drive
+    ValueError (output on C:, CWD on D:), seal-tubz must still succeed and
+    record the absolute path as relative_path. Fails pre-fix (exit 2)."""
+
+    def cross_drive_relpath(path, start=None):
+        return ntpath.relpath(_HOSTED_TUBZ, _HOSTED_CWD)
+
+    monkeypatch.setattr(os.path, "relpath", cross_drive_relpath)
+    res, out_file, env_file = _seal(tmp_path)
+    assert res.exit_code == 0, res.output
+    ref_data = json.loads(res.stdout)
+    assert ref_data["relative_path"] == out_file
+    with open(env_file) as f:
+        env_data = json.load(f)
+    assert len(env_data["tubz_refs"]) == 1
+    assert env_data["tubz_refs"][0]["uuid"] == ref_data["uuid"]
+
+
+def test_seal_tubz_same_drive_relpath_preserved(tmp_path, monkeypatch):
+    """X3 control: when relpath can compute, relative_path is the computed
+    relative path — the cross-drive fallback must not engage."""
+    expected = ntpath.relpath(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
+
+    def same_drive_relpath(path, start=None):
+        return ntpath.relpath(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
+
+    monkeypatch.setattr(os.path, "relpath", same_drive_relpath)
+    res, out_file, env_file = _seal(tmp_path)
+    assert res.exit_code == 0, res.output
+    ref_data = json.loads(res.stdout)
+    assert ref_data["relative_path"] == expected

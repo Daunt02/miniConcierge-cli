@@ -198,6 +198,74 @@ def test_propose_artifact_integrity(hermetic):
     verify_stage = next(s for s in stages if s["stage"] == "VERIFY")
     assert verify_stage["status"] == "ok"
 
+# ---------------------------------------------------------------------------
+# X2 regression — artifact byte identity (MINICONCIERGE-RELIABILITY-INVESTIGATION-001)
+# ---------------------------------------------------------------------------
+
+
+def _windows_write_text(self, data, encoding=None, errors=None, newline=None):
+    """Path.write_text with Windows newline translation.
+
+    On Windows, write_text with newline=None translates "\\n" to
+    os.linesep ("\\r\\n"); newline="\\r\\n" reproduces exactly that
+    translation on any platform.
+    """
+    with open(
+        self, "w", encoding=encoding or "utf-8", errors=errors, newline="\r\n"
+    ) as f:
+        return f.write(data)
+
+
+def _propose_and_read(hermetic):
+    store = hermetic["store"]
+    opp = R.scan_opportunities([_b_descriptor()], store)[0]
+    R.qualify_opportunity(opp["id"], store)
+    result = R.propose_opportunity(opp["id"], store)
+    manifest = result["artifact"]
+    artifact_dir = (
+        Path(store) / ".miniconcierge" / "revenue" / "artifacts" / opp["id"]
+    )
+    return opp, manifest, artifact_dir
+
+
+def _verify_check(store, opp_id, name):
+    stages = R.sentinel_pass(MissionStore(store).get_opportunity(opp_id), store)
+    verify_stage = next(s for s in stages if s["stage"] == "VERIFY")
+    return next(
+        c for c in verify_stage["evidence"]["checks"] if c["name"] == name
+    )
+
+
+def test_proposal_artifact_bytes_are_exact(hermetic):
+    """X2 regression (byte identity): the written proposal bytes are the
+    hashed bytes — LF only, digest recomputes, sentinel VERIFY agrees."""
+    opp, manifest, artifact_dir = _propose_and_read(hermetic)
+    proposal_bytes = (artifact_dir / "proposal.md").read_bytes()
+    assert b"\r\n" not in proposal_bytes
+    assert hashlib.sha256(proposal_bytes).hexdigest() == manifest["sha256"]
+    check = _verify_check(
+        hermetic["store"], opp["id"], "artifact_digest_recomputes"
+    )
+    assert check["passed"] is True
+
+
+def test_proposal_artifact_survives_windows_newline_translation(
+    hermetic, monkeypatch
+):
+    """X2 regression (simulated Windows write): even when Path.write_text
+    performs Windows CRLF translation, the artifact bytes must remain the
+    hashed bytes. Fails pre-fix on every platform (reproduces the hosted
+    failure); passes post-fix because the artifact write no longer goes
+    through text-mode translation."""
+    monkeypatch.setattr(Path, "write_text", _windows_write_text)
+    opp, manifest, artifact_dir = _propose_and_read(hermetic)
+    proposal_bytes = (artifact_dir / "proposal.md").read_bytes()
+    assert b"\r\n" not in proposal_bytes
+    assert hashlib.sha256(proposal_bytes).hexdigest() == manifest["sha256"]
+    check = _verify_check(
+        hermetic["store"], opp["id"], "artifact_digest_recomputes"
+    )
+    assert check["passed"] is True
 
 # ---------------------------------------------------------------------------
 # authorize -> mission + AUTH linked
