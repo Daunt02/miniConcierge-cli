@@ -64,43 +64,105 @@ import sys
 
 
 class FileLock:
-    """A cross-platform file lock for concurrency control."""
+    """A cross-platform file lock for concurrency control.
+
+    Reentrant per (process, thread, lock path): a nested acquire from the
+    same thread increments a refcount and returns immediately, so code
+    that holds the lock may call helpers that acquire it again. The OS
+    lock is taken only on the outermost acquire and released only when
+    the refcount reaches zero. Cross-process and cross-thread exclusion
+    are unchanged: a different process or thread still contends on the
+    OS lock.
+    """
+
+    import threading as _threading
+
+    # (pid, thread_id, resolved lock path) -> {"count": int, "fd": file}
+    _registry: dict[tuple[int, int, str], dict[str, Any]] = {}
+    _registry_guard = _threading.Lock()
+
+    def _clear_registry_after_fork():
+        # A forked child must never believe it holds the parent's locks.
+        # The pid in the key already makes inherited entries inert; this
+        # drops them (and any inherited guard state) outright.
+        FileLock._registry = {}
+        FileLock._registry_guard = FileLock._threading.Lock()
+
+    if hasattr(os, "register_at_fork"):
+        os.register_at_fork(after_in_child=_clear_registry_after_fork)
+
     def __init__(self, file_path: Path):
         self.lock_path = file_path.with_suffix(file_path.suffix + ".lock")
         self.fd = None
+        self._key = None
 
     def __enter__(self):
-        self.fd = open(self.lock_path, "w")
+        key = (
+            os.getpid(),
+            FileLock._threading.get_ident(),
+            os.path.realpath(str(self.lock_path)),
+        )
+        with FileLock._registry_guard:
+            entry = FileLock._registry.get(key)
+            if entry is not None:
+                entry["count"] += 1
+                self._key = key
+                self.fd = entry["fd"]
+                return self
+        # Outermost acquire for this (pid, thread, path). The OS lock is
+        # taken without holding the registry guard: flock/msvcrt may
+        # block, and the guard must stay free so the current holder can
+        # release.
+        fd = open(self.lock_path, "w")
         if sys.platform == "win32":
             import msvcrt
             try:
-                msvcrt.locking(self.fd.fileno(), msvcrt.LK_LOCK, 1)
+                msvcrt.locking(fd.fileno(), msvcrt.LK_LOCK, 1)
             except Exception:
                 pass
         else:
             import fcntl
             try:
-                fcntl.flock(self.fd, fcntl.LOCK_EX)
+                fcntl.flock(fd, fcntl.LOCK_EX)
             except Exception:
                 pass
+        with FileLock._registry_guard:
+            FileLock._registry[key] = {"count": 1, "fd": fd}
+        self._key = key
+        self.fd = fd
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        if self.fd:
+        if self._key is None:
+            return
+        fd = None
+        with FileLock._registry_guard:
+            entry = FileLock._registry.get(self._key)
+            if entry is None:
+                self._key = None
+                return
+            entry["count"] -= 1
+            if entry["count"] > 0:
+                self._key = None
+                return
+            fd = entry["fd"]
+            del FileLock._registry[self._key]
+        self._key = None
+        if fd:
             if sys.platform == "win32":
                 import msvcrt
                 try:
-                    self.fd.seek(0)
-                    msvcrt.locking(self.fd.fileno(), msvcrt.LK_UNLCK, 1)
+                    fd.seek(0)
+                    msvcrt.locking(fd.fileno(), msvcrt.LK_UNLCK, 1)
                 except Exception:
                     pass
             else:
                 import fcntl
                 try:
-                    fcntl.flock(self.fd, fcntl.LOCK_UN)
+                    fcntl.flock(fd, fcntl.LOCK_UN)
                 except Exception:
                     pass
-            self.fd.close()
+            fd.close()
             try:
                 os.unlink(self.lock_path)
             except Exception:
