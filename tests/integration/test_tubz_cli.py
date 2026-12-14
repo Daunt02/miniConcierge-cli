@@ -70,6 +70,11 @@ _HOSTED_TUBZ = (
 _HOSTED_CWD = r"D:\a\miniConcierge-cli\miniConcierge-cli"
 _HOSTED_TMP_ROOT = r"C:\Users\runneradmin\AppData\Local\Temp\pytest-of-runneradmin"
 
+# Captured before any patching: on Windows os.path IS ntpath, so calling
+# ntpath.relpath from inside a patched os.path.relpath recurses.
+_REAL_RELPATH = os.path.relpath
+_REAL_NT_RELPATH = ntpath.relpath
+
 
 def _seal(tmp_path):
     store = MiniHDCStore.get_instance()
@@ -90,7 +95,11 @@ def test_seal_tubz_cross_drive_relpath_fallback(tmp_path, monkeypatch):
     record the absolute path as relative_path. Fails pre-fix (exit 2)."""
 
     def cross_drive_relpath(path, start=None):
-        return ntpath.relpath(_HOSTED_TUBZ, _HOSTED_CWD)
+        # Simulate only the guarded call site (the sealed output path);
+        # every other relpath call delegates to the real implementation.
+        if str(path).endswith("sealed_test.tubz"):
+            return _REAL_NT_RELPATH(_HOSTED_TUBZ, _HOSTED_CWD)
+        return _REAL_RELPATH(path, start)
 
     monkeypatch.setattr(os.path, "relpath", cross_drive_relpath)
     res, out_file, env_file = _seal(tmp_path)
@@ -106,10 +115,12 @@ def test_seal_tubz_cross_drive_relpath_fallback(tmp_path, monkeypatch):
 def test_seal_tubz_same_drive_relpath_preserved(tmp_path, monkeypatch):
     """X3 control: when relpath can compute, relative_path is the computed
     relative path — the cross-drive fallback must not engage."""
-    expected = ntpath.relpath(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
+    expected = _REAL_NT_RELPATH(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
 
     def same_drive_relpath(path, start=None):
-        return ntpath.relpath(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
+        if str(path).endswith("sealed_test.tubz"):
+            return _REAL_NT_RELPATH(_HOSTED_TUBZ, _HOSTED_TMP_ROOT)
+        return _REAL_RELPATH(path, start)
 
     monkeypatch.setattr(os.path, "relpath", same_drive_relpath)
     res, out_file, env_file = _seal(tmp_path)
