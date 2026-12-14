@@ -73,6 +73,14 @@ class FileLock:
     the refcount reaches zero. Cross-process and cross-thread exclusion
     are unchanged: a different process or thread still contends on the
     OS lock.
+
+    Lock files are never unlinked. The lock is the OS lock on the open
+    file, not the file's existence: unlinking on release would let a
+    waiter blocked on the unlinked inode and a newcomer that creates a
+    fresh inode at the same path both hold the lock. The empty
+    ``.lock`` file persisting beside its target after release is
+    intentional — do not "clean it up". Removing a stale lock file is
+    the operator's cleanup concern, never the holder's.
     """
 
     import threading as _threading
@@ -163,10 +171,6 @@ class FileLock:
                 except Exception:
                     pass
             fd.close()
-            try:
-                os.unlink(self.lock_path)
-            except Exception:
-                pass
 
 
 class ChronologicalLedger:
