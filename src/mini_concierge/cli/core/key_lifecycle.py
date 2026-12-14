@@ -199,7 +199,12 @@ def get_current_key_paths() -> Tuple[Optional[Path], Optional[Path]]:
     if not current:
         return None, None
 
-    return get_version_paths(current.version_id)
+    priv, pub = get_version_paths(current.version_id)
+    if current.state != KeyState.ACTIVE:
+        # Never hand out non-ACTIVE private material (C6 hardening);
+        # public resolution is preserved for verification.
+        return None, pub
+    return priv, pub
 
 
 def get_current_key_id() -> Optional[str]:

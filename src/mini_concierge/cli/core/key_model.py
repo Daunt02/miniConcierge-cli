@@ -275,7 +275,13 @@ class KeyRegistry:
         return None
 
     def get_current_version(self) -> Optional[KeyVersion]:
-        """Get the currently ACTIVE version."""
+        """Get the version the `current` pointer names.
+
+        The pointed version is ACTIVE in the normal case, but revocation
+        deliberately leaves the pointer in place (verification
+        continuity), so after revocation this returns a REVOKED version.
+        Signing paths must check state; this accessor does not.
+        """
         if not self.current:
             return None
         # Handle both old format (string version_id) and new format (dict)

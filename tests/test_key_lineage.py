@@ -538,7 +538,12 @@ def test_signature_verification_version_mismatch_fails(tmp_keystore):
         public_pem=pub_v1,
     )
 
-    # Generate v2
+    # Sign with v1 while it is ACTIVE (registering v2 retires v1, and
+    # retired versions no longer sign — C6 hardening)
+    payload = b"test"
+    sig_record_v1 = sign_payload_with_version(payload, version_id='production-v1')
+
+    # Generate v2 (retires v1)
     priv_v2, pub_v2 = generate_versioned_keypair()
     register_versioned_keypair(
         key_id='production',
@@ -546,10 +551,6 @@ def test_signature_verification_version_mismatch_fails(tmp_keystore):
         private_pem=priv_v2,
         public_pem=pub_v2,
     )
-
-    # Sign with v1
-    payload = b"test"
-    sig_record_v1 = sign_payload_with_version(payload, version_id='production-v1')
 
     # Try to verify with v2 (should fail)
     is_valid = verify_payload_with_version(
@@ -673,3 +674,117 @@ def test_critical_invariant_historical_verification_chain(tmp_keystore):
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])
+
+
+# ============================================================================
+# C6 HARDENING: revocation enforced at every system-mediated signing path
+# (MINICONCIERGE-GOVERNANCE-PROGRESSION-001, C6-HARDENING-DEFINITION-2026-12-14)
+# ============================================================================
+
+
+def _register(tmp_keystore, key_id="hardening", version_id="hardening-v1"):
+    priv, pub = generate_versioned_keypair()
+    register_versioned_keypair(
+        key_id=key_id, version_id=version_id, private_pem=priv, public_pem=pub
+    )
+    return priv, pub
+
+
+def test_sign_with_version_revoked_raises(tmp_keystore):
+    """Explicit REVOKED version must not sign (pre-fix: signs)."""
+    _register(tmp_keystore)
+    revoke_key_version("hardening-v1", reason="test")
+    with pytest.raises(ValueError, match="REVOKED"):
+        sign_payload_with_version(b"payload", version_id="hardening-v1")
+
+
+def test_sign_with_version_current_revoked_raises(tmp_keystore):
+    """Version-less signing with REVOKED current must not sign (P6)."""
+    _register(tmp_keystore)
+    revoke_key_version("hardening-v1", reason="test")
+    with pytest.raises(ValueError, match="REVOKED"):
+        sign_payload_with_version(b"payload")
+
+
+def test_sign_with_version_retired_raises(tmp_keystore):
+    """RETIRED version must not sign new payloads (pre-fix: signs)."""
+    _register(tmp_keystore)
+    retire_key_version("hardening-v1")
+    with pytest.raises(ValueError, match="RETIRED"):
+        sign_payload_with_version(b"payload", version_id="hardening-v1")
+
+
+def test_revoked_historical_verification_preserved(tmp_keystore):
+    """Control (falsifier): pre-revocation signatures still verify."""
+    _register(tmp_keystore)
+    record = sign_payload_with_version(b"historical", version_id="hardening-v1")
+    revoke_key_version("hardening-v1", reason="test")
+    assert verify_payload_with_version(
+        b"historical", record["signature"], key_version="hardening-v1"
+    ) is True
+
+
+def test_get_key_paths_no_private_for_revoked(tmp_keystore):
+    """Resolvers must not hand out revoked private paths (P8/P9)."""
+    from mini_concierge.cli.core.crypto import get_all_keys, get_key_paths
+    from mini_concierge.cli.core.key_lifecycle import get_current_key_paths
+
+    _register(tmp_keystore)
+    revoke_key_version("hardening-v1", reason="test")
+
+    priv, pub = get_key_paths("hardening")
+    assert priv is None
+    assert pub is not None and pub.exists()
+
+    priv, pub = get_current_key_paths()
+    assert priv is None
+    assert pub is not None and pub.exists()
+
+    keys = get_all_keys()
+    assert keys["hardening"]["private"] is None
+    assert keys["hardening"]["public"] is not None
+
+
+def test_explicit_key_path_registry_revoked_raises(tmp_keystore):
+    """R-1a: explicit key_path to registry-known revoked material raises."""
+    from mini_concierge.cli.core.crypto import sign_payload
+
+    _register(tmp_keystore)
+    priv_path, _pub = get_version_paths("hardening-v1")
+    revoke_key_version("hardening-v1", reason="test")
+    with pytest.raises(ValueError, match="REVOKED"):
+        sign_payload(b"payload", key_path=str(priv_path))
+
+
+def test_explicit_key_path_external_key_still_signs(tmp_keystore):
+    """Control: non-registry external tmp key signs exactly as before."""
+    from mini_concierge.cli.core.crypto import sign_payload
+
+    priv, _pub = generate_versioned_keypair()
+    external = tmp_keystore / "external.pem"
+    external.write_bytes(priv)
+    assert sign_payload(b"payload", key_path=str(external))
+
+
+def test_env_key_registry_revoked_raises(tmp_keystore, monkeypatch):
+    """R-1a: env PEM matching a revoked version's stored hash raises."""
+    from mini_concierge.cli.core.crypto import sign_payload
+
+    priv, _pub = _register(tmp_keystore)
+    revoke_key_version("hardening-v1", reason="test")
+    monkeypatch.setenv("MINICONCIERGE_PRIVATE_KEY_PEM", priv.decode("utf-8"))
+    with pytest.raises(ValueError, match="REVOKED"):
+        sign_payload(b"payload")
+
+
+def test_env_key_unmatched_still_signs(tmp_keystore, monkeypatch):
+    """Control: unmatched env PEM signs; lookup modifies no registry state."""
+    from mini_concierge.cli.core.crypto import sign_payload
+
+    registry_file = tmp_keystore / ".miniconcierge" / "keys.json"
+    before = registry_file.read_bytes() if registry_file.exists() else None
+    priv, _pub = generate_versioned_keypair()
+    monkeypatch.setenv("MINICONCIERGE_PRIVATE_KEY_PEM", priv.decode("utf-8"))
+    assert sign_payload(b"payload")
+    after = registry_file.read_bytes() if registry_file.exists() else None
+    assert after == before
