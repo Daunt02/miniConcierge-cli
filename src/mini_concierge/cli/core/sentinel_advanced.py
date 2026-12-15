@@ -13,7 +13,12 @@ from typing import Any, Dict, List, Set
 class TDAInterceptor:
     """
     Computes Vietoris-Rips filtration simulators and checks Betti numbers for semantic paradox loops.
+
+    SGI-002 assurance label: SIMULATION. Betti numbers are RNG-generated
+    from a prompt-hash seed; output must never gate or authorize anything.
     """
+
+    ASSURANCE_LABEL = "SIMULATION"
     @staticmethod
     def analyze_homology(prompt: str) -> Dict[str, Any]:
         # Generate semantic point cloud representation from string hash
@@ -38,20 +43,33 @@ class TDAInterceptor:
 class DriverTelemetry:
     """
     Standardized telemetry wrapper for the six core miniConcierge drivers.
+
+    SGI-002 assurance label: EXPERIMENTAL (display telemetry only).
     """
+
+    ASSURANCE_LABEL = "EXPERIMENTAL"
+
     @staticmethod
     def emit_driver_event(driver_name: str, action: str, status: str = "OK") -> Dict[str, Any]:
         return {
             "driver": driver_name,
             "action": action,
             "status": status,
-            "metric_signature": hashlib.sha256(f"{driver_name}:{action}".encode()).hexdigest()[:8].upper()
+            # SGI-002: truncated unkeyed digest for display correlation.
+            # Not a signature; renamed from metric_signature.
+            "metric_digest": hashlib.sha256(f"{driver_name}:{action}".encode("utf-8")).hexdigest()[:8].upper()
         }
 
 class ImmuneMesh:
     """
     Simulated peer-to-peer gossip network distributing threat indicators cluster-wide.
+
+    SGI-002 assurance label: SIMULATION. Peers are a hard-coded list; no
+    network propagation occurs. is_blocked reflects only this process's
+    local set.
     """
+
+    ASSURANCE_LABEL = "SIMULATION"
     def __init__(self):
         self.blocked_hashes: Set[str] = set()
 

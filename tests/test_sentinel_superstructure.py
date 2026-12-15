@@ -41,7 +41,7 @@ def test_micro_macro_sealer():
 
     assert "micro_merkle_root" in res
     assert "macro_artifact_hash" in res
-    assert "sealed_hash" in res
+    assert "seal_digest" in res
     assert res["frame_count"] == 3
 
 
@@ -221,8 +221,8 @@ def test_snapshot_citation_anchor():
     snapshot = b"<html>Q3 Financials Table...</html>"
     res = SnapshotCitationAnchor.bind_claim(claim, snapshot, "snap_q3_001")
 
-    assert res["is_cryptographically_bound"]
-    assert "citation_signature" in res
+    assert res["digest_bound"]
+    assert "citation_digest" in res
 
 
 def test_artifact_lineage_graph():

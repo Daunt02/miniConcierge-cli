@@ -10,6 +10,23 @@ from mini_concierge.cli.core.policy_compiler import EffectivePolicy
 # --partial-ok flag: when True, structural gate violations are downgraded to warnings
 # instead of hard rejections. Pass via run_gate_sequence(dag, partial_ok=True).
 
+# SGI-002 C3 namespacing: "C3" has >=5 meanings estate-wide (XSA C3 Security
+# gate, SentinelC3 rate limiter, sentinel-engine C3 gate labels,
+# GovernanceCeiling.C3_EPISTEMIC, and this module's C3_execute). Stage wire
+# values ("C0".."C4") are preserved because revenue.py and tests consume
+# them; the canonical namespaced identifiers below are what new contracts
+# must cite. to_dict() carries stage_namespace so traces are unambiguous.
+STAGE_NAMESPACE = "gate-engine"
+STAGE_GE_C0_INTAKE = "gate-engine/C0-intake"
+STAGE_GE_C1_INTEGRITY = "gate-engine/C1-integrity"
+STAGE_GE_C2_BUDGET = "gate-engine/C2-budget"
+STAGE_GE_C3_EXECUTE = "gate-engine/C3-execute"
+STAGE_GE_C4_FINALIZE = "gate-engine/C4-finalize"
+_STAGE_NS = {"C0": STAGE_GE_C0_INTAKE, "C1": STAGE_GE_C1_INTEGRITY,
+             "C2": STAGE_GE_C2_BUDGET, "C3": STAGE_GE_C3_EXECUTE,
+             "C4": STAGE_GE_C4_FINALIZE}
+
+
 class GateResult:
     def __init__(self, stage: str, allowed: bool, reason: str = "", error_receipt: dict | None = None):
         self.stage = stage
@@ -17,8 +34,13 @@ class GateResult:
         self.reason = reason
         self.error_receipt = error_receipt
 
+    @property
+    def namespaced_stage(self) -> str:
+        return _STAGE_NS.get(self.stage, f"{STAGE_NAMESPACE}/{self.stage}")
+
     def to_dict(self) -> dict:
-        d = {"stage": self.stage, "allowed": self.allowed, "reason": self.reason}
+        d = {"stage": self.stage, "stage_namespace": self.namespaced_stage,
+             "allowed": self.allowed, "reason": self.reason}
         if self.error_receipt:
             d["error_receipt"] = self.error_receipt
         return d
@@ -167,18 +189,91 @@ def C2_budget(dag: ExecutionDag, partial_ok: bool = False, effective_policy: Eff
     return GateResult("C2", True, "Resource budgets approved.")
 
 
+_C3_ALLOWED_NODE_TYPES = {"ToolExecution", "MemoryWrite", "SystemAction"}
+
+
 def C3_execute(dag: ExecutionDag) -> GateResult:
-    """Authorizes dispatch to Sandbox execution layer."""
-    return GateResult("C3", True, "Sandbox execution ready.")
+    """Dispatch-readiness gate (SGI-002 B21 repair).
+
+    Previously this returned allowed unconditionally. It now inspects the
+    DAG's actual fields and fails closed on: missing/empty node list,
+    duplicate nodeIds, empty nodeId/action, node type outside the closed
+    DagNode type set, and edges referencing unknown nodes. It does not
+    execute anything and does not authorize effects — it attests only
+    that the DAG is structurally dispatchable to the sandbox layer.
+    """
+    def _deny(reason: str) -> GateResult:
+        receipt = generate_signed_error_receipt("C3", reason)
+        return GateResult("C3", False, reason, error_receipt=receipt)
+
+    if dag is None or not getattr(dag, "nodes", None):
+        return _deny("C3 dispatch denied: DAG has no nodes.")
+    node_ids = [n.nodeId for n in dag.nodes]
+    if len(set(node_ids)) != len(node_ids):
+        return _deny("C3 dispatch denied: duplicate nodeId values.")
+    known = set(node_ids)
+    for node in dag.nodes:
+        if not node.nodeId or not str(node.nodeId).strip():
+            return _deny("C3 dispatch denied: node with empty nodeId.")
+        if not node.action or not str(node.action).strip():
+            return _deny(f"C3 dispatch denied: node '{node.nodeId}' has empty action.")
+        if node.type not in _C3_ALLOWED_NODE_TYPES:
+            return _deny(f"C3 dispatch denied: node '{node.nodeId}' type '{node.type}' outside closed type set.")
+    for edge in dag.edges or []:
+        if edge.sourceNodeId not in known or edge.targetNodeId not in known:
+            return _deny(
+                f"C3 dispatch denied: edge {edge.sourceNodeId!r}->{edge.targetNodeId!r} references unknown node.")
+    return GateResult("C3", True,
+                      f"Sandbox dispatch ready: {len(node_ids)} node(s), {len(dag.edges or [])} edge(s) structurally valid.")
+
+
+def _c4_approval_token(trace_hash: str, key_path: str | None) -> str:
+    """SGI-002: verifiable C4 approval token.
+
+    The token is the Ed25519 signature (via cli.core.crypto.sign_payload,
+    same key custody as the capsule seal) over the execution trace hash,
+    prefixed for format recognition. Unlike the previous unkeyed
+    'C4-APPROVED-<hash8>' string, it cannot be forged without the signing
+    key and verifies against the capsule's executionTraceHash. Raises if
+    no signing key is available — the same failure point capsule sealing
+    already had (sign_payload has no insecure fallback).
+    """
+    from mini_concierge.cli.core.crypto import sign_payload
+    sig = sign_payload(trace_hash.encode("utf-8"), key_path=key_path)
+    return f"C4-ED25519-{sig}"
 
 
 def C4_finalize(capsule: dict) -> GateResult:
-    """Verifies final compliance logs and approves digital signatures."""
+    """Verifies the capsule manifest and the C4 approval token (SGI-002).
+
+    Checks: manifestHash present; c4ApprovalToken carries a verifiable
+    Ed25519 signature over executionTraceHash. The legacy unkeyed
+    'C4-APPROVED-' token format is rejected outright.
+    """
     if not capsule.get("manifestHash"):
         reason = "Missing manifest geometry hash."
         receipt = generate_signed_error_receipt("C4", reason)
         return GateResult("C4", False, reason, error_receipt=receipt)
-    return GateResult("C4", True, "Signatures finalized.")
+    token = capsule.get("c4ApprovalToken") or ""
+    trace_hash = capsule.get("executionTraceHash") or ""
+    if token.startswith("C4-APPROVED-"):
+        reason = "Legacy unkeyed C4 approval token rejected (SGI-002)."
+        receipt = generate_signed_error_receipt("C4", reason)
+        return GateResult("C4", False, reason, error_receipt=receipt)
+    if not token.startswith("C4-ED25519-") or not trace_hash:
+        reason = "Missing verifiable C4 approval token."
+        receipt = generate_signed_error_receipt("C4", reason)
+        return GateResult("C4", False, reason, error_receipt=receipt)
+    from mini_concierge.cli.core.crypto import verify_payload
+    try:
+        ok = verify_payload(trace_hash.encode("utf-8"), token[len("C4-ED25519-"):])
+    except Exception:
+        ok = False
+    if not ok:
+        reason = "C4 approval token signature verification failed."
+        receipt = generate_signed_error_receipt("C4", reason)
+        return GateResult("C4", False, reason, error_receipt=receipt)
+    return GateResult("C4", True, "Capsule manifest present; C4 approval token signature verified.")
 
 
 def run_gate_sequence(
@@ -249,13 +344,17 @@ def run_gate_sequence(
 
     r3 = C3_execute(dag)
     trace.append(r3.to_dict())
+    # SGI-002: C3 denial now stops the sequence (previously the result was
+    # recorded and ignored, and capsule sealing proceeded regardless).
+    if not r3.allowed:
+        return None, trace
 
     # Simulate Execution Trace Hash
     trace_hash = hashlib.sha256(json.dumps(trace, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
 
-    # Generate Capsule with C4 Approval Token
-    c4_token = f"C4-APPROVED-{hashlib.sha256(trace_hash.encode('utf-8')).hexdigest()[:8]}"
-
+    # Generate Capsule with verifiable C4 Approval Token (SGI-002)
+    c4_token = _c4_approval_token(trace_hash, key_path)
+    
     from mini_concierge.cli.core.digestcapsule import DigestCapsule
     capsule = DigestCapsule.produce_digest_capsule(
         dag=dag,

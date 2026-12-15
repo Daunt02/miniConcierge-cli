@@ -10,6 +10,12 @@ from typing import Dict, List, Set
 
 from miniHDC.engine import HDCMemory, Hypervector
 
+# SGI-002 assurance label: EXPERIMENTAL. This guard has live callers
+# (lifecycle.py, orchestrator.py) but no independent verification record;
+# consumers must not treat its state machine as a proven enforcement
+# boundary until labeled PRODUCTION by a verification slice.
+ASSURANCE_LABEL = "EXPERIMENTAL"
+
 
 class ExecutionState(str, Enum):
     IntentReceived = "IntentReceived"
