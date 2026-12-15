@@ -88,8 +88,8 @@ def watch(
 
     # Add driver metric rows
     driver_evt = DriverTelemetry.emit_driver_event("IntentDriver", "parse_prompt")
-    table.add_row("D1", "DRIVER_METRIC", driver_evt["driver"], f"Action: {driver_evt['action']} | Status: {driver_evt['status']} | Sig: {driver_evt['metric_signature']}")
-
+    table.add_row("D1", "DRIVER_METRIC", driver_evt["driver"], f"Action: {driver_evt['action']} | Status: {driver_evt['status']} | Digest: {driver_evt['metric_digest']}")
+    
     # Render all documentation telemetry envelopes
     for env in doc_envelopes:
         payload = env["payload"]
@@ -248,7 +248,7 @@ def verify_frame(
     console.print(Panel(
         f"[bold cyan]Micro Merkle Root:[/bold cyan] {seal_res['micro_merkle_root']}\n"
         f"[bold cyan]Macro Artifact Hash:[/bold cyan] {seal_res['macro_artifact_hash']}\n"
-        f"[bold green]Cryptographic Sealed Hash:[/bold green] {seal_res['sealed_hash']}\n"
+        f"[bold green]Seal Digest (unkeyed SHA-256, not a signature):[/bold green] {seal_res['seal_digest']}\n"
         f"[dim]Frame Count: {seal_res['frame_count']}[/dim]",
         title="SENTINEL Micro-to-Macro Sealing Verification",
         border_style="cyan"
@@ -288,6 +288,10 @@ def enforce_boundary(
 ):
     """
     Enforces epistemic (WebAllowed) vs causal (ToolsAllowed) isolation boundary.
+
+    SGI-002: this CLI supplies no authorization artifact, so the engine run
+    is SIMULATION-labeled and non-binding — portal handles carry no
+    authority and causal actions are denied at the ReadOnly boundary.
     """
     from mini_concierge.sentinel import SentinelSuperstructureEngine
     engine = SentinelSuperstructureEngine()
@@ -301,9 +305,10 @@ def enforce_boundary(
     console.print(Panel(
         f"[bold]Portal Handle:[/bold] {portal_handle}\n"
         f"[bold]Action Attempted:[/bold] {action}\n"
+        f"[bold]Assurance:[/bold] {res.get('assurance')} (binding: {res.get('binding')})\n"
         f"[{status_style}]Outcome: {res.get('success')}[/{status_style}]\n"
-        f"[bold cyan]Gate Ceilings / Reason:[/bold cyan] {res.get('gate') or res.get('reason')}",
-        title="SENTINEL Boundary Isolation Enforcement",
+        f"[bold cyan]Gate / Reason:[/bold cyan] {res.get('gate')} — {res.get('reason', '')}",
+        title="SENTINEL Boundary Isolation Enforcement (SIMULATION — no authorization artifact)",
         border_style="yellow"
     ))
 

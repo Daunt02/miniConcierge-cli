@@ -51,14 +51,17 @@ class MicroMacroSealer:
     def seal_micro_to_macro(self, frame_hashes: List[str], macro_artifact_bytes: bytes) -> Dict[str, Any]:
         merkle_root = self.compute_merkle_root(frame_hashes)
         macro_hash = hashlib.sha256(macro_artifact_bytes).hexdigest()
-
-        combined_payload = f"{merkle_root}:{macro_hash}".encode()
-        sealed_hash = hashlib.sha256(combined_payload).hexdigest()
+        
+        combined_payload = f"{merkle_root}:{macro_hash}".encode('utf-8')
+        # SGI-002 digest honesty: this is an unkeyed SHA-256 digest binding
+        # the merkle root to the macro hash. It is NOT a signature and
+        # proves nothing about origin; renamed accordingly.
+        seal_digest = hashlib.sha256(combined_payload).hexdigest()
 
         return {
             "micro_merkle_root": merkle_root,
             "macro_artifact_hash": macro_hash,
-            "sealed_hash": sealed_hash,
+            "seal_digest": seal_digest,
             "frame_count": len(frame_hashes)
         }
 

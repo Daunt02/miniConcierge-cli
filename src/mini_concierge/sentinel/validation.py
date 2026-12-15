@@ -13,7 +13,15 @@ from typing import Any, Dict, List, Optional
 
 
 class MiniSLMVetoAuthority:
-    """Utilizes a bounded, deterministic miniSLM as a local judge to rerank candidates or veto micro-actions."""
+    """Utilizes a bounded, deterministic miniSLM as a local judge to rerank candidates or veto micro-actions.
+
+    SGI-002 assurance label: EXPERIMENTAL. Despite the name, this is a
+    deterministic rule filter (forbidden terms + score floor), not a model
+    judgment. Its veto binds at the engine consumption site (engine.py
+    step 5); it is not an authorization authority.
+    """
+
+    ASSURANCE_LABEL = "EXPERIMENTAL"
 
     def __init__(self, temperature: float = 0.0):
         self.temperature = temperature
@@ -88,15 +96,18 @@ class SnapshotCitationAnchor:
         snapshot_hash = hashlib.sha256(snapshot_bytes).hexdigest()
         claim_hash = hashlib.sha256(claim_text.encode('utf-8')).hexdigest()
 
-        citation_signature = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode()).hexdigest()
+        # SGI-002 digest honesty: unkeyed SHA-256 digest over the two
+        # hashes. Tamper-evident against the snapshot bytes, but NOT a
+        # signature: anyone can recompute it. Renamed accordingly.
+        citation_digest = hashlib.sha256(f"{claim_hash}:{snapshot_hash}".encode('utf-8')).hexdigest()
 
         return {
             "claim_text": claim_text,
             "claim_hash": claim_hash,
             "snapshot_id": snapshot_id,
             "snapshot_hash": snapshot_hash,
-            "citation_signature": citation_signature,
-            "is_cryptographically_bound": True
+            "citation_digest": citation_digest,
+            "digest_bound": True
         }
 
 

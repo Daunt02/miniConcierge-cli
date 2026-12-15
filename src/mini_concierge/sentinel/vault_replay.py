@@ -19,6 +19,12 @@ class AppendOnlyVaultLedger:
     def __init__(self, ledger_file_path: str = "sentinel_vault_ledger.jsonl"):
         self.ledger_file_path = ledger_file_path
         self._ensure_file()
+        # SGI-002: O(1) amortized append via cached last-hash. The cache is
+        # keyed to the file size observed when it was set; any size change
+        # (external append, truncation, tamper) invalidates it and forces a
+        # full scan. verify_ledger_integrity remains the authority.
+        self._cached_last_hash: Optional[str] = None
+        self._cached_file_size: Optional[int] = None
 
     def _ensure_file(self):
         if not os.path.exists(self.ledger_file_path):
@@ -26,8 +32,15 @@ class AppendOnlyVaultLedger:
                 pass
 
     def get_last_hash(self) -> str:
+        genesis = "0000000000000000000000000000000000000000000000000000000000000000"
         if not os.path.exists(self.ledger_file_path) or os.path.getsize(self.ledger_file_path) == 0:
-            return "0000000000000000000000000000000000000000000000000000000000000000"
+            self._cached_last_hash = genesis
+            self._cached_file_size = 0
+            return genesis
+
+        size = os.path.getsize(self.ledger_file_path)
+        if self._cached_last_hash is not None and self._cached_file_size == size:
+            return self._cached_last_hash
 
         last_line = ""
         with open(self.ledger_file_path, encoding="utf-8") as f:
@@ -36,13 +49,18 @@ class AppendOnlyVaultLedger:
                     last_line = line.strip()
 
         if not last_line:
-            return "0000000000000000000000000000000000000000000000000000000000000000"
+            self._cached_last_hash = genesis
+            self._cached_file_size = size
+            return genesis
 
         try:
             data = json.loads(last_line)
-            return data.get("record_hash", "")
+            result = data.get("record_hash", "")
         except Exception:
-            return hashlib.sha256(last_line.encode('utf-8')).hexdigest()
+            result = hashlib.sha256(last_line.encode('utf-8')).hexdigest()
+        self._cached_last_hash = result
+        self._cached_file_size = size
+        return result
 
     def append_receipt(self, receipt_data: Dict[str, Any]) -> Dict[str, Any]:
         prev_hash = self.get_last_hash()
@@ -62,9 +80,19 @@ class AppendOnlyVaultLedger:
         with open(self.ledger_file_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry) + "\n")
 
+        self._cached_last_hash = record_hash
+        self._cached_file_size = os.path.getsize(self.ledger_file_path)
         return entry
 
     def verify_ledger_integrity(self) -> Dict[str, Any]:
+        """SGI-002: full recomputation verification.
+
+        Previously this checked prev_hash linkage only — a mutated payload
+        with untouched hash fields verified clean. Now every entry's
+        payload_hash and record_hash are recomputed from the stored receipt
+        (same formulas as append_receipt; pattern follows
+        governance_telemetry.verify_chain). Malformed lines fail closed.
+        """
         if not os.path.exists(self.ledger_file_path):
             return {"valid": True, "count": 0}
 
@@ -75,13 +103,28 @@ class AppendOnlyVaultLedger:
             for line in f:
                 if not line.strip():
                     continue
-                entry = json.loads(line)
+                try:
+                    entry = json.loads(line)
+                except Exception:
+                    return {"valid": False, "broken_at_step": count,
+                            "reason": f"Malformed ledger line at index {count}"}
                 if entry.get("prev_hash") != expected_prev:
                     return {
                         "valid": False,
                         "broken_at_step": count,
                         "reason": f"Hash chain discrepancy at index {count}"
                     }
+                receipt = entry.get("receipt")
+                recomputed_payload = hashlib.sha256(
+                    json.dumps(receipt, sort_keys=True).encode('utf-8')).hexdigest()
+                if recomputed_payload != entry.get("payload_hash"):
+                    return {"valid": False, "broken_at_step": count,
+                            "reason": f"Payload hash mismatch at index {count}: stored receipt does not match payload_hash (tamper or corruption)"}
+                recomputed_record = hashlib.sha256(
+                    f"{expected_prev}:{recomputed_payload}".encode('utf-8')).hexdigest()
+                if recomputed_record != entry.get("record_hash"):
+                    return {"valid": False, "broken_at_step": count,
+                            "reason": f"Record hash mismatch at index {count}"}
                 expected_prev = entry.get("record_hash")
                 count += 1
 
