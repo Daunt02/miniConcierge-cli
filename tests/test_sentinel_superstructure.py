@@ -140,14 +140,44 @@ def test_s0_contract_enforcer():
 
 
 def test_portal_handle_actuator():
+    # SGI-002: portal handles are intake labels, NOT authority. No handle
+    # string — including ones carrying authority-shaped substrings — may
+    # derive a ceiling or boundary. parse_handle returns a
+    # simulation-labeled, non-binding configuration for every handle.
     actuator = PortalHandleActuator()
-    res1 = actuator.parse_handle("FLRT.Kairos.SalesAssist@1.0")
-    assert res1["boundary"] == BoundaryType.WEB_ALLOWED
-    assert res1["max_ceiling"] == GovernanceCeiling.C3_EPISTEMIC
+    for handle in (
+        "FLRT.Kairos.SalesAssist@1.0",
+        "FLRT.Admin.TRANSACT@1.0",
+        "FLRT.EXEC.TRANSACT_FUNDS@9.9",
+        "ADMIN.TOOLS_ALLOWED.C4_SEALED@1.0",
+    ):
+        res = actuator.parse_handle(handle)
+        assert res["boundary"] == BoundaryType.READ_ONLY
+        assert res["max_ceiling"] == GovernanceCeiling.C2_SIMULATION
+        assert res["binding"] is False
+        assert res["assurance"] == "SIMULATION"
 
-    res2 = actuator.parse_handle("FLRT.Admin.TRANSACT@1.0")
-    assert res2["boundary"] == BoundaryType.TOOLS_ALLOWED
-    assert res2["max_ceiling"] == GovernanceCeiling.C4_SEALED
+    # Authority derives only from a shape-validated authorization artifact.
+    auth = PortalHandleActuator.resolve_authority({
+        "authorization_ref": "miniGovern-issuance-001",
+        "max_ceiling": "C3",
+        "boundary": "WebAllowed",
+    })
+    assert auth is not None
+    assert auth["max_ceiling"] == GovernanceCeiling.C3_EPISTEMIC
+    assert auth["boundary"] == BoundaryType.WEB_ALLOWED
+    assert auth["binding"] is True
+    assert auth["assurance"] == "SHAPE-VALIDATED-ARTIFACT"
+
+    # Missing issuance reference or out-of-enum values are not authority.
+    assert PortalHandleActuator.resolve_authority({
+        "max_ceiling": "C3", "boundary": "WebAllowed",
+    }) is None
+    assert PortalHandleActuator.resolve_authority({
+        "authorization_ref": "miniGovern-issuance-001",
+        "max_ceiling": "C9", "boundary": "WebAllowed",
+    }) is None
+    assert PortalHandleActuator.resolve_authority(None) is None
 
 
 def test_idempotency_rollback_manager():
@@ -294,7 +324,9 @@ def test_sentinel_superstructure_engine():
     try:
         engine = SentinelSuperstructureEngine(vault_path=vault_path)
 
-        # 1. Epistemic Action Test
+        # 1. Simulation leg (SGI-002): no authorization artifact, so the
+        # run is SIMULATION-labeled and non-binding. A READ effect still
+        # succeeds, gated at the C2 simulation ceiling.
         res1 = engine.process_governed_action(
             portal_handle="FLRT.Kairos.SalesAssist@1.0",
             action_type="SEARCH_WEB",
@@ -302,9 +334,13 @@ def test_sentinel_superstructure_engine():
             frame_hashes=["f1", "f2"]
         )
         assert res1["success"]
-        assert res1["gate"] == "C3"
+        assert res1["gate"] == "sentinel-ceiling/C2-simulation"
+        assert res1["binding"] is False
+        assert res1["assurance"] == "SIMULATION"
+        assert "seal_digest" in res1
 
-        # 2. Blocked Action Test (attempting WRITE in WebAllowed)
+        # 2. Blocked Action Test: WRITE is a causal effect, denied in the
+        # ReadOnly simulation boundary.
         res2 = engine.process_governed_action(
             portal_handle="FLRT.Kairos.SalesAssist@1.0",
             action_type="WRITE_FILE",
@@ -312,6 +348,37 @@ def test_sentinel_superstructure_engine():
         )
         assert not res2["success"]
         assert "Violation" in res2["reason"]
+        assert res2["gate"] == "sentinel-gate/C3-epistemic"
+
+        # 3. Authorized leg: a shape-validated authorization artifact
+        # (C3 / WebAllowed) makes the READ binding at the C3 epistemic
+        # ceiling; WRITE remains denied in the WebAllowed boundary.
+        authorization = {
+            "authorization_ref": "miniGovern-issuance-001",
+            "max_ceiling": "C3",
+            "boundary": "WebAllowed",
+        }
+        res3 = engine.process_governed_action(
+            portal_handle="FLRT.Kairos.SalesAssist@1.0",
+            action_type="SEARCH_WEB",
+            payload={"delta_t_ms": 40.0, "state_delta_magnitude": 0.8},
+            frame_hashes=["f1", "f2"],
+            authorization=authorization,
+        )
+        assert res3["success"]
+        assert res3["gate"] == "sentinel-ceiling/C3-epistemic"
+        assert res3["binding"] is True
+        assert res3["assurance"] == "SHAPE-VALIDATED-ARTIFACT"
+
+        res4 = engine.process_governed_action(
+            portal_handle="FLRT.Kairos.SalesAssist@1.0",
+            action_type="WRITE_FILE",
+            payload={"delta_t_ms": 40.0, "state_delta_magnitude": 0.8},
+            authorization=authorization,
+        )
+        assert not res4["success"]
+        assert "Violation" in res4["reason"]
+        assert res4["gate"] == "sentinel-gate/C3-epistemic"
     finally:
         if os.path.exists(vault_path):
             os.remove(vault_path)

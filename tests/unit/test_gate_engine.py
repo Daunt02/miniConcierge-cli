@@ -10,6 +10,7 @@ from mini_concierge.cli.core.gate_engine import (
     C2_budget,
     C3_execute,
     C4_finalize,
+    _c4_approval_token,
     run_gate_sequence,
 )
 
@@ -85,8 +86,35 @@ def test_c3_execute():
 
 
 def test_c4_finalize():
-    """C4_finalize requires manifestHash in capsule."""
-    assert C4_finalize({"manifestHash": "hash"}).allowed is True
+    """C4_finalize requires manifestHash and a verifiable C4 token (SGI-002).
+
+    The approval token is an Ed25519 signature over the capsule's
+    executionTraceHash; the legacy unkeyed 'C4-APPROVED-' format is
+    rejected outright.
+    """
+    trace_hash = "trace-hash-001"
+    token = _c4_approval_token(trace_hash, None)
+    capsule = {
+        "manifestHash": "hash",
+        "executionTraceHash": trace_hash,
+        "c4ApprovalToken": token,
+    }
+    assert C4_finalize(capsule).allowed is True
+
+    # Legacy unkeyed token format is rejected.
+    legacy = dict(capsule, c4ApprovalToken="C4-APPROVED-deadbeef")
+    assert C4_finalize(legacy).allowed is False
+
+    # Missing token is rejected.
+    assert C4_finalize({"manifestHash": "hash"}).allowed is False
+
+    # A token signed over a different trace hash does not verify.
+    wrong_trace = dict(capsule, executionTraceHash="trace-hash-002")
+    assert C4_finalize(wrong_trace).allowed is False
+
+    # Missing manifestHash is rejected even with a valid token.
+    no_manifest = {"executionTraceHash": trace_hash, "c4ApprovalToken": token}
+    assert C4_finalize(no_manifest).allowed is False
     assert C4_finalize({}).allowed is False
 
 
@@ -101,7 +129,10 @@ def test_run_gate_sequence_success():
 
     capsule, trace = run_gate_sequence(dag)
     assert capsule is not None
-    assert capsule["c4ApprovalToken"].startswith("C4-APPROVED-")
+    # SGI-002: the C4 approval token is a verifiable Ed25519 signature
+    # over the execution trace hash, not the legacy unkeyed prefix.
+    assert capsule["c4ApprovalToken"].startswith("C4-ED25519-")
+    assert C4_finalize(capsule).allowed is True
     assert len(trace) == 5  # C0, C1, C2, C3, C4
     assert all(t["allowed"] for t in trace)
 
