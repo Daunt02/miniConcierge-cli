@@ -240,12 +240,16 @@ def set_active_key_version(version_id: str) -> None:
 
     if version.state == KeyState.REVOKED:
         raise ValueError(f"Cannot activate revoked key {version_id}")
-
-    # Retire current active key if different
+    
+    # Retire current active key if different. Only an ACTIVE outgoing
+    # version transitions to RETIRED; a REVOKED outgoing version is
+    # terminal and must be left untouched (revocation is never
+    # overwritten by activation of another version).
     current = registry.get_current_version()
     if current and current.version_id != version_id:
-        current.state = KeyState.RETIRED
-
+        if current.state == KeyState.ACTIVE:
+            current.state = KeyState.RETIRED
+    
     # Activate new version
     version.state = KeyState.ACTIVE
     registry.current = {
