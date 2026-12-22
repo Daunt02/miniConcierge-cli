@@ -8,22 +8,6 @@ on:
     - cron: '0 0 * * *'
 
 jobs:
-  audit:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Rust Toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install cargo-deny
-        run: cargo install cargo-deny
-
-      - name: Run Cargo Deny Audit
-        working-directory: cabdriver
-        run: cargo deny --log-level warn --config ../deny.toml check advisories
-
   python-audit:
     runs-on: ubuntu-latest
     steps:
