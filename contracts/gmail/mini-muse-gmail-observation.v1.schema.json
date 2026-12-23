@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minisuite.dev/contracts/gmail/mini-muse-gmail-observation.v1.schema.json",
+  "title": "miniMuse Gmail Read Observation v1",
+  "description": "Read-only, metadata-minimized Gmail observation. Evidence only; never an execution or authorization request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source", "observation_id", "message_id", "thread_id", "history_id", "internal_date", "headers", "labels", "snippet", "text_body", "content_sha256"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "source": {"const": "gmail.readonly"},
+    "observation_id": {"type": "string", "minLength": 1, "maxLength": 256},
+    "message_id": {"type": "string", "minLength": 1, "maxLength": 512},
+    "thread_id": {"type": "string", "minLength": 1, "maxLength": 512},
+    "history_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "internal_date": {"type": ["integer", "null"], "minimum": 0},
+    "headers": {"type": "object", "additionalProperties": false, "properties": {
+      "from": {"type": "string", "maxLength": 2048}, "to": {"type": "string", "maxLength": 2048},
+      "cc": {"type": "string", "maxLength": 2048}, "subject": {"type": "string", "maxLength": 2048},
+      "date": {"type": "string", "maxLength": 256}, "message_id": {"type": "string", "maxLength": 512}
+    }},
+    "labels": {"type": "array", "items": {"type": "string", "maxLength": 256}, "maxItems": 100},
+    "snippet": {"type": "string", "maxLength": 2048},
+    "text_body": {"type": "string", "maxLength": 65536},
+    "content_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+  }
+}
